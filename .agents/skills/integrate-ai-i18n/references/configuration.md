@@ -20,13 +20,13 @@ Read the target app's installed `@ai-i18n/vite` types and the public [configurat
 
 1. `adapter(catalog)`: Runs on Build and `ai-i18n scan`. Invoked once per target locale that has missing entries (`catalog.locales` contains that locale; `catalog.messages` includes only missing keys). Returned translations are persisted into `<locale>.json`.
 2. `splitChunk`: Defaults to automatic splitting (shared `common` chunk + async module chunks). Pass `false` for a single file per locale, or `({ key, files, value }) => string` to control chunk paths under `dist/locales/<locale>/`.
-3. `transformLocale({ locale, messages })`: Optional Build-only hook executed after merging `manual` over base and before emitting `dist/locales/`. Only affects production output; never mutates committed `i18n/locales/*.json`.
+3. `transformLocale({ locale, messages })`: Optional Build-only hook executed after merging `manual` over base and before the missing-translation check and `dist/locales/` emission, so returned messages are what `failOnMissingTranslations` and coverage count. Only affects production output; never mutates committed `i18n/locales/*.json`.
 
 ## Storage & Cache
 
 - Committed files: `i18n/locales/<locale>.json` (base translations / filter baseline) and `i18n/locales/<locale>.manual.json` (manual calibration, highest priority).
 - Local cache: `node_modules/.cache/ai-i18n/<app-hash>.json` (`Record<key, string[]>` of `file:line:column`). Never commit; recreated by Build or `ai-i18n scan`.
-- Minimum Node.js aligns with Vite 8 (`>=22.12.0`); `node:sqlite` is no longer required.
+- Minimum Node.js aligns with Vite 8 (`^20.19.0 || >=22.12.0`); `node:sqlite` is no longer required.
 
 ## Migration Notes
 

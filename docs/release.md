@@ -10,7 +10,7 @@
 | `release.yml` | `packages/**` 等路径的 `main` push；可手动      | 发布候选验证、Release Please 版本 / GitHub Release，以及 npm Trusted Publishing |
 | `pages.yml`   | CI 确认独立站点改动，或 Release 成功发布 npm 后 | 构建并部署调用方同一提交的 GitHub Pages                                         |
 
-最低 Node 版本任务先在 Node 24 构建发布包，再切换到声明的 Node 22.13.0，
+最低 Node 版本任务先在 Node 24 构建发布包，再分别切换到 Node 20.19.0 和 22.12.0，
 导入各包构建产物并构建 Vanilla、Vue 和 React 示例。tsdown 仅是构建工具，
 其 Node 要求不改变发布包的运行时兼容承诺。
 
@@ -21,7 +21,7 @@
 
 ## 版本策略
 
-四个 npm 包（Analyzer、Core、ESLint、Vite）独立按 SemVer 升版；一次 Release PR 汇总本批需要发布的包。
+五个 npm 包（Analyzer、Core、ESLint、Vite、Review）独立按 SemVer 升版；一次 Release PR 汇总本批需要发布的包。
 不使用 `linked-versions`，也不要求无改动、无依赖影响的包陪同发布。
 
 - 自身修复或功能按 `fix` / `feat` 生成版本；不兼容变更必须使用 `!` 或 `BREAKING CHANGE`
@@ -115,7 +115,7 @@ PAT 或 GitHub App，也不向版本提交添加 `[skip ci]`；若将来需要�
 
 ## 约定
 
-- 四个 npm 包的 Trusted Publisher workflow 文件名保持为 `release.yml`。
+- 五个 npm 包的 Trusted Publisher workflow 文件名保持为 `release.yml`。
 - 发布校验脚本使用根 workspace 锁定的 `tsx` 执行，并纳入根 `tsc` 检查。CI 必须先完成
   `pnpm install --frozen-lockfile`，再通过 `pnpm exec tsx` 调用，不使用临时下载的 runner。
 - 发布包之间统一使用 `workspace:*`，`pnpm pack` 后必须是当前 workspace 版本的

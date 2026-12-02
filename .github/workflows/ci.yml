@@ -48,6 +48,9 @@ jobs:
   minimum-node:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      matrix:
+        node-version: [20.19.0, 22.12.0]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -60,15 +63,15 @@ jobs:
       - run: pnpm build
       - uses: actions/setup-node@v7
         with:
-          node-version: 22.12.0
+          node-version: ${{ matrix.node-version }}
       - name: Import built packages on minimum Node
         run: |
-          for package in @ai-i18n/core @ai-i18n/analyzer @ai-i18n/eslint-plugin @ai-i18n/vite; do
-            pnpm --filter "$package" exec node --input-type=module -e 'await import(process.argv[1])' "$package"
+          for package in core analyzer eslint vite review; do
+            node --input-type=module -e 'await import(process.argv[1])' "./packages/$package/dist/index.js"
           done
-      - run: pnpm --filter @ai-i18n/example-vanilla build
-      - run: pnpm --filter @ai-i18n/example-vue build
-      - run: pnpm --filter @ai-i18n/example-react build
+      - run: cd examples/vanilla && node ./node_modules/vite/bin/vite.js build --base=./
+      - run: cd examples/vue && node ./node_modules/vite/bin/vite.js build --base=./
+      - run: cd examples/react && node ./node_modules/vite/bin/vite.js build --base=./
 
   pages:
     needs: check
