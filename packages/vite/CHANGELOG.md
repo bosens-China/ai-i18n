@@ -1,5 +1,16 @@
 # @ai-i18n/vite
 
+## [4.0.0](https://github.com/bosens-China/ai-i18n/compare/vite-v3.0.0...vite-v4.0.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **vite:** 移除 @ai-i18n/vite 内置的 ai-i18n 命令，改用 use-ai-i18n-cli Skill 自带脚本。
+
+### Features
+
+* **vite:** 将补译脚本迁移到 Skill 并发现应用配置 ([36b2486](https://github.com/bosens-China/ai-i18n/commit/36b2486ef9e1e88647ceddeac33aabae4aaa9936))
+
 ## [3.0.0](https://github.com/bosens-China/ai-i18n/compare/vite-v2.0.0...vite-v3.0.0) (2026-12-02)
 
 
