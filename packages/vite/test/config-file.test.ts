@@ -99,17 +99,18 @@ it('reloads imported configuration on Dev restart', async () => {
   });
   try {
     const initial = server.config;
-    await fs.writeFile(
-      path.join(root, 'copy.ts'),
-      "export const language = 'ja';",
-    );
+    // 文件监听可能在 createServer 返回后仍在初始化；重复写入直到重启被观察到。
     await vi.waitFor(
-      () => {
+      async () => {
+        await fs.writeFile(
+          path.join(root, 'copy.ts'),
+          "export const language = 'ja';",
+        );
         expect(server.config).not.toBe(initial);
         const api = server.config.plugins.map(aiI18nPluginApi).find(Boolean);
         expect(api?.options.locales[1]?.value).toBe('ja');
       },
-      { timeout: 15000 },
+      { timeout: 15000, interval: 500 },
     );
   } finally {
     await server.close();
