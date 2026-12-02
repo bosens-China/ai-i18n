@@ -6,44 +6,16 @@ import { once } from 'node:events';
 import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { expect, test } from 'vitest';
+import { cliScript, installPlugin, runCli } from './cli-fixture.js';
 import { ExtractionIndex } from '../src/extraction-index.js';
 
 const exec = promisify(execFile);
-const bin = path.resolve('packages/vite/dist/bin.js');
 const plugin = pathToFileURL(path.resolve('packages/vite/dist/index.js')).href;
-
-async function runCli(
-  root: string,
-  config: string,
-  args: string[],
-  diagnosticLocale = 'en-US',
-) {
-  try {
-    return JSON.parse(
-      (
-        await exec(
-          process.execPath,
-          [bin, ...args, '--config', config, '--json'],
-          {
-            cwd: root,
-            env: {
-              ...process.env,
-              AI_I18N_DIAGNOSTIC_LOCALE: diagnosticLocale,
-            },
-          },
-        )
-      ).stdout,
-    );
-  } catch (error) {
-    const { stdout, code } = error as { stdout: string; code: number };
-    expect(code).toBe(1);
-    return JSON.parse(stdout);
-  }
-}
 
 test('scans a top-level input and validates a complete batch before writing', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-cli-'));
   try {
+    await installPlugin(root);
     const config = path.join(root, 'settings.mjs');
     await fs.writeFile(
       config,
@@ -135,6 +107,7 @@ test('preserves both updates when one CLI writer waits on stdin', async () => {
     await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-cli-concurrent-')),
   );
   try {
+    await installPlugin(root);
     const config = path.join(root, 'settings.mjs');
     await fs.writeFile(
       config,
@@ -154,7 +127,7 @@ test('preserves both updates when one CLI writer waits on stdin', async () => {
     const args = ['set', '--locale', 'en-US'];
     const first = exec(
       process.execPath,
-      [bin, ...args, '--input', '-', '--config', config, '--json'],
+      [cliScript, ...args, '--input', '-', '--config', config, '--json'],
       { cwd: root, timeout: 10_000 },
     );
     try {
@@ -195,6 +168,7 @@ test('prune refuses before loading project code and preserves production-only ke
     await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-prune-')),
   );
   try {
+    await installPlugin(root);
     const config = path.join(root, 'settings.mjs');
     await fs.writeFile(
       config,
@@ -268,3 +242,36 @@ test('prune refuses before loading project code and preserves production-only ke
     await fs.rm(root, { recursive: true, force: true });
   }
 }, 30_000);
+
+test('reports a missing or incompatible target project Agent interface', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-no-plugin-'));
+  try {
+    const config = path.join(root, 'settings.mjs');
+    await fs.writeFile(config, 'export default {};');
+    const missing = await runCli(root, config, ['check']);
+    expect(missing).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('Cannot load the target app'),
+    });
+    const pluginDir = path.join(root, 'node_modules', '@ai-i18n', 'vite');
+    await fs.mkdir(pluginDir, { recursive: true });
+    await fs.writeFile(
+      path.join(pluginDir, 'package.json'),
+      JSON.stringify({
+        type: 'module',
+        exports: { './internal/agent': './agent.js' },
+      }),
+    );
+    await fs.writeFile(
+      path.join(pluginDir, 'agent.js'),
+      'export const agentContractVersion = 2;',
+    );
+    const incompatible = await runCli(root, config, ['check']);
+    expect(incompatible).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('versions are incompatible'),
+    });
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});

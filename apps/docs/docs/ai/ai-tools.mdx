@@ -42,7 +42,7 @@ npx skills add bosens-China/ai-i18n
 
 按需改成其他目标语言，也可以说明产品背景、术语和翻译风格。Agent 通常会先扫描，再检查缺译、写入基础译文并验证。基础译文保存在配置目录下的 `i18n/locales/<locale>.json`；人工校准文件 `<locale>.manual.json` 优先级更高。可以用[翻译校对](/guide/basic/translation-review)页面检查和调整结果。
 
-`@ai-i18n/vite` 内置的 CLI 供 Skill 执行扫描、写入和检查，无需单独安装，也无需逐条手动运行命令。
+Agent 可以通过应用的 [ai-i18n 配置文件](/guide/basic/configuration) 找到目标应用。如果仓库里有多个应用，在请求里写明应用目录，例如“补齐 `apps/web` 的英文译文”。
 
 如果配置了[翻译适配器](/ai/ai-translation)，扫描默认也会运行它并可能产生接口费用。只想让当前 Agent 翻译时，可以告诉 Agent：“本次不要调用配置的翻译服务。”
 

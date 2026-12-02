@@ -1,6 +1,6 @@
 # @ai-i18n/vite
 
-Vite 8+ 浏览器应用的轻量国际化插件与内置 CLI，支持 Vanilla、Vue 3 和 React 18+（Node.js **20.19+（20.x）或 22.12+**）。
+Vite 8+ 浏览器应用的轻量国际化插件，支持 Vanilla、Vue 3 和 React 18+（Node.js **20.19+（20.x）或 22.12+**）。
 
 ```ts
 // ai-i18n.config.ts
@@ -38,15 +38,6 @@ t('保存', { comment: '按钮' }); // 带语境注解的独立 key：保存#按
 - Build 合并为唯一生产产物并按默认策略或 `splitChunk({ key, files, value })` 拆包到 `dist/locales/`，业务代码零侵入按需加载并驱动 `LangLoadState`。
 - 可选 `adapter(catalog)` 仅接收缺译项并写回 `<locale>.json`；可选 `transformLocale({ locale, messages })` 可在输出生产产物前做最后改写。
 
-## 内置 CLI（`ai-i18n`）
+## Agent Skill
 
-所有命令支持 `--config <file>` 与 `--json`：
-
-- `ai-i18n scan [--no-adapter]`：全量扫描并重建本地 JSON 提取索引（`node_modules/.cache/ai-i18n/<app-hash>.json`）。
-- `ai-i18n list [--locale L] [--missing] [--search text]`：列出文案、源码位置与当前层级。
-- `ai-i18n set --locale L (--key K --value V | --input file) [--manual] [--overwrite]`：写入译文（默认基础层，显式 `--manual` 才写人工层）。
-- `ai-i18n remove --locale L (--key K ... | --input file) [--manual]`：删除指定 key。
-- `ai-i18n check [--locale L]`：检查缺译与占位符一致性。
-- `ai-i18n prune`：暂不可用；确认不再使用的 key 后，可用 `remove` 逐项删除。
-
-需要查看阶段耗时时运行 `DEBUG=ai-i18n vite build`。完整说明见[用户文档](https://bosens-china.github.io/ai-i18n/)。
+安装 `use-ai-i18n-cli` Skill 后，可以让 Agent 查找缺译、补齐译文并检查结果。

@@ -43,6 +43,13 @@
     "lint": {},
     "test": {
       "dependsOn": ["build", "^build"]
+    },
+    "@ai-i18n/vite#test": {
+      "dependsOn": ["build", "^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.agents/skills/use-ai-i18n-cli/scripts/**"
+      ]
     }
   }
 }

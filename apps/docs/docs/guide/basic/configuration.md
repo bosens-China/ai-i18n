@@ -1,9 +1,9 @@
 ---
 title: 独立配置与多应用
-description: 使用 ai-i18n.config.ts 配置应用，并在 monorepo 中区分不同应用
+description: 使用独立的 ai-i18n 配置文件，并在 monorepo 中区分不同应用
 ---
 
-每个应用使用一份 `ai-i18n.config.ts`，Vite 中只注册插件。项目配置按 ESM 加载；使用 `.ts` 时，在应用 `package.json` 中设置 `"type": "module"`。
+每个应用在根目录使用一份 `ai-i18n.config.*`，Vite 中只注册插件。下面以 TypeScript 为例，使用 ESM 写法时在应用 `package.json` 中设置 `"type": "module"`。
 
 ```ts title="ai-i18n.config.ts"
 import { defineConfig } from '@ai-i18n/vite/config';
@@ -37,7 +37,7 @@ export default defineConfig({ plugins: [aiI18n()] });
 
 ## 查找与路径
 
-- `aiI18n()` 默认读取 Vite root 下的 `ai-i18n.config.ts`；找不到时明确报错。
+- `aiI18n()` 默认在 Vite root 下查找 `ai-i18n.config.*`，按 `ts → mts → cts → js → mjs → cjs` 的顺序使用第一份找到的配置。`.mts`、`.mjs` 使用 ESM，`.cts`、`.cjs` 使用 CommonJS。
 - 可通过 `aiI18n({ configFile: '../ai-i18n.config.ts' })` 指定配置文件路径。
 - 独立配置中的 `root` 默认是配置文件所在目录；当 Vite 使用其他 root 时显式设置该字段，确保两边指向同一目录。
 - `root`、`directory` 和 `dts` 均以配置文件所在目录为基准，不受命令工作目录影响。

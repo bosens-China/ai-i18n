@@ -6,7 +6,7 @@
 
 <p align="center"><a href="./README.zh-CN.md">简体中文</a> · <a href="https://bosens-china.github.io/ai-i18n/">Documentation</a> · <a href="./LICENSE">MIT License</a></p>
 
-ai-i18n extracts explicit `t()` calls during Build or `ai-i18n scan`, stores flat `key -> value` JSON files, and splits production locale chunks automatically or via `splitChunk`. It supports Vanilla, Vue 3, and React 18+ on Vite 8+ and Node.js **20.19+（20.x）或 22.12+**.
+ai-i18n extracts explicit `t()` calls during build or an Agent Skill scan, stores flat `key -> value` JSON files, and splits production locale chunks automatically or via `splitChunk`. It supports Vanilla, Vue 3, and React 18+ on Vite 8+ and Node.js **20.19+（20.x）或 22.12+**.
 
 ```ts
 // ai-i18n.config.ts
@@ -39,7 +39,7 @@ t('保存', { comment: 'button' }); // disambiguated key: 保存#button
 - **Two flat JSON files**: `i18n/locales/<locale>.json` (base translations / filter baseline) and `i18n/locales/<locale>.manual.json` (highest-priority manual calibration).
 - **Fast Dev**: merges both JSON files in memory with instant HMR on edits; no full scans, adapter calls, or chunk splitting in Dev.
 - **Production splitting**: merges manual over base into `dist/locales/` with automatic or custom `splitChunk` and zero-boilerplate lazy loading.
-- **Built-in CLI**: run `ai-i18n scan | list | set | remove | check` (with `--json`) for developers, CI, and AI Agent Skills.
+- **Agent Skills**: ask an Agent to find missing messages, translate them, and verify the result.
 - **Optional review page**: add `@ai-i18n/review` to browse messages by source file and edit base or manual translations in Dev.
 
 See the [getting started guide](https://bosens-china.github.io/ai-i18n/guide/getting-started/vanilla) and [file layout](https://bosens-china.github.io/ai-i18n/guide/basic/directory).

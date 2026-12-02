@@ -47,8 +47,8 @@ export class ExtractionIndex {
     if (value === undefined)
       throw new Error(
         diagnosticMessage(
-          '[ai-i18n] 未找到位置索引，请先运行 ai-i18n scan。',
-          '[ai-i18n] Location index missing. Run ai-i18n scan first.',
+          '[ai-i18n] 未找到位置索引，请先使用 Agent Skill 扫描应用。',
+          '[ai-i18n] Location index missing. Use the Agent Skill to scan the app first.',
         ),
       );
     if (

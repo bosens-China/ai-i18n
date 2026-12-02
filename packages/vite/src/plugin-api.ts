@@ -8,6 +8,9 @@ import type { TranslationAdapter } from './translation-adapter.js';
 
 export const AI_I18N_PLUGIN_API = Symbol.for('ai-i18n.vite.plugin-api');
 
+/** 扫描把选定的配置传给使用默认发现规则的 Vite 插件。 */
+export type AiI18nScanConfig = { __aiI18nScanConfigFile?: string };
+
 export interface AiI18nPluginApi {
   adapter?: TranslationAdapter;
   configFile?: string;

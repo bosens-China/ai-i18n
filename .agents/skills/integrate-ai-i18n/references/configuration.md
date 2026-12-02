@@ -1,6 +1,6 @@
 # Configuration and Migration
 
-Read the target app's installed `@ai-i18n/vite` types and the public [configuration guide](https://bosens-china.github.io/ai-i18n/guide/basic/configuration) before editing. Keep `aiI18n()` once in `vite.config.*` (accepts only `{ configFile? }`) and place business options in `ai-i18n.config.ts`.
+Read the target app's installed `@ai-i18n/vite` types and the public [configuration guide](https://bosens-china.github.io/ai-i18n/guide/basic/configuration) before editing. Keep `aiI18n()` once in `vite.config.*` (accepts only `{ configFile? }`) and place business options in a single `ai-i18n.config.*` in the app root. Use `.ts` for a new TypeScript config and preserve the existing supported extension when editing. During Agent translation work, use the target selection documented by `use-ai-i18n-cli`.
 
 ## Key Options & Defaults
 
@@ -18,7 +18,7 @@ Read the target app's installed `@ai-i18n/vite` types and the public [configurat
 
 ## Extension Hooks
 
-1. `adapter(catalog)`: Runs on Build and `ai-i18n scan`. Invoked once per target locale that has missing entries (`catalog.locales` contains that locale; `catalog.messages` includes only missing keys). Returned translations are persisted into `<locale>.json`.
+1. `adapter(catalog)`: Runs on Build and Skill scan. Invoked once per target locale that has missing entries (`catalog.locales` contains that locale; `catalog.messages` includes only missing keys). Returned translations are persisted into `<locale>.json`.
 2. `splitChunk`: Defaults to automatic splitting (shared `common` chunk + async module chunks). Pass `false` for a single file per locale, or `({ key, files, value }) => string` to control chunk paths under `dist/locales/<locale>/`.
 3. `transformLocale({ locale, messages })`: Optional Build-only hook executed after merging `manual` over base and before the missing-translation check and `dist/locales/` emission, so returned messages are what `failOnMissingTranslations` and coverage count. Only affects production output; never mutates committed `i18n/locales/*.json`.
 
@@ -27,12 +27,12 @@ Build emits active keys and their global fallbacks. Keep inactive translations o
 ## Storage & Cache
 
 - Committed files: `i18n/locales/<locale>.json` (base translations / filter baseline) and `i18n/locales/<locale>.manual.json` (manual calibration, highest priority).
-- Local cache: `node_modules/.cache/ai-i18n/<app-hash>.json` (`Record<key, string[]>` of `file:line:column`). Never commit; recreated by Build or `ai-i18n scan`.
+- Local cache: `node_modules/.cache/ai-i18n/<app-hash>.json` (`Record<key, string[]>` of `file:line:column`). Never commit; recreated by Build or Skill scan.
 - Minimum Node.js aligns with Vite 8 (`^20.19.0 || >=22.12.0`); `node:sqlite` is no longer required.
 
 ## Migration Notes
 
 - Remove legacy `scope: 'file'` calls (replace with `{ comment: '...' }`), `i18n/locales/files/`, and `extracted.sqlite`.
 - Remove legacy `diagnostics.performance` and `diagnostics.timing` options.
-- Replace MCP server setup with the bundled `ai-i18n` CLI and `use-ai-i18n-cli` Skill.
-- Use `@ai-i18n/vite` 3.x for this configuration and the bundled CLI. Check the npm release before installing or upgrading.
+- Replace MCP server setup with the `use-ai-i18n-cli` Skill and its bundled script.
+- Use a version of `@ai-i18n/vite` that exposes the Skill’s required Agent contract; check the installed package before use.

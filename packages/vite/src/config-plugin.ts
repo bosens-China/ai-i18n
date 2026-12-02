@@ -4,7 +4,28 @@ import { normalizePath, type Plugin } from 'vite';
 import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import { loadAiI18nConfig } from './config.js';
 import { aiI18n as createPlugin } from './plugin.js';
-import { aiI18nPluginApi } from './plugin-api.js';
+import { aiI18nPluginApi, type AiI18nScanConfig } from './plugin-api.js';
+
+// Skill 在加载插件前发现目标应用，双方使用相同的后缀优先级。
+const configNames = ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs'].map(
+  (extension) => `ai-i18n.config.${extension}`,
+);
+
+async function findConfig(root: string) {
+  for (const name of configNames) {
+    const file = path.join(root, name);
+    const stat = await fs.stat(file).catch((error) => {
+      if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
+    });
+    if (stat?.isFile()) return file;
+  }
+  throw new Error(
+    diagnosticMessage(
+      `[ai-i18n] 在 ${root} 未找到配置文件。请创建 ai-i18n.config.ts。`,
+      `[ai-i18n] No ai-i18n config found in ${root}. Create ai-i18n.config.ts.`,
+    ),
+  );
+}
 
 export interface AiI18nPluginOptions {
   configFile?: string;
@@ -22,8 +43,12 @@ export function aiI18n(input: AiI18nPluginOptions = {}): Plugin {
     order: 'pre',
     async handler(config, env) {
       const root = path.resolve(config.root ?? process.cwd());
+      const selected =
+        input.configFile ?? (config as AiI18nScanConfig).__aiI18nScanConfigFile;
       const loaded = await loadAiI18nConfig(
-        path.resolve(root, input.configFile ?? 'ai-i18n.config.ts'),
+        selected === undefined
+          ? await findConfig(root)
+          : path.resolve(root, selected),
         env,
       );
       const inner = createPlugin(loaded.options);

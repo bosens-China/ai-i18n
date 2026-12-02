@@ -34,6 +34,8 @@ CI 通过[复用工作流](https://docs.github.com/en/actions/how-tos/reuse-auto
   发布后由新稳定版本更新 `latest`。
 - 待首发的包在 `release-please-config.json` 登记，`package.json` 使用占位版本 `0.0.0`。Release Please 在首次版本 PR 中写入正式版本和 manifest 记录。
 
+Vite 包移除 `ai-i18n` 命令入口属于不兼容变更；发布时必须使用 major 版本并说明安装更新后的 `use-ai-i18n-cli` Skill 和兼容的 Vite 版本。
+
 本次 Vite 接入也属于不兼容变更：业务配置移入 `ai-i18n.config.ts`，`aiI18n()` 仅接受 `configFile`；相对目录基准改为独立配置所在目录。发布时明确要求迁移并保留原翻译路径，不能仅以 patch 发布。
 
 ## 发版流程

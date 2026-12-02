@@ -5,8 +5,8 @@
 ## 权威顺序
 
 1. [用户文档](../apps/docs/docs/index.md)：公开 API、配置、接入流程与产品行为。
-2. 各 packages/*/README.md：包级安装、运行和开发者配置；CLI 工具契约以
-   [packages/vite/README.md](../packages/vite/README.md) 与源码为准。
+2. 各 packages/*/README.md：包级安装、运行和开发者配置；Agent 脚本契约以
+   [use-ai-i18n-cli](../.agents/skills/use-ai-i18n-cli/SKILL.md) 与源码为准。
 3. [现行产品决策](./PRD.md)：跨模块的设计原因、边界与内部工作规则。
 4. [发布与 CI](./release.md)：维护者发布流程。
 

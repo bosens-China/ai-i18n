@@ -90,6 +90,26 @@ it('builds and scans through the public file-config plugin', async () => {
   await build({ ...options(root), build: { write: false, minify: false } });
   expect((await scanProject(options(root))).message_count).toBe(1);
 });
+
+it('selects the first supported config extension in order', async () => {
+  const root = await fixture();
+  const extensions = ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs'];
+  for (const extension of extensions) {
+    const declaration = ['cts', 'js', 'cjs'].includes(extension)
+      ? 'module.exports ='
+      : 'export default';
+    await fs.writeFile(
+      path.join(root, `ai-i18n.config.${extension}`),
+      `${declaration} {autoImport:true,dts:false,directory:'${extension}'};`,
+    );
+  }
+  for (const extension of extensions) {
+    expect((await scanProject(options(root))).i18n_directory).toBe(
+      path.join(root, extension),
+    );
+    await fs.unlink(path.join(root, `ai-i18n.config.${extension}`));
+  }
+});
 it('reloads imported configuration on Dev restart', async () => {
   const root = await fixture();
   const server = await createServer({

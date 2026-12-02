@@ -2,7 +2,7 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import { createServer, type InlineConfig, type PluginOption } from 'vite';
 import { diagnosticMessage } from '@ai-i18n/analyzer';
-import { aiI18nPluginApi } from './plugin-api.js';
+import { aiI18nPluginApi, type AiI18nScanConfig } from './plugin-api.js';
 import { ensureScan } from './scan-catalog.js';
 import { loadAiI18nConfig } from './config.js';
 import {
@@ -18,8 +18,9 @@ export async function scanProject(
   selectedConfigFile?: string,
   useAdapter = true,
 ) {
-  const server = await createServer({
+  const inlineConfig: InlineConfig & AiI18nScanConfig = {
     ...config,
+    __aiI18nScanConfigFile: selectedConfigFile,
     plugins: [
       ...(config.plugins ?? []),
       {
@@ -101,7 +102,8 @@ export async function scanProject(
         },
       },
     ],
-  });
+  };
+  const server = await createServer(inlineConfig);
   try {
     const candidates = server.config.plugins.flatMap((plugin) => {
       const api = aiI18nPluginApi(plugin);
