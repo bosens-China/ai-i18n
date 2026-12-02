@@ -13,6 +13,7 @@
       "outputs": ["dist/**"],
       "inputs": [
         "src/**",
+        "ui/**",
         "server/**",
         "scripts/**",
         "remote.ts",

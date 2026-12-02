@@ -1,0 +1,66 @@
+{
+  "name": "@ai-i18n/review",
+  "version": "1.0.0",
+  "description": "Standalone translation review page for the ai-i18n Vite dev server.",
+  "license": "MIT",
+  "author": "yliu",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bosens-China/ai-i18n.git",
+    "directory": "packages/review"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "pnpm --dir ../.. exec tsdown --filter @ai-i18n/review && vite build",
+    "check": "tsc -p tsconfig.json --noEmit && pnpm lint",
+    "lint": "eslint .",
+    "test": "pnpm --dir ../.. exec vitest run packages/review/test --config vitest.config.ts"
+  },
+  "dependencies": {
+    "@ai-i18n/vite": "workspace:*",
+    "sirv": "3.0.2"
+  },
+  "peerDependencies": {
+    "vite": ">=8.0.0"
+  },
+  "devDependencies": {
+    "@radix-ui/react-select": "^2.4.1",
+    "@radix-ui/react-slot": "^1.5.0",
+    "@rolldown/plugin-babel": "^0.2.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-virtual": "^3.14.31",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.3",
+    "babel-plugin-react-compiler": "^1.0.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "happy-dom": "^21.0.4",
+    "lucide-react": "^0.552.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.2",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.2.1"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,79 +1,34 @@
-export interface ReviewMessageReference {
+import type { LangOption } from './schema.js';
+
+export interface ReviewEntry {
+  key: string;
   source: string;
   comment?: string;
-}
-
-export interface ReviewOccurrence {
-  sourceFile: string;
-  locations: ReviewSourceLocation[];
-  fileScoped?: boolean;
-}
-
-export interface ReviewSourceLocation {
-  line: number;
-  column: number;
-}
-
-export interface ReviewWorkbenchTarget {
-  key: string;
-  file: string;
-  location: ReviewSourceLocation;
-}
-
-export interface ReviewWorkbenchSelection {
-  candidateKeys: string[];
-  exact?: ReviewWorkbenchTarget;
-}
-
-export interface ReviewWorkbenchController {
-  setPageMessageKeys(messageKeys: readonly string[]): void;
-  setSelection(selection: ReviewWorkbenchSelection): void;
-  destroy(): void;
-}
-
-export interface ReviewWorkbenchOptions {
-  mode?: 'embedded' | 'standalone';
-  onLocateMessage?: (messageKey: string) => void;
-}
-
-export interface ReviewWorkbenchModule {
-  mountReviewWorkbench(
-    container: HTMLElement,
-    options?: ReviewWorkbenchOptions,
-  ): ReviewWorkbenchController;
-}
-
-export interface ReviewOverride {
-  locale: string;
-  value: string;
-  file?: string;
-}
-
-export interface ReviewMessage {
-  message: ReviewMessageReference;
-  translations: Record<string, string | null>;
-  fileTranslations?: Record<string, Record<string, string | null>>;
-  overrides: ReviewOverride[];
-  occurrences: ReviewOccurrence[];
-}
-
-export interface ReviewLocale {
-  value: string;
-  label: string;
+  /** 相对项目根目录的位置，格式为 relativePath:line:column。 */
+  locations: readonly string[];
+  base: string | null;
+  manual: string | null;
+  /** 仅在带注释的文案缺译时出现，优先使用全局人工译文。 */
+  fallback?: string | null;
 }
 
 export interface ReviewSnapshot {
   sourceLang: string;
-  locales: ReviewLocale[];
-  messages: ReviewMessage[];
+  locales: readonly LangOption[];
+  files: readonly string[];
+  entries: readonly ReviewEntry[];
 }
 
-export interface ReviewMutation {
-  message: ReviewMessageReference;
+export interface ReviewMutationInput {
   locale: string;
-  method: 'POST' | 'DELETE';
-  file?: string;
-  value?: string;
+  key: string;
+  layer: 'base' | 'manual';
 }
 
-export type ReviewFilter = 'all' | 'unreviewed' | 'reviewed';
+export interface ReviewService {
+  getSnapshot(locale?: string): Promise<ReviewSnapshot>;
+  /** 重新扫描可达入口；locale 决定返回快照使用哪一层译文。 */
+  scan(locale?: string): Promise<ReviewSnapshot>;
+  set(input: ReviewMutationInput & { value: string }): Promise<ReviewSnapshot>;
+  remove(input: ReviewMutationInput): Promise<ReviewSnapshot>;
+}

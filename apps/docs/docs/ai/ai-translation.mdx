@@ -13,8 +13,6 @@ description: 在构建或扫描时通过 adapter 接入 OpenAI 或任意翻译�
 import OpenAI from 'openai';
 import { defineConfig } from '@ai-i18n/vite/config';
 
-const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-
 export default defineConfig({
   sourceLang: 'zh-CN',
   locales: [
@@ -22,6 +20,7 @@ export default defineConfig({
     { value: 'en-US', label: 'English' },
   ],
   async adapter(catalog) {
+    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
     const targetLocale = catalog.locales[0]!;
     if (catalog.messages.length === 0) return null;
 

@@ -22,29 +22,14 @@ const moduleId = ${JSON.stringify(moduleId)};
 ${build ? 'await __activateModule(moduleId);' : ''}
 const sources = ${JSON.stringify(sources)};
 const bindings = ${JSON.stringify(bindings)};
-const reviewTargetSymbol = Symbol.for('ai-i18n.review.targets');
-const attachReviewTarget = (node, binding) => {
-  const [line, column] = binding.occurrence.split(':').map(Number);
-  const target = {
-    key: JSON.stringify([binding.source, binding.comment ?? null]),
-    file: moduleId,
-    location: { line, column },
-  };
-  const current = node[reviewTargetSymbol] ?? [];
-  if (current.some((item) => item.key === target.key && item.file === target.file && item.location.line === line && item.location.column === column)) return;
-  Object.defineProperty(node, reviewTargetSymbol, {
-    configurable: true,
-    value: [...current, target],
-  });
-};
 __registerModule(moduleId, ${JSON.stringify(messages)});
 const apply = () => {
   for (const binding of bindings) {
     const value = __translate(moduleId, binding.messageId, sources[binding.messageId], binding.occurrence);
     if (binding.kind === 'text') {
-      document.querySelectorAll('[${TEXT_MARKER}="' + binding.marker + '"]').forEach((node) => { node.textContent = value; attachReviewTarget(node, binding); });
+      document.querySelectorAll('[${TEXT_MARKER}="' + binding.marker + '"]').forEach((node) => { node.textContent = value; });
     } else if (binding.kind === 'attribute') {
-      document.querySelectorAll('[' + ${JSON.stringify(ATTRIBUTE_MARKER_PREFIX)} + binding.attribute + '="' + binding.marker + '"]').forEach((node) => { node.setAttribute(binding.attribute, value); attachReviewTarget(node, binding); });
+      document.querySelectorAll('[' + ${JSON.stringify(ATTRIBUTE_MARKER_PREFIX)} + binding.attribute + '="' + binding.marker + '"]').forEach((node) => { node.setAttribute(binding.attribute, value); });
     }
   }
   const comments = new Map(bindings.filter((binding) => binding.kind === 'comment').map((binding) => [${JSON.stringify(COMMENT_MARKER_PREFIX)} + binding.marker, binding]));
@@ -54,7 +39,6 @@ const apply = () => {
     const binding = comments.get(comment.data);
     if (binding && comment.nextSibling?.nodeType === Node.TEXT_NODE) {
       comment.nextSibling.nodeValue = __translate(moduleId, binding.messageId, binding.source, binding.occurrence);
-      attachReviewTarget(comment.parentElement ?? comment.nextSibling, binding);
     }
   }
 };

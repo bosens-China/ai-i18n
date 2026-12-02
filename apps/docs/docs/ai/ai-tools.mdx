@@ -10,7 +10,7 @@ description: 使用内置 ai-i18n CLI 扫描、补译、校验和清理语言文
 在应用根目录执行（所有命令均支持 `--config <file>` 与 `--json`）：
 
 ```sh
-# 1. 全量扫描源码入口，更新本地提取索引并运行可选 adapter
+# 1. 扫描开发配置下的应用入口，更新本地索引并运行可选 adapter
 pnpm exec ai-i18n scan
 
 # 2. 列出英文缺失的文案及源码位置
@@ -28,10 +28,11 @@ pnpm exec ai-i18n remove --locale en-US --key "旧文案"
 
 # 6. CI 门禁：检查缺译与占位符一致性
 pnpm exec ai-i18n check
-
-# 7. 显式清理源码中已不再使用的旧 key（可先 --dry-run 预览）
-pnpm exec ai-i18n prune --dry-run
 ```
+
+`scan` 只遍历开发配置下可达的入口，`list` 和 `check` 读取最近一次扫描或构建产生的索引，因此仅在生产入口中出现的文案可能不在结果里。发布前请执行一次实际的生产构建，并按需启用 `failOnMissingTranslations` 检查生产文案。
+
+自动清理命令 `prune` 目前不可用：CLI 无法确认所有生产入口，删除可能误删仍在使用的文案。确认某个 key 已停用后，用 `remove` 逐项删除。
 
 ## 写入与安全规则
 

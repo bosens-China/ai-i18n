@@ -9,6 +9,7 @@
     "packages/analyzer": {},
     "packages/core": {},
     "packages/eslint": {},
+    "packages/review": {},
     "packages/vite": {}
   }
 }

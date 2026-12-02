@@ -2,5 +2,6 @@
   "packages/analyzer": "1.0.1",
   "packages/core": "2.0.0",
   "packages/eslint": "2.0.0",
+  "packages/review": "1.0.0",
   "packages/vite": "2.0.0"
 }

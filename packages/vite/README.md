@@ -1,6 +1,6 @@
 # @ai-i18n/vite
 
-Vite 8+ 浏览器应用的轻量国际化插件与内置 CLI，支持 Vanilla、Vue 3 和 React 18+（Node.js **22.12.0+**）。
+Vite 8+ 浏览器应用的轻量国际化插件与内置 CLI，支持 Vanilla、Vue 3 和 React 18+（Node.js **20.19+（20.x）或 22.12+**）。
 
 ```ts
 // ai-i18n.config.ts
@@ -47,6 +47,6 @@ t('保存', { comment: '按钮' }); // 带语境注解的独立 key：保存#按
 - `ai-i18n set --locale L (--key K --value V | --input file) [--manual] [--overwrite]`：写入译文（默认基础层，显式 `--manual` 才写人工层）。
 - `ai-i18n remove --locale L (--key K ... | --input file) [--manual]`：删除指定 key。
 - `ai-i18n check [--locale L]`：检查缺译与占位符一致性。
-- `ai-i18n prune [--locale L] [--dry-run] [--manual]`：清理源码中不再使用的过期 key。
+- `ai-i18n prune`：暂不可用；确认不再使用的 key 后，可用 `remove` 逐项删除。
 
 需要查看阶段耗时时运行 `DEBUG=ai-i18n vite build`。完整说明见[用户文档](https://bosens-china.github.io/ai-i18n/)。

@@ -121,7 +121,7 @@ describe('HTML extractor', () => {
       extracted.bindings,
     );
     expect(bridge).toContain('__unregisterModule(moduleId)');
-    expect(bridge).toContain("Symbol.for('ai-i18n.review.targets')");
+    expect(bridge).not.toContain('ai-i18n.review');
     const runtime = createI18nRuntime({
       sourceLang: 'zh-CN',
       defaultLang: 'en-US',
@@ -189,16 +189,6 @@ describe('HTML extractor', () => {
       'Title',
       'Hint',
       'Body',
-    ]);
-    expect(
-      (text as Record<PropertyKey, unknown>)[
-        Symbol.for('ai-i18n.review.targets')
-      ],
-    ).toEqual([
-      expect.objectContaining({
-        key: JSON.stringify(['标题', null]),
-        file: 'index.html',
-      }),
     ]);
     await runtime.setLang('zh-CN');
     expect([text.textContent, attribute.value, commentText.nodeValue]).toEqual([

@@ -53,11 +53,8 @@ const SMOKE_IMPORTS: Readonly<Record<string, readonly string[]>> = {
     '@ai-i18n/core/internal/files',
   ],
   '@ai-i18n/eslint-plugin': ['@ai-i18n/eslint-plugin'],
-  '@ai-i18n/vite': [
-    '@ai-i18n/vite',
-    '@ai-i18n/vite/review',
-    '@ai-i18n/vite/review/runtime',
-  ],
+  '@ai-i18n/review': ['@ai-i18n/review'],
+  '@ai-i18n/vite': ['@ai-i18n/vite', '@ai-i18n/vite/review-protocol'],
 };
 
 function run(command: string, args: string[], options: RunOptions = {}) {

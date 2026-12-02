@@ -6,6 +6,8 @@ const viteIntegrationTests = [
   'packages/vite/test/repository-build.test.ts',
   'packages/vite/test/repository-dev.test.ts',
   'packages/vite/test/repository-scan.test.ts',
+  'packages/vite/test/review-protocol.test.ts',
+  'packages/review/test/plugin.test.ts',
 ];
 
 export default defineConfig({

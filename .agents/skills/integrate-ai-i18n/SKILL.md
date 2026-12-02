@@ -15,6 +15,6 @@ Register one `aiI18n()` plugin in `vite.config.*` (accepts only `{ configFile? }
 
 Dev transforms runtime calls and merges `<locale>.json` + `<locale>.manual.json` in memory with instant HMR on JSON edits. Dev does not run full scans, call `adapter`, or split chunks. Use `use-ai-i18n-cli` (`ai-i18n scan/list/set/check`) for Agent translation work.
 
-If interactive Review is requested, register `aiI18nReview()` beside `aiI18n()`. Review edits `*.manual.json` and updates Dev via HMR.
+If interactive Review is requested, read [Review page and protocol](references/review.md) first: the default is installing `@ai-i18n/review` and registering its `aiI18nReview()` beside `aiI18n()`; a custom frontend mounts `@ai-i18n/vite/review-protocol` instead. Never inject an in-page launcher.
 
 Verify relevant Vanilla, Vue, or React calls, language switching, chunk `loading` state (`getLangLoadState()` / `useI18n()`), and type/lint/build checks.

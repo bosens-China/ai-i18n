@@ -20,5 +20,5 @@ t('保存', { comment: '按钮' }); // 带语境注解的独立 key：保存#按
 
 1. 运行 `pnpm exec ai-i18n scan` 全量扫描源码（若配置了 `adapter` 会自动补全缺译到 `<locale>.json`）。
 2. 运行 `pnpm exec ai-i18n list --locale en-US --missing` 查看缺译列表，使用 `ai-i18n set` 或让 AI Agent 按需补齐。
-3. 需要人工锁定关键措辞时，编辑 `i18n/locales/<locale>.manual.json`、使用 [Review 工作台](/guide/basic/translation-review)，或运行 `ai-i18n set --manual`。
+3. 需要人工锁定关键措辞时，编辑 `i18n/locales/<locale>.manual.json`、在浏览器里使用[翻译校对](/guide/basic/translation-review)页面，或运行 `ai-i18n set --manual`。
 4. 运行 `pnpm exec ai-i18n check` 校验完整性；发布前也可在配置中开启 `failOnMissingTranslations: true`。

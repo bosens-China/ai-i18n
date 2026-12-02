@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { aiI18n } from '@ai-i18n/vite';
-import { aiI18nReview } from '@ai-i18n/vite/review';
+import { aiI18nReview } from '@ai-i18n/review';
 import { defineConfig } from 'vite';
 import UnoCSS from 'unocss/vite';
 
@@ -12,8 +12,6 @@ export default defineConfig({
       configFile: fileURLToPath(new URL('./uno.config.ts', import.meta.url)),
     }),
     mode !== 'benchmark-off' && aiI18n(),
-    // 保留终端中的 Review 地址，但不向业务页面注入右下角入口。
-    !mode.startsWith('benchmark-') &&
-      aiI18nReview({ launcher: false, printUrl: true }),
+    !mode.startsWith('benchmark-') && aiI18nReview(),
   ],
 });

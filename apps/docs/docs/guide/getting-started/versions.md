@@ -5,11 +5,11 @@ description: 选择稳定版或预发布版，理解各包的独立版本与升�
 
 ## 环境要求
 
-需要 **Vite 8+** 与 **Node.js 22.12.0+**（与 Vite 8 最低 Node 要求对齐）。
+需要 **Vite 8+** 与 **Node.js 20.19+（20.x）或 22.12+**（与 Vite 8 最低 Node 要求对齐）。
 
 ## 各包独立升级
 
-四个公开包（`@ai-i18n/vite`、`@ai-i18n/core`、`@ai-i18n/analyzer`、`@ai-i18n/eslint-plugin`）按自身变化独立发版。版本号不同不代表不兼容；只安装应用直接使用的包即可。CLI（`ai-i18n`）随 `@ai-i18n/vite` 一同发布，天然与应用版本保持一致。
+五个公开包（`@ai-i18n/vite`、`@ai-i18n/core`、`@ai-i18n/analyzer`、`@ai-i18n/eslint-plugin`、`@ai-i18n/review`）按自身变化独立发版。版本号不同不代表不兼容；只安装应用直接使用的包即可。CLI（`ai-i18n`）随 `@ai-i18n/vite` 一同发布，天然与应用版本保持一致。
 
 ## 升级已有项目
 

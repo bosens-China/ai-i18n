@@ -6,7 +6,12 @@
   },
   {
     "type": "file",
-    "name": "ai-i18n-review",
-    "label": "aiI18nReview()"
+    "name": "create-review-api-middleware",
+    "label": "createReviewApiMiddleware()"
+  },
+  {
+    "type": "file",
+    "name": "resolve-ai-i18n-review-service",
+    "label": "resolveAiI18nReviewService()"
   }
 ]

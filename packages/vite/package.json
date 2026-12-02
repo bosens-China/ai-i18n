@@ -48,13 +48,9 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./review": {
-      "types": "./dist/review.d.ts",
-      "import": "./dist/review.js"
-    },
-    "./review/runtime": {
-      "types": "./dist/review-runtime.d.ts",
-      "import": "./dist/review-runtime.js"
+    "./review-protocol": {
+      "types": "./dist/review-protocol.d.ts",
+      "import": "./dist/review-protocol.js"
     },
     "./client": {
       "types": "./dist/client.d.ts",
@@ -82,7 +78,7 @@
     }
   },
   "scripts": {
-    "build": "pnpm --dir ../.. exec tsdown --filter @ai-i18n/vite && node scripts/copy-review-ui.mjs",
+    "build": "pnpm --dir ../.. exec tsdown --filter @ai-i18n/vite",
     "lint": "eslint .",
     "check": "tsc -p tsconfig.json --noEmit && pnpm lint",
     "test": "pnpm --dir ../.. exec vitest run packages/vite/test --config vitest.config.ts"
@@ -113,10 +109,9 @@
     }
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": "^20.19.0 || >=22.12.0"
   },
   "devDependencies": {
-    "@ai-i18n/review-ui": "workspace:*",
     "@babel/core": "^7.29.7",
     "@rolldown/plugin-babel": "^0.2.3",
     "@types/babel__core": "^7.20.5",

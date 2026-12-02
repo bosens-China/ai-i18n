@@ -4,8 +4,8 @@
 
 ## 平台与范围
 
-- ai-i18n 面向 Vite 8 浏览器项目，支持 Vanilla、Vue 3、React 18+。最低 Node.js 版本对齐 Vite 8（`>=22.12.0`）；不再使用 `node:sqlite`。
-- 四个公开 npm 包为 Core、Analyzer、ESLint、Vite（内置 `ai-i18n` CLI）；已移除专用 OpenAI、SQLite、MCP 包以及 Codex 插件市场体系。版本独立按 SemVer 演进，内部依赖使用精确版本；发布流程见[发布与 CI](release.md)。
+- ai-i18n 面向 Vite 8 浏览器项目，支持 Vanilla、Vue 3、React 18+。Node.js 版本范围为 `^20.19.0 || >=22.12.0`；不再使用 `node:sqlite`。
+- 五个公开 npm 包为 Core、Analyzer、ESLint、Vite（内置 `ai-i18n` CLI）和 Review；已移除专用 OpenAI、SQLite、MCP 包以及 Codex 插件市场体系。版本独立按 SemVer 演进，内部依赖使用精确版本；发布流程见[发布与 CI](release.md)。
 - 每个 Vite build 处理其入口可达的本地 ESM 源码，包括 Vite root 外的 workspace 源码；`node_modules` 预构建依赖、CommonJS、SSR 不在提取范围。框架插件按最终模式按需启用。
 - 只提取显式 `t()`、tagged template、Vue `tRef()`/`tComputed()`、受支持的静态文案树及 HTML 显式表达式。不会猜测普通文本、JSXText 或业务属性。解析器采用 Yuku，不暴露解析器选择配置。
 - 数据库、接口和业务判断保存稳定语义 code；在展示层把有限业务枚举映射为文案，不把译文用作持久业务身份。
@@ -30,7 +30,7 @@
 ## 配置默认值、CLI、Review 与文档
 
 - `vite.config.ts` 中 `aiI18n()` 仅接受 `{ configFile? }`，业务配置集中在 `ai-i18n.config.ts`。默认值：`sourceLang: 'zh-CN'`、`locales: [{ value: 'zh-CN', label: '中文' }, { value: 'en-US', label: 'English' }]`（自定义 `sourceLang` 且省略 `locales` 时回退为仅含该 `sourceLang`）、`persist: true`（键名 `'ai-i18n:lang'`）、`loading` 仅接受 `{ preload?, prefetch? }`。
-- 内置 `ai-i18n` CLI 随 `@ai-i18n/vite` 发布，提供 `scan`、`list`、`set`、`remove`、`check`、`prune` 6 个子命令并统一支持 `--config` 与 `--json`。`set` / `remove` 默认操作基础层，仅显式传 `--manual` 时才操作人工校准层。
-- Review 是独立的可选 Dev 插件（`@ai-i18n/vite/review`），编辑 `*.manual.json`，保存后通过 Dev 监听即时热更新。
+- 内置 `ai-i18n` CLI 随 `@ai-i18n/vite` 发布，提供 `scan`、`list`、`set`、`remove`、`check` 子命令并支持 `--config` 与 `--json`；`prune` 因无法确定全部生产入口而停用。`set` / `remove` 默认操作基础层，仅显式传 `--manual` 时才操作人工校准层。
+- Review 是独立的可选 Dev 包（`@ai-i18n/review`），提供按文件浏览与编辑基础译文和人工校准的页面，保存后通过 Dev 监听更新。Vite 通过 `@ai-i18n/vite/review-protocol` 提供可供自定义界面使用的服务与 HTTP 中间件；不再向业务页面注入悬浮入口或使用 DOM 文本反推定位。协议与取舍见[审校包与审校协议](prd/review.md)。
 - `.agents/skills/integrate-ai-i18n` 面向 Agent 接入应用，`.agents/skills/use-ai-i18n-cli` 面向 Agent 扫描、补译与校验；两者与 `apps/docs` 同步产品事实，主文件保持短小，详细契约放一层 `references/*.md`。
 - 配置文件发现见[配置决策](prd/configuration.md)；示例边界见[演示示例](prd/examples.md)。

@@ -23,7 +23,7 @@
   },
   "type": "module",
   "engines": {
-    "node": ">=22.12.0"
+    "node": "^20.19.0 || >=22.12.0"
   },
   "sideEffects": false,
   "files": [
@@ -43,10 +43,6 @@
     "./diagnostics": {
       "types": "./dist/diagnostics.d.ts",
       "import": "./dist/diagnostics.js"
-    },
-    "./review-i18n": {
-      "types": "./dist/review-i18n.d.ts",
-      "import": "./dist/review-i18n.js"
     }
   },
   "scripts": {

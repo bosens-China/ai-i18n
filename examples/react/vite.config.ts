@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import UnoCSS from 'unocss/vite';
 import { aiI18n } from '@ai-i18n/vite';
-import { aiI18nReview } from '@ai-i18n/vite/review';
+import { aiI18nReview } from '@ai-i18n/review';
 import react from '@vitejs/plugin-react';
 
 const mode = process.env.AI_I18N_BENCHMARK ?? '';
@@ -14,9 +14,7 @@ export default defineConfig({
   },
   plugins: [
     mode !== 'benchmark-off' && aiI18n(),
-    // 两种入口提示都关闭；独立 Review 页面仍可通过固定 URL 访问。
-    !mode.startsWith('benchmark-') &&
-      aiI18nReview({ launcher: false, printUrl: false }),
+    !mode.startsWith('benchmark-') && aiI18nReview({ printUrl: false }),
     react(),
     UnoCSS({
       configFile: fileURLToPath(new URL('./uno.config.ts', import.meta.url)),

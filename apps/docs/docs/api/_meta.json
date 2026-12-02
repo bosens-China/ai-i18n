@@ -11,6 +11,11 @@
   },
   {
     "type": "dir",
+    "name": "review",
+    "label": "@ai-i18n/review"
+  },
+  {
+    "type": "dir",
     "name": "vitest",
     "label": "@ai-i18n/vite/vitest"
   },

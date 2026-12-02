@@ -16,6 +16,7 @@
   },
   "devDependencies": {
     "@ai-i18n/eslint-plugin": "workspace:*",
+    "@ai-i18n/review": "workspace:*",
     "@ai-i18n/vite": "workspace:*",
     "@types/node": "^24.13.2",
     "@types/react": "^19.2.17",
