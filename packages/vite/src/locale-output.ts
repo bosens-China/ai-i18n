@@ -13,11 +13,24 @@ export interface LocalePlan {
   groups: Record<string, Record<string, string[]>>;
 }
 
-export async function planLocaleOutput(
+export async function transformLocaleMessages(
+  prepared: PreparedRepository,
+  transform: AiI18nOptions['transformLocale'],
+): Promise<PreparedRepository> {
+  if (!transform) return prepared;
+  const translations = new Map<string, Messages>();
+  for (const [locale, merged] of prepared.translations) {
+    const messages = await transform({ locale, messages: { ...merged } });
+    translations.set(locale, validateMessages(messages, 'transformLocale'));
+  }
+  return { ...prepared, translations };
+}
+
+export function planLocaleOutput(
   prepared: PreparedRepository,
   fileGroups: Map<string, string>,
-  options: Pick<AiI18nOptions, 'splitChunk' | 'transformLocale'>,
-): Promise<LocalePlan> {
+  options: Pick<AiI18nOptions, 'splitChunk'>,
+): LocalePlan {
   const assets = new Map<string, Messages>();
   const groups: LocalePlan['groups'] = Object.create(null);
   const filesByKey = new Map<string, Set<string>>();
@@ -29,13 +42,7 @@ export async function planLocaleOutput(
       filesByKey.set(key, files);
     }
   }
-  for (const [locale, merged] of prepared.translations) {
-    const messages = options.transformLocale
-      ? validateMessages(
-          await options.transformLocale({ locale, messages: { ...merged } }),
-          'transformLocale',
-        )
-      : merged;
+  for (const [locale, messages] of prepared.translations) {
     const packets = new Map<string, Messages>([
       ['common', Object.create(null)],
     ]);

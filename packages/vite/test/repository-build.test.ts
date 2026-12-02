@@ -52,7 +52,29 @@ test.each(['auto', 'single', 'custom'])(
       await expect(run({ failOnMissingTranslations: true })).rejects.toThrow(
         /save#git/,
       );
+      if (mode === 'single') {
+        await writeLocale(directory, 'en-US', {
+          'save#git': 'Commit',
+          home: 'Home',
+          title: 'Title',
+        });
+        await expect(
+          run({
+            failOnMissingTranslations: true,
+            transformLocale: ({ messages }) => {
+              delete messages.title;
+              return messages;
+            },
+          }),
+        ).rejects.toThrow(/title/);
+        await writeLocale(directory, 'en-US', {
+          home: 'Home',
+          save: 'Save',
+          title: 'Title',
+        });
+      }
       await run({
+        failOnMissingTranslations: true,
         splitChunk:
           mode === 'single'
             ? false
@@ -65,6 +87,7 @@ test.each(['auto', 'single', 'custom'])(
         transformLocale: ({ messages }) => ({
           ...messages,
           home: messages.home + '!',
+          'save#git': '',
         }),
       });
       const folder = path.join(root, 'dist', 'locales', 'en-US');
@@ -84,7 +107,7 @@ test.each(['auto', 'single', 'custom'])(
               ? 'pages/git'
               : 'async/lazy',
         ),
-      ).toHaveProperty('save', 'Save');
+      ).toMatchObject({ save: 'Save', 'save#git': '' });
       expect(await readLocale(directory, 'en-US')).toMatchObject({
         home: 'Home',
       });

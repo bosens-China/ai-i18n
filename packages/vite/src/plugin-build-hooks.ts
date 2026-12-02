@@ -7,7 +7,11 @@ import { SOURCE_RE } from './framework.js';
 import { injectBuiltLocaleHints } from './locale-loading.js';
 import type { NormalizedAiI18nOptions, ProjectState } from './project-state.js';
 import { buildFileGroups } from './file-groups.js';
-import { planLocaleOutput, type LocalePlan } from './locale-output.js';
+import {
+  planLocaleOutput,
+  transformLocaleMessages,
+  type LocalePlan,
+} from './locale-output.js';
 import { summarizeRepository } from './repository-coverage.js';
 import { fillRuntimePlan } from './repository-runtime-code.js';
 import type { AiI18nOptions } from './options.js';
@@ -60,13 +64,17 @@ export function createPluginBuildHooks(options: BuildDependencies) {
         const files = Object.values(options.state().snapshot().extracted);
         timing.stage('提取', 'Extraction');
         const repository = options.store().repository;
-        const prepared = await repository.prepare(
+        const merged = await repository.prepare(
           files,
           options.normalized.sourceLang,
           options.normalized.locales.map((l) => l.value),
           options.adapter,
         );
         await repository.index.write(files);
+        const prepared = await transformLocaleMessages(
+          merged,
+          options.transformLocale,
+        );
         for (const coverage of summarizeRepository(prepared).locales) {
           total += coverage.translated + coverage.missing;
           translated += coverage.translated;
@@ -89,7 +97,7 @@ export function createPluginBuildHooks(options: BuildDependencies) {
         const groups = buildFileGroups(config.root, this.getModuleIds(), (id) =>
           this.getModuleInfo(id),
         );
-        plan = await planLocaleOutput(prepared, groups, options);
+        plan = planLocaleOutput(prepared, groups, options);
         timing.stage('规划分包', 'Locale chunk planning');
       },
     },
