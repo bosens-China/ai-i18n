@@ -62,6 +62,14 @@ tester.run('no-redundant-auto-import', noRedundantAutoImport, {
       options: [{ autoImport: ['t'] }],
     },
     {
+      code: "import { t } from 'virtual:ai-i18n'; export type Translate = typeof t;",
+      options: [{ autoImport: ['t'] }],
+    },
+    {
+      code: "import { t } from 'virtual:ai-i18n'; export type Call = typeof t.call;",
+      options: [{ autoImport: ['t'] }],
+    },
+    {
       code: "import { t } from 'another-i18n'",
       options: [{ autoImport: ['t'] }],
     },

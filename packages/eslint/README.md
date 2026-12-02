@@ -38,7 +38,7 @@ export default [
 三个 `*-auto-import` preset 默认以 `warn` 启用 `ai-i18n/no-redundant-auto-import`。
 它会提示删除 `virtual:ai-i18n` 中由当前框架自动注入的同名值导入。Vanilla 检查 Runtime API，
 React 额外检查 `useI18n`，Vue 还检查 `tRef`、`i18nComputed` 与 `tComputed`。
-改名导入、namespace import 和 type import 会保留。运行 `eslint --fix` 可移除冗余导入；
+改名导入、namespace import、type import，以及被再导出或供 TypeScript 类型查询使用的导入会保留。运行 `eslint --fix` 可移除冗余导入；
 import 内部有注释时只报告，不自动修改。
 
 ## Vue SFC

@@ -148,7 +148,7 @@ const lazyPasswordRules = {
 
 三个自动导入预设（`vanilla-auto-import`、`vue-auto-import`、`react-auto-import`）已默认以
 `warn` 启用该规则。它会报告 `virtual:ai-i18n` 中已经由当前框架自动注入的同名值导入，并支持
-`eslint --fix`。改名导入、命名空间导入和类型导入会保留；import 内有注释时只报告，不自动修改。
+`eslint --fix`。改名导入、命名空间导入、类型导入、再导出和供 `typeof` 类型查询使用的导入会保留。导入语句内有注释时只报告。
 
 ## 框架规则
 
