@@ -239,9 +239,7 @@ function Workspace() {
               ? messages.noTargetLocaleDesc(primary.sourceLang)
               : messages.loading)
           }
-          onRetry={
-            session.loadError ? () => session.load(selection) : undefined
-          }
+          onRetry={session.loadError ? () => void session.retry() : undefined}
           retryLabel={messages.retry}
         />
       )}

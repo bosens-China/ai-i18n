@@ -53,7 +53,7 @@ function respond(data: ReviewSnapshot, locale: string) {
   };
 }
 
-async function mount() {
+async function mount(waitForCard = true) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   const container = document.createElement('div');
@@ -63,13 +63,14 @@ async function mount() {
     root = createRoot(container);
     root.render(createElement(App));
   });
-  await act(async () => {
-    await vi.waitFor(() =>
-      expect(
-        container.querySelectorAll('[data-slot="entry-card"]').length,
-      ).toBe(1),
-    );
-  });
+  if (waitForCard)
+    await act(async () => {
+      await vi.waitFor(() =>
+        expect(
+          container.querySelectorAll('[data-slot="entry-card"]').length,
+        ).toBe(1),
+      );
+    });
   return { container, root: root! };
 }
 
@@ -104,6 +105,33 @@ beforeEach(() => {
     configurable: true,
     value: () => ({ ...rect, toJSON: () => rect }),
   });
+});
+
+test('retries and recovers from a failed initial snapshot request', async () => {
+  const fetchMock = mockApi().mockRejectedValueOnce(new Error('offline'));
+  const { container, root } = await mount(false);
+  try {
+    const findRetry = () =>
+      Array.from(container.querySelectorAll('button')).find((button) =>
+        /^(Retry|重试)$/.test(button.textContent?.trim() ?? ''),
+      );
+    await act(async () => {
+      await vi.waitFor(() => expect(findRetry()).toBeTruthy());
+    });
+    await act(async () => click(findRetry()));
+    await act(async () => {
+      await vi.waitFor(() =>
+        expect(
+          container.querySelector('[data-slot="entry-card"]'),
+        ).toBeTruthy(),
+      );
+    });
+    expect(
+      fetchMock.mock.calls.filter(([url]) => url === 'api/snapshot'),
+    ).toHaveLength(2);
+  } finally {
+    await act(async () => root.unmount());
+  }
 });
 
 test('shows every target locale per card and writes to the row that was edited', async () => {

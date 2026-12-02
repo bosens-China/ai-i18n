@@ -103,6 +103,14 @@ export function useReviewSession() {
     );
   }
 
+  function retry() {
+    return client.refetchQueries({
+      queryKey: ['snapshot'],
+      type: 'active',
+      predicate: (query) => query.state.status === 'error',
+    });
+  }
+
   async function rescan() {
     if (busy) return;
     setScanning(true);
@@ -210,6 +218,7 @@ export function useReviewSession() {
     pending,
     busy,
     load,
+    retry,
     rescan,
     save,
     remove,
