@@ -1,6 +1,6 @@
 {
   "name": "@ai-i18n/review",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Standalone translation review page for the ai-i18n Vite dev server.",
   "license": "MIT",
   "author": "yliu",

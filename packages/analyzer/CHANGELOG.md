@@ -1,5 +1,28 @@
 # @ai-i18n/analyzer
 
+## [2.0.0](https://github.com/bosens-China/ai-i18n/compare/analyzer-v1.0.1...analyzer-v2.0.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* 支持 Node.js 20.19
+* 移除 node:sqlite 索引、scope: 'file' 文件级身份及 diagnostics.performance/timing 配置；源码区收敛为 <locale>.json 与 <locale>.manual.json 两份纯 JSON，生产构建支持默认自动拆包与 splitChunk/transformLocale，并随 @ai-i18n/vite 提供内置 ai-i18n CLI。
+* 最低 Node.js 升至 22.13.0；t() 默认全局并使用第二参数对象；提取索引改用内置 SQLite；翻译资源改为 manual 与极简 locales；移除内置 Provider、远程覆盖及旧 SQLite 包。
+
+### Features
+
+* **eslint:** 自动导入预设默认启用冗余导入警告并拦截空白文案 ([ab6e69c](https://github.com/bosens-China/ai-i18n/commit/ab6e69c021c20c9844d1e14c32e84aa7b632b67b))
+* 支持 Node.js 20.19 ([df2ec67](https://github.com/bosens-China/ai-i18n/commit/df2ec67c9871872044050fca67153a0aaa9e0bac))
+* 精简核心存储与文案身份，新增内置 CLI 与自定义拆包 ([fd57869](https://github.com/bosens-China/ai-i18n/commit/fd5786913030788178da36b05e56d2097ee8b06b))
+* 重构仓库级翻译资源与构建扫描 ([c543125](https://github.com/bosens-China/ai-i18n/commit/c5431259c7b4c016ae5ead6ade800363cf222f9d))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-i18n/core bumped to 3.0.0
+
 ## [1.0.1](https://github.com/bosens-China/ai-i18n/compare/analyzer-v1.0.0...analyzer-v1.0.1) (2026-11-03)
 
 

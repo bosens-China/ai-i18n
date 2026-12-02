@@ -1,5 +1,42 @@
 # @ai-i18n/vite
 
+## [3.0.0](https://github.com/bosens-China/ai-i18n/compare/vite-v2.0.0...vite-v3.0.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **review:** 拆出 @ai-i18n/review 并公开审校协议
+* **vite:** 按 Vite 8 契约解析扫描入口
+* **vite:** 停用 prune 命令与预览
+* 移除 node:sqlite 索引、scope: 'file' 文件级身份及 diagnostics.performance/timing 配置；源码区收敛为 <locale>.json 与 <locale>.manual.json 两份纯 JSON，生产构建支持默认自动拆包与 splitChunk/transformLocale，并随 @ai-i18n/vite 提供内置 ai-i18n CLI。
+* Remove legacy translation memory, provider, occurrence-scoped translation and runtime APIs. Use repository keys, manual locale files and the translation adapter instead.
+* 最低 Node.js 升至 22.13.0；t() 默认全局并使用第二参数对象；提取索引改用内置 SQLite；翻译资源改为 manual 与极简 locales；移除内置 Provider、远程覆盖及旧 SQLite 包。
+
+### Features
+
+* **review-ui:** 建立 CSS Token 分层 ([4104b7c](https://github.com/bosens-China/ai-i18n/commit/4104b7cf05ded8738898b5e81277ee7ad2328fbf))
+* **review:** 拆出 @ai-i18n/review 并公开审校协议 ([95f4249](https://github.com/bosens-China/ai-i18n/commit/95f4249fe064d9ad29575fe4a336464655610ad9))
+* **vite:** 按 Vite 8 契约解析扫描入口 ([d7e83d9](https://github.com/bosens-China/ai-i18n/commit/d7e83d9fbb9eb1da0cb060a1d90367d86a9fd32d))
+* 精简核心存储与文案身份，新增内置 CLI 与自定义拆包 ([fd57869](https://github.com/bosens-China/ai-i18n/commit/fd5786913030788178da36b05e56d2097ee8b06b))
+* 重构仓库级翻译资源与构建扫描 ([c543125](https://github.com/bosens-China/ai-i18n/commit/c5431259c7b4c016ae5ead6ade800363cf222f9d))
+
+
+### Bug Fixes
+
+* migrate translation APIs to repository model ([c4e4681](https://github.com/bosens-China/ai-i18n/commit/c4e4681bce20f3bfb47701ad447174100394ce34))
+* **vite:** 停用 prune 命令与预览 ([35207e4](https://github.com/bosens-China/ai-i18n/commit/35207e4672b33fe2ee8ac21f7f5b704fef6677d1))
+* **vite:** 拒绝大小写冲突的语言文件名 ([e5de51e](https://github.com/bosens-China/ai-i18n/commit/e5de51e56af48bc4e47c4b1b4e8e0054aabd7c4d))
+* **vite:** 让 transformLocale 在缺译校验与统计前生效 ([31fc258](https://github.com/bosens-China/ai-i18n/commit/31fc258c473bf365e76a0d8969d3f7e64f504017))
+* **vite:** 防止并发补译丢失并修复生产分包 ([8aac563](https://github.com/bosens-China/ai-i18n/commit/8aac563feb6d65baf88d71353f0876045490b7a2))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-i18n/analyzer bumped to 2.0.0
+    * @ai-i18n/core bumped to 3.0.0
+
 ## [2.0.0](https://github.com/bosens-China/ai-i18n/compare/vite-v1.1.0...vite-v2.0.0) (2026-11-03)
 
 
