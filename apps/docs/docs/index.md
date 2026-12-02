@@ -1,12 +1,12 @@
 ---
 pageType: home
 title: ai-i18n
-description: 面向 Vite 的轻量 AI 国际化插件。支持源码提取、按需拆包、CLI 补译与多语言运行时。
+description: 面向 Vite 的轻量 AI 国际化插件。支持源码提取、按需拆包、AI 补译与多语言运行时。
 
 hero:
   name: ai-i18n
   text: Vite AI 国际化
-  tagline: 直接编写源文案，自动提取、按需拆包并支持 CLI 与 AI 补译。
+  tagline: 直接编写源文案，自动提取、按需拆包并支持 AI 补译。
   image:
     src: /logo.svg
     alt: ai-i18n logo

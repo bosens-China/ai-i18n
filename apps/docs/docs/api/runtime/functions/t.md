@@ -34,7 +34,7 @@ t('提交', { comment: '创建 Git 提交' });
 
 整棵静态对象或数组可以直接传给 `t()`。每个字符串叶子都会翻译，返回值保持原有结构；数字、布尔值、`bigint`、`null` 与 `undefined` 原样保留。需要成员级语境或动态索引时，使用 [`defineI18nMessages()`](/api/runtime/macros/define-i18n-messages) 后逐项调用 `t()`。
 
-相同原文搭配不同的 `comment` 会作为不同身份分别翻译。运行时若带 `comment` 的条目缺译，会先借用同原文全局译文兜底，再回退原文；但在 CLI 检查与构建门禁中仍视为缺译。
+相同原文搭配不同的 `comment` 会作为不同身份分别翻译。运行时若带 `comment` 的条目缺译，会先借用同原文全局译文兜底，再回退原文；但在 Agent 的缺译检查与构建门禁中仍视为缺译。
 
 ## Tagged template
 

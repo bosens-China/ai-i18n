@@ -11,8 +11,8 @@ i18n/locales/
 └── en-US.manual.json   # 人工校准（纯 key→value，优先级最高，不被自动翻译覆盖）
 ```
 
-- **`<locale>.json`**：保存自动翻译或通过 CLI 写入的基础译文。下次扫描或 Build 时，这里已有的 key 会直接复用，不会重复送给 `adapter`。
-- **`<locale>.manual.json`**：保存人工校准译文，优先级始终最高。只有人工编辑、[翻译校对](/guide/basic/translation-review)页面或显式带 `--manual` 的 CLI 命令才会修改它。
+- **`<locale>.json`**：保存自动翻译或由 Agent 写入的基础译文。下次扫描或 Build 时，这里已有的 key 会直接复用，不会重复送给 `adapter`。
+- **`<locale>.manual.json`**：保存人工校准译文，优先级始终最高。可以手动编辑或使用[翻译校对](/guide/basic/translation-review)页面修改。
 - **生产产物（`dist/locales/`）**：Build 时会把 `manual` 覆盖合并到基础译文，生成**唯一一份**最终译文，并按默认拆包策略或自定义 `splitChunk` 输出到 `dist/locales/<locale>/<chunk>.json`。
 - **本地缓存**：扫描和构建会在 `node_modules/.cache/ai-i18n/` 中生成可重建的缓存，无需提交 Git。扫描结果异常时，可以重新扫描。
 

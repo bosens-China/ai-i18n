@@ -103,7 +103,7 @@ export default defineConfig(({ mode }) => {
 });
 ```
 
-适配器运行在 Node.js 中。密钥只用于服务端请求，不要使用 `VITE_` 前缀，也不要放进浏览器代码。`vite build` 和 `ai-i18n scan` 会调用适配器并可能产生费用；开发服务器不会自动调用。运行 `ai-i18n scan --no-adapter` 可以跳过本次自动翻译。
+适配器运行在 Node.js 中。密钥只用于服务端请求，不要使用 `VITE_` 前缀，也不要放进浏览器代码。生产构建和 Agent 扫描默认会调用适配器，可能产生费用；开发服务器不会自动调用。只想由 Agent 补译时，可以告诉它本次不要调用配置的翻译服务。
 
 JSON 模式约束输出为 JSON，但不保证包含所有需要的 key，也不保证译文正确；插件会校验返回的语言、key 和占位符。支持时也可以使用 [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) 约束输出结构。不同服务的支持范围可能不同，请根据服务文档调整请求，并校对翻译结果。
 

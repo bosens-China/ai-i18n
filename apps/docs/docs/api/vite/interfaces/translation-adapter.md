@@ -1,6 +1,6 @@
 ---
 title: TranslationAdapter
-description: Build 和 CLI scan 时的异步缺译补全接口
+description: 构建和 Agent 扫描时的异步缺译补全接口
 ---
 
 ```ts

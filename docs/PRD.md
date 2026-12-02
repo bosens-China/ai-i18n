@@ -31,7 +31,7 @@
 ## 配置默认值、CLI、Review 与文档
 
 - `vite.config.ts` 中 `aiI18n()` 仅接受 `{ configFile? }`，业务配置集中在 `ai-i18n.config.ts`。默认值：`sourceLang: 'zh-CN'`、`locales: [{ value: 'zh-CN', label: '中文' }, { value: 'en-US', label: 'English' }]`（自定义 `sourceLang` 且省略 `locales` 时回退为仅含该 `sourceLang`）、`persist: true`（键名 `'ai-i18n:lang'`）、`loading` 仅接受 `{ preload?, prefetch? }`。
-- 内置 `ai-i18n` CLI 随 `@ai-i18n/vite` 发布，提供 `scan`、`list`、`set`、`remove`、`check` 子命令并支持 `--config` 与 `--json`；`prune` 因无法确定全部生产入口而停用。`set` / `remove` 默认操作基础层，仅显式传 `--manual` 时才操作人工校准层。
+- 内置 `ai-i18n` CLI 随 `@ai-i18n/vite` 发布，主要供 Agent Skill 调用；用户通常通过自然语言交给 Agent 操作。CLI 提供 `scan`、`list`、`set`、`remove`、`check` 子命令并支持 `--config` 与 `--json`；`prune` 因无法确定全部生产入口而停用。`set` / `remove` 默认操作基础层，仅显式传 `--manual` 时才操作人工校准层。
 - Review 是独立的可选 Dev 包（`@ai-i18n/review`），提供按文件浏览与编辑基础译文和人工校准的页面，保存后通过 Dev 监听更新。Vite 通过 `@ai-i18n/vite/review-protocol` 提供可供自定义界面使用的服务与 HTTP 中间件；不再向业务页面注入悬浮入口或使用 DOM 文本反推定位。协议与取舍见[审校包与审校协议](prd/review.md)。
 - `.agents/skills/integrate-ai-i18n` 面向 Agent 接入应用，`.agents/skills/use-ai-i18n-cli` 面向 Agent 扫描、补译与校验；两者与 `apps/docs` 同步产品事实，主文件保持短小，详细契约放一层 `references/*.md`。
 - 配置文件发现见[配置决策](prd/configuration.md)；示例边界见[演示示例](prd/examples.md)。

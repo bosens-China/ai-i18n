@@ -20,4 +20,4 @@ t('保存', { comment: '按钮' });
 t('保存', { comment: '文件状态' });
 ```
 
-带 `comment` 的文案若缺译，运行时会先借用同原文的全局译文兜底，但在 CLI `list --missing`、`check` 和 `failOnMissingTranslations` 中仍报告为缺译。
+带 `comment` 的文案若缺译，运行时会先借用同原文的全局译文兜底，但在 Agent 的缺译检查和 `failOnMissingTranslations` 构建检查中仍报告为缺译。
