@@ -15,6 +15,7 @@ on:
       - 'tsdown.config.ts'
       - 'scripts/release-package-metadata.ts'
       - 'scripts/release-packages.ts'
+      - 'scripts/release-pr-notes.ts'
       - '.github/workflows/release.yml'
   workflow_dispatch:
     inputs:
@@ -90,11 +91,42 @@ jobs:
       releases_created: ${{ steps.release.outputs.releases_created }}
       paths_released: ${{ steps.release.outputs.paths_released }}
     steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'push' || inputs.publish_paths == ''
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        if: github.event_name == 'push' || inputs.publish_paths == ''
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Protect release notes before tagging
+        if: github.event_name == 'push' || inputs.publish_paths == ''
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          RELEASE_TARGET_BRANCH: ${{ github.event.repository.default_branch }}
+        run: node scripts/release-pr-notes.ts
       - uses: googleapis/release-please-action@v5
         id: release
         if: github.event_name == 'push' || inputs.publish_paths == ''
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          skip-github-pull-request: true
+
+  release-pr:
+    needs: [release]
+    if: github.event_name == 'push' || inputs.publish_paths == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          skip-github-release: true
 
   publish:
     needs: [release, verify]

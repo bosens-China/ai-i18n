@@ -49,13 +49,15 @@
    只包含 npm 尚无的非占位版本。Release PR 与其合并提交验证候选包时，在空 pnpm workspace
    中用本批 tarball 覆盖候选依赖，其余内部依赖从真实 npm registry 解析，并实际导入公开入口。
    验证后的 tarball、包路径和依赖优先顺序上传为保留一天的 workflow artifact。
-4. Release Please 等待发布候选门禁，通过后创建或更新 Release PR、tag 和 GitHub
-   Release。待首发包在升版前由普通 CI 的工作区打包验证覆盖，升版后进入候选门禁。没有待发布版本时不上传 artifact。
+4. 通过候选门禁后，`release` 保护待打 tag 的发布 PR 正文。Release Please 会重复解析正文，
+   因此工作流先保护发布说明中的 HTML 字面量，再创建 tag 和 GitHub Release。
+   待首发包在升版前由普通 CI 验证本地打包产物，升版后进入候选门禁。没有待发布版本时不上传 artifact。
 5. 仅当本次确实创建 Release（或手动补发）时，最终发布 job 才下载已验证 artifact，并按
    Release Please 返回的 `paths_released` 选择包。它不重新构建或打包，不 checkout 仓库、
    不安装项目依赖，也不使用 `NODE_AUTH_TOKEN`，只由 npm CLI 按依赖拓扑通过 OIDC Trusted
    Publishing 上传。
-6. 发版通道只有在 Release Please 创建了新 Release，且对应 npm 发布 job 成功后，才调用
+6. `release-pr` 单独创建或更新下一版 PR。npm 发布只依赖本次 tag 与包验证，下一版 PR 的扫描失败时可单独重跑该任务。
+7. 发版通道只有在 Release Please 创建了新 Release，且对应 npm 发布 job 成功后，才调用
    `pages.yml` 部署同一提交的站点。该通道在仅创建或更新 Release PR、npm 失败或跳过时不部署；
    不涉及可发布包改动的站点更新走下面的独立通道。
 
@@ -119,8 +121,8 @@ PAT 或 GitHub App，也不向版本提交添加 `[skip ci]`；若将来需要�
 ## 约定
 
 - 五个 npm 包的 Trusted Publisher workflow 文件名保持为 `release.yml`。
-- 发布校验脚本使用根 workspace 锁定的 `tsx` 执行，并纳入根 `tsc` 检查。CI 必须先完成
-  `pnpm install --frozen-lockfile`，再通过 `pnpm exec tsx` 调用，不使用临时下载的 runner。
+- 发布包验证使用根 workspace 锁定的 `tsx`，在 `pnpm install --frozen-lockfile` 后执行。
+  发布说明保护使用 Node 24 直接执行，两份脚本都纳入根 `tsc` 检查。
 - 发布包之间统一使用 `workspace:*`，`pnpm pack` 后必须是当前 workspace 版本的
   精确依赖。旧的 ESLint、Vite 等消费包不能自动漂移到新 Analyzer/Core；底层版本变化由
   Release Please 的 `node-workspace` 插件生成配套消费包版本。
