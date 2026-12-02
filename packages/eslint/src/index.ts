@@ -87,6 +87,10 @@ plugin.configs!['vanilla-auto-import'] = [
     },
     rules: {
       'ai-i18n/t-static-args': ['error', { autoImport: ['t'] }],
+      'ai-i18n/no-redundant-auto-import': [
+        'warn',
+        { autoImport: RUNTIME_AUTO_IMPORTS },
+      ],
       'ai-i18n/no-embedded-markup': ['warn', { autoImport: ['t'] }],
       'ai-i18n/no-eager-translation': ['warn', { autoImport: ['t'] }],
       'ai-i18n/no-unsubscribed-runtime-state': [
@@ -114,6 +118,10 @@ plugin.configs!['vue-auto-import'] = [
       'ai-i18n/t-static-args': [
         'error',
         { autoImport: ['t', 'tRef', 'tComputed', 'useI18n'] },
+      ],
+      'ai-i18n/no-redundant-auto-import': [
+        'warn',
+        { autoImport: VUE_AUTO_IMPORTS },
       ],
       'ai-i18n/no-embedded-markup': [
         'warn',
@@ -162,6 +170,10 @@ plugin.configs!['react-auto-import'] = [
     },
     rules: {
       'ai-i18n/t-static-args': ['error', { autoImport: ['t', 'useI18n'] }],
+      'ai-i18n/no-redundant-auto-import': [
+        'warn',
+        { autoImport: REACT_AUTO_IMPORTS },
+      ],
       'ai-i18n/no-embedded-markup': ['warn', { autoImport: ['t', 'useI18n'] }],
       'ai-i18n/no-eager-translation': [
         'warn',

@@ -35,39 +35,11 @@ export default [
 只有 `*-auto-import` preset 会声明 Runtime 全局。所有 preset 都声明只读的
 `defineI18nMessages` 编译宏。
 
-希望在自动导入模式中禁止残留的同名显式 import 时，可以按需启用：
-
-```js
-export default [
-  ...aiI18n.configs['vue-auto-import'],
-  {
-    rules: {
-      'ai-i18n/no-redundant-auto-import': [
-        'warn',
-        {
-          autoImport: [
-            'useI18n',
-            't',
-            'setLang',
-            'getLang',
-            'getLangs',
-            'getLangLoadState',
-            'subscribe',
-            'tRef',
-            'i18nComputed',
-            'tComputed',
-          ],
-        },
-      ],
-    },
-  },
-];
-```
-
-React 使用上面的完整列表并移除 `tRef`、`i18nComputed` 与 `tComputed`；Vanilla 再移除
-`useI18n`。该规则不在 preset 中默认启用。它只检查来自 `virtual:ai-i18n` 的未改名值导入，
-保留改名导入、namespace import、type import 和当前模式不会自动注入的 API，并支持
-`eslint --fix`。import 内部有注释时只报告，不自动修改。
+三个 `*-auto-import` preset 默认以 `warn` 启用 `ai-i18n/no-redundant-auto-import`。
+它会提示删除 `virtual:ai-i18n` 中由当前框架自动注入的同名值导入。Vanilla 检查 Runtime API，
+React 额外检查 `useI18n`，Vue 还检查 `tRef`、`i18nComputed` 与 `tComputed`。
+改名导入、namespace import 和 type import 会保留。运行 `eslint --fix` 可移除冗余导入；
+import 内部有注释时只报告，不自动修改。
 
 ## Vue SFC
 
@@ -92,7 +64,7 @@ export default [
 ];
 ```
 
-两个 Vue preset 都复用宿主的 Vue parser，并启用六条适用规则。语义分析使用
+两个 Vue preset 都复用宿主的 Vue parser。语义分析使用
 Vue 项目已有的 `vue/compiler-sfc` Node 入口，与 Vite 提取器复用相同分析语义和
 source-map 映射，覆盖 `<script>`、`<script setup>`、模板插值和指令表达式。Vue、
 TypeScript 与 SFC 编译相关依赖均为可选 peer，不会安装到 React/Vanilla 项目。

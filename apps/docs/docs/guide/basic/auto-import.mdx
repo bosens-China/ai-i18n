@@ -206,6 +206,5 @@ TypeScript 声明不会自动配置 ESLint。开启自动导入后，请按最�
 只读全局，并检查静态提取语法。完整配置见
 [ESLint](/guide/quality/eslint)。它们还会提示初始化期译文快照；React preset 会提示
 组件渲染路径中没有订阅的顶层 `t`。Vue / React preset 都会检查模块顶层或组件渲染中的
-`getLang()` / `getLangLoadState()` 快照。如果项目希望禁止自动导入模式中残留的
-`virtual:ai-i18n` 显式导入，可以按完整框架 API 列表额外启用可自动修复的
-`ai-i18n/no-redundant-auto-import`；该规则默认不包含在 preset 中。
+`getLang()` / `getLangLoadState()` 快照。这三个自动导入预设也默认以 `warn` 启用了可自动修复的 `ai-i18n/no-redundant-auto-import`，
+会提示删除已由当前框架自动注入的 `virtual:ai-i18n` 同名显式导入。

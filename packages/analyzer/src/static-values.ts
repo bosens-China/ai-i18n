@@ -14,6 +14,7 @@ export { isDefineI18nMessagesCall };
 
 export type StaticWarningCode =
   | 'parse-error'
+  | 'empty-message'
   | 'dynamic-argument'
   | 'unresolved-argument'
   | 'static-candidate-limit';

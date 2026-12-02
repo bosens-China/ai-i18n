@@ -150,11 +150,28 @@ export function extractMessages(
     return { messages: [], warnings, dependencies: [], pending };
   }
 
+  const emptyMessageOffsets = new Set<number>();
   const addMessage = (
     source: string,
     options: TranslationOptions | undefined,
     offset: number,
   ) => {
+    if (!source.trim()) {
+      // 同一调用可能展开多个空白叶子和 comment 候选，只在调用处报告一次。
+      if (!emptyMessageOffsets.has(offset)) {
+        emptyMessageOffsets.add(offset);
+        warnings.push({
+          code: 'empty-message',
+          file: module.path,
+          ...sourceLocation(module.source, offset),
+          message: diagnosticMessage(
+            '翻译文案不能为空或仅包含空白字符。请填写文案或移除空白条目。',
+            'Translation messages cannot be empty or contain only whitespace. Add text or remove the blank entry.',
+          ),
+        });
+      }
+      return;
+    }
     const location = sourceLocation(module.source, offset);
     const comment = translationComment(options);
     const id = createMessageId(source, options);

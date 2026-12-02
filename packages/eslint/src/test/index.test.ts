@@ -2,6 +2,11 @@ import { ESLint, type Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import vueParser from 'vue-eslint-parser';
 import { describe, expect, it } from 'vitest';
+import {
+  REACT_AUTO_IMPORTS,
+  RUNTIME_AUTO_IMPORTS,
+  VUE_AUTO_IMPORTS,
+} from '../auto-imports';
 import plugin, {
   noEagerTranslation,
   noEmbeddedMarkup,
@@ -101,6 +106,10 @@ describe('@ai-i18n/eslint config', () => {
             'warn',
             { autoImport: ['t', 'useI18n'] },
           ],
+          'ai-i18n/no-redundant-auto-import': [
+            'warn',
+            { autoImport: REACT_AUTO_IMPORTS },
+          ],
           'ai-i18n/t-static-args': ['error', { autoImport: ['t', 'useI18n'] }],
         },
       }),
@@ -157,6 +166,10 @@ describe('@ai-i18n/eslint config', () => {
               autoImport: ['t', 'tRef', 'tComputed', 'useI18n'],
             },
           ],
+          'ai-i18n/no-redundant-auto-import': [
+            'warn',
+            { autoImport: VUE_AUTO_IMPORTS },
+          ],
           'ai-i18n/t-static-args': [
             'error',
             {
@@ -183,6 +196,10 @@ describe('@ai-i18n/eslint config', () => {
             { autoImport: ['getLang', 'getLangLoadState'] },
           ],
           'ai-i18n/static-candidate-limit': ['warn', { autoImport: ['t'] }],
+          'ai-i18n/no-redundant-auto-import': [
+            'warn',
+            { autoImport: RUNTIME_AUTO_IMPORTS },
+          ],
           'ai-i18n/t-static-args': ['error', { autoImport: ['t'] }],
         },
       }),
@@ -205,7 +222,7 @@ describe('@ai-i18n/eslint config', () => {
   });
 
   it('matches each framework auto-import API set', async () => {
-    const topLevelT = 't(props.label)';
+    const topLevelT = "t(props.label)\n  t('   ')";
     const hookT = 'const { t: tr } = useI18n(); tr(props.label)';
     const cases = [
       {
@@ -239,6 +256,14 @@ describe('@ai-i18n/eslint config', () => {
 
       expect(topLevelResult?.messages).toMatchObject([
         { ruleId: 'ai-i18n/t-static-args', messageId: 'invalidUsage' },
+        {
+          ruleId: 'ai-i18n/t-static-args',
+          messageId: 'invalidUsage',
+          message: expect.stringMatching(/空白|whitespace/),
+          severity: 2,
+          line: 2,
+          column: 3,
+        },
       ]);
       expect(
         hookResult?.messages.filter(

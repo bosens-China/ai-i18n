@@ -24,23 +24,23 @@ export default defineConfig([
 ]);
 ```
 
-| 规则                            | 默认级别 | 范围           | 用途                                           |
-| ------------------------------- | -------- | -------------- | ---------------------------------------------- |
-| `t-static-args`                 | error    | 通用           | 拒绝无法静态提取或不推荐的翻译调用参数。       |
-| `no-embedded-markup`            | warning  | 通用           | 避免让静态 HTML/SVG 结构进入翻译源文。         |
-| `no-eager-translation`          | warning  | 通用，Vue 扩展 | 避免在初始化阶段长期保存译后字符串。           |
-| `no-unsubscribed-runtime-state` | warning  | 通用，框架扩展 | 避免缓存或渲染非响应式语言状态快照。           |
-| `no-unsubscribed-t`             | warning  | Vue、React     | 检查组件渲染和 Vue 响应式翻译 API 的生命周期。 |
-| `static-candidate-limit`        | warning  | 通用           | 文案候选数量过大时发出警告。                   |
-| `no-redundant-auto-import`      | 默认关闭 | 自动导入项目   | 删除已经由自动导入提供的同名显式导入。         |
+| 规则                            | 默认级别                   | 范围           | 用途                                           |
+| ------------------------------- | -------------------------- | -------------- | ---------------------------------------------- |
+| `t-static-args`                 | error                      | 通用           | 拒绝无法静态提取或不推荐的翻译调用参数。       |
+| `no-embedded-markup`            | warning                    | 通用           | 避免让静态 HTML/SVG 结构进入翻译源文。         |
+| `no-eager-translation`          | warning                    | 通用，Vue 扩展 | 避免在初始化阶段长期保存译后字符串。           |
+| `no-unsubscribed-runtime-state` | warning                    | 通用，框架扩展 | 避免缓存或渲染非响应式语言状态快照。           |
+| `no-unsubscribed-t`             | warning                    | Vue、React     | 检查组件渲染和 Vue 响应式翻译 API 的生命周期。 |
+| `static-candidate-limit`        | warning                    | 通用           | 文案候选数量过大时发出警告。                   |
+| `no-redundant-auto-import`      | warning（自动导入 preset） | 自动导入项目   | 删除已经由自动导入提供的同名显式导入。         |
 
 ## 通用规则
 
 ### `t-static-args`
 
 检查 `t()`、Vue `tRef()`、`tComputed()`，以及 `useI18n()` 返回的 `t`。source 必须能在构建
-阶段确定；options 必须是仅包含 `comment` 的静态对象。动态字符串、不支持的调用形式和不推荐的
-集合成员引用会报错。
+阶段确定且不能为空或纯空白字符串；options 必须是仅包含 `comment` 的静态对象。空/纯空白文案、
+动态字符串、不支持的调用形式和不推荐的集合成员引用会报错。
 
 如果局部参数或函数值标注为 `I18nRuntime['t']`，规则会提示它不属于可提取的 Runtime binding。
 请直接调用从 `virtual:ai-i18n` 导入的 `t`，或直接使用 `useI18n()` 返回的 `t`。
@@ -146,9 +146,9 @@ const lazyPasswordRules = {
 
 ### `no-redundant-auto-import`
 
-自动导入预设默认不启用该规则。启用后，它会报告 `virtual:ai-i18n` 中已经由当前框架自动注入的
-同名值导入，并支持 `eslint --fix`。改名导入、命名空间导入和类型导入会保留；import 内有注释
-时只报告，不自动修改。
+三个自动导入预设（`vanilla-auto-import`、`vue-auto-import`、`react-auto-import`）已默认以
+`warn` 启用该规则。它会报告 `virtual:ai-i18n` 中已经由当前框架自动注入的同名值导入，并支持
+`eslint --fix`。改名导入、命名空间导入和类型导入会保留；import 内有注释时只报告，不自动修改。
 
 ## 框架规则
 
@@ -190,8 +190,7 @@ React 在通用规则之外增加组件订阅检查：
 | 渲染路径读取 Runtime 状态快照          | `no-unsubscribed-runtime-state` | 使用 `useI18n()` 返回的响应式状态。 |
 | 事件处理器或普通延迟函数调用顶层 `t()` | 不触发                          | 保持按需读取。                      |
 
-需要统一自动导入风格时，再启用 `no-redundant-auto-import`。该规则支持 `eslint --fix`；完整
-选项见下文。
+`*-auto-import` 预设已默认启用 `no-redundant-auto-import`（支持 `eslint --fix`）；完整选项见下文。
 
 ## 规则选项
 

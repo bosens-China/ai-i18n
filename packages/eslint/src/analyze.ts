@@ -114,6 +114,7 @@ export function analyzeStaticSource(
         ),
         ...extraction.warnings.filter(
           (warning) =>
+            warning.code === 'empty-message' ||
             warning.code === 'static-candidate-limit' ||
             warning.code === 'unrecognized-runtime-t-binding',
         ),
