@@ -17,8 +17,6 @@ interface SourceRegistrationOptions {
   code: string;
   id: string;
   moduleId: string;
-  runtimeId?: string;
-  loadFile?: boolean;
   registerPrefix: string;
   module: Module;
   registration?: RegistrationInsertion;
@@ -33,14 +31,6 @@ interface SourceRegistrationOptions {
   macroCalls: readonly DefineI18nMessagesCall[];
   occurrenceLocations?: readonly SourceLocation[];
 }
-
-const SCOPED_RUNTIME_EXPORTS = new Set([
-  't',
-  'useI18n',
-  'tRef',
-  'i18nComputed',
-  'tComputed',
-]);
 
 export function assertDirectDefineI18nMessagesCalls(module: Module): void {
   if (findInvalidDefineI18nMessagesReferences(module).length) {
@@ -101,11 +91,10 @@ export function sourceRegistration(options: SourceRegistrationOptions) {
             : []),
           ...sharedRuntimeLines(
             preservePrimaryImports ? [] : primarySpecifiers,
-            options.runtimeId ?? options.moduleId,
+            options.moduleId,
             options.registrationMessages,
             options.code,
             'Primary',
-            options.loadFile,
           ),
         ]
       : [
@@ -131,7 +120,7 @@ export function sourceRegistration(options: SourceRegistrationOptions) {
                 ),
                 ...runtimeImportSpecifiers(setupRuntimeImports),
               ],
-              options.runtimeId ?? options.moduleId,
+              options.moduleId,
               undefined,
               options.code,
               'Template',
@@ -195,35 +184,23 @@ function sharedRuntimeLines(
   messages: ModuleMessages | undefined,
   code: string,
   label: string,
-  loadFile = false,
 ): string[] {
   if (!specifiers.length && !messages) return [];
   const runtimeName = uniqueName(code, `__aiI18n${label}Runtime`);
   const moduleName = uniqueName(code, `__aiI18n${label}ModuleId`);
   const bindings = specifiers.map(runtimeBinding);
-  const hasScopedBinding = bindings.some(({ imported }) =>
-    SCOPED_RUNTIME_EXPORTS.has(imported),
-  );
-  const scopeName = uniqueName(code, `__aiI18n${label}Scope`);
   const lines = [
     `import * as ${runtimeName} from ${JSON.stringify(`${AI_I18N_VIRTUAL_MODULE_ID}/internal`)};`,
     `const ${moduleName} = ${JSON.stringify(moduleId)};`,
   ];
-  if (loadFile) lines.push(`await ${runtimeName}.__loadFile(${moduleName});`);
   if (messages) {
     lines.push(
       `${runtimeName}.__registerModule(${moduleName}, ${JSON.stringify(messages)});`,
       `if (import.meta.hot) import.meta.hot.dispose(() => ${runtimeName}.__unregisterModule(${moduleName}));`,
     );
   }
-  if (hasScopedBinding) {
-    lines.push(`const ${scopeName} = ${runtimeName}.__scope(${moduleName});`);
-  }
   for (const { imported, local } of bindings) {
-    const owner = SCOPED_RUNTIME_EXPORTS.has(imported)
-      ? scopeName
-      : runtimeName;
-    lines.push(`const ${local} = ${owner}.${imported};`);
+    lines.push(`const ${local} = ${runtimeName}.${imported};`);
   }
   return lines;
 }

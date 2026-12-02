@@ -4,10 +4,9 @@ import path from 'node:path';
 import { createServer } from 'vite';
 import { expect, test, vi } from 'vitest';
 import { aiI18n } from '../src/plugin.js';
-import { aiI18nPluginApi } from '../src/plugin-api.js';
-import { ensureScan } from '../src/scan-catalog.js';
+import { ExtractionIndex } from '../src/extraction-index.js';
 
-test('Dev transforms file-scope calls without writing extraction data', async () => {
+test('Dev transforms annotated calls without writing extraction data', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-dev-new-'));
   try {
     await fs.writeFile(path.join(root, '.git'), 'gitdir: local');
@@ -18,15 +17,22 @@ test('Dev transforms file-scope calls without writing extraction data', async ()
     );
     await fs.writeFile(
       path.join(root, 'src', 'main.ts'),
-      `import { t } from 'virtual:ai-i18n'; console.log(t('保存', { scope: 'file' }));`,
+      `import { t } from 'virtual:ai-i18n'; console.log(t('保存', { comment: '按钮' }));`,
     );
+    const directory = path.join(root, 'i18n/locales');
+    await fs.mkdir(directory, { recursive: true });
+    const base = path.join(directory, 'en-US.json');
+    const manual = path.join(directory, 'en-US.manual.json');
+    await fs.writeFile(base, JSON.stringify({ 保存: 'Save' }));
+    await fs.writeFile(manual, JSON.stringify({ 保存: 'Review' }));
+    const adapter = vi.fn(async () => null);
     const plugin = aiI18n({
       sourceLang: 'zh-CN',
       locales: [
         { value: 'zh-CN', label: '中文' },
         { value: 'en-US', label: 'English' },
       ],
-      adapter: async () => null,
+      adapter,
     });
     const server = await createServer({
       root,
@@ -42,24 +48,33 @@ test('Dev transforms file-scope calls without writing extraction data', async ()
     });
     try {
       const transformed = await server.transformRequest('/src/main.ts');
-      expect(transformed?.code).toContain('__loadFile');
+      expect(transformed?.code).toContain('保存#按钮');
       await expect(
         fs.access(path.join(root, 'i18n', 'extracted')),
       ).rejects.toMatchObject({ code: 'ENOENT' });
       await expect(
-        fs.access(
-          path.join(
-            root,
-            'node_modules',
-            '.cache',
-            'ai-i18n',
-            'extracted.sqlite',
-          ),
-        ),
+        fs.access(new ExtractionIndex(root).filename),
       ).rejects.toMatchObject({ code: 'ENOENT' });
       const send = vi.spyOn(server.environments.client!.hot, 'send');
-      await ensureScan(server, aiI18nPluginApi(plugin)!);
-      expect(send).toHaveBeenCalledWith({ type: 'full-reload' });
+      const localeModule = await server.transformRequest(
+        '/@ai-i18n/locale/en-US.js',
+      );
+      expect(localeModule?.code).toContain('en-US');
+      await fs.writeFile(base, JSON.stringify({ 保存: 'Store', 返回: 'Back' }));
+      await vi.waitFor(() =>
+        expect(send).toHaveBeenCalledWith('ai-i18n:locale-update', {
+          locale: 'en-US',
+          messages: { 保存: 'Review', 返回: 'Back' },
+        }),
+      );
+      await fs.unlink(manual);
+      await vi.waitFor(() =>
+        expect(send).toHaveBeenCalledWith('ai-i18n:locale-update', {
+          locale: 'en-US',
+          messages: { 保存: 'Store', 返回: 'Back' },
+        }),
+      );
+      expect(adapter).not.toHaveBeenCalled();
     } finally {
       await server.close();
     }

@@ -16,7 +16,7 @@ describe('ai-i18n/t-static-args', () => {
         filename: path.join(sourceRoot, 'literal.ts'),
       },
       {
-        code: "import { t } from 'virtual:ai-i18n'; t('保存', { comment: '按钮', scope: 'file' })",
+        code: "import { t } from 'virtual:ai-i18n'; t('保存', { comment: '按钮' })",
         filename: path.join(sourceRoot, 'file-scope.ts'),
       },
       {

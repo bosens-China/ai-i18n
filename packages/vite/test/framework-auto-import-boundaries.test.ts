@@ -60,7 +60,7 @@ describe('framework auto-import boundaries', () => {
         'import * as __aiI18nPrimaryRuntime from "virtual:ai-i18n/internal";',
       );
       expect(result?.code).toContain(
-        `const ${api} = __aiI18nPrimaryScope.${api};`,
+        `const ${api} = __aiI18nPrimaryRuntime.${api};`,
       );
       expect(result?.code).not.toContain('register?module=');
     },

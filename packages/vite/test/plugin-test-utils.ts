@@ -8,7 +8,6 @@ import { aiI18n } from '../src/plugin';
 import { type AiI18nOptions } from '../src';
 
 const tempDirs: string[] = [];
-const pluginClosers = new Set<() => Promise<void>>();
 
 export const options = {
   sourceLang: 'zh-CN',
@@ -21,7 +20,6 @@ export const options = {
 
 afterEach(async () => {
   vi.unstubAllEnvs();
-  await Promise.all([...pluginClosers].map((close) => close()));
   await Promise.all(
     tempDirs
       .splice(0)
@@ -54,16 +52,6 @@ export function setupPlugin(
     logger: { info: timingInfo },
   } as unknown as ResolvedConfig;
   callHook<void>(plugin.configResolved, config);
-  let closed = false;
-  const close = async () => {
-    if (closed) return;
-    closed = true;
-    pluginClosers.delete(close);
-    await objectHandler<() => Promise<void>>(plugin.closeBundle).call({
-      environment: { getTopLevelConfig: () => config },
-    });
-  };
-  pluginClosers.add(close);
   const handler = objectHandler<
     (
       this: unknown,
@@ -85,7 +73,6 @@ export function setupPlugin(
   };
   return {
     plugin,
-    close,
     directory,
     hotSend,
     timingInfo,

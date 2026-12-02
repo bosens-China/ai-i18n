@@ -1,73 +1,54 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
 import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
-import { withFileQueue } from '@ai-i18n/core/internal/files';
+import { localePath } from './file-store-paths.js';
+import { writeProtocolJson } from './file-store-io.js';
 import { readJson } from './json-files.js';
 
-export type ManualMessages = Record<string, string>;
+export type Messages = Record<string, string>;
 
-/** 同进程的 MCP 编辑与旧规则迁移共用队列，避免基于过期快照覆盖人工值。 */
-export function withManualTranslationQueue<T>(
-  directory: string,
-  task: () => Promise<T>,
-): Promise<T> {
-  return withFileQueue(path.join(directory, 'locales', '.manual'), task);
-}
-
-export function manualLocalePath(
-  directory: string,
-  locale: string,
-  scope: 'global' | 'file',
-): string {
-  const name = `${encodeURIComponent(locale)}.manual.json`;
-  return scope === 'file'
-    ? path.join(directory, 'locales', 'files', name)
-    : path.join(directory, 'locales', name);
-}
-
-export async function readManualLocale(
-  directory: string,
-  locale: string,
-  scope: 'global' | 'file',
-): Promise<ManualMessages> {
-  const file = manualLocalePath(directory, locale, scope);
-  const value = await readJson(file);
-  if (value === undefined) return Object.create(null) as ManualMessages;
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+export function validateMessages(value: unknown, name: string): Messages {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    Object.values(value).some((item) => typeof item !== 'string')
+  ) {
     throw new TypeError(
       diagnosticMessage(
-        `[ai-i18n] 人工译文“${file}”必须是 key→value 对象。`,
-        `[ai-i18n] Manual translations in "${file}" must be a key-value object.`,
+        `[ai-i18n] “${name}”必须是字符串字典。`,
+        `[ai-i18n] "${name}" must be a dictionary of strings.`,
       ),
     );
   }
-  for (const [key, translation] of Object.entries(value)) {
-    if (typeof translation !== 'string') {
-      throw new TypeError(
-        diagnosticMessage(
-          `[ai-i18n] 人工译文“${file}”中的“${key}”必须是字符串。`,
-          `[ai-i18n] Manual translation "${key}" in "${file}" must be a string.`,
-        ),
-      );
-    }
-  }
-  return Object.assign(Object.create(null) as ManualMessages, value);
+  return Object.assign(Object.create(null) as Messages, value);
 }
 
-export async function writeManualLocale(
+export async function readLocale(
   directory: string,
   locale: string,
-  scope: 'global' | 'file',
-  messages: ManualMessages,
+  manual = false,
+): Promise<Messages> {
+  const file = localePath(directory, locale, manual);
+  const value = await readJson(file);
+  return validateMessages(value === undefined ? {} : value, file);
+}
+
+export async function readLocaleLayers(directory: string, locale: string) {
+  const [base, manual] = await Promise.all([
+    readLocale(directory, locale),
+    readLocale(directory, locale, true),
+  ]);
+  return { base, manual, merged: { ...base, ...manual } };
+}
+
+export async function writeLocale(
+  directory: string,
+  locale: string,
+  messages: Messages,
+  manual = false,
 ): Promise<void> {
-  const file = manualLocalePath(directory, locale, scope);
+  const file = localePath(directory, locale, manual);
   await fs.mkdir(path.dirname(file), { recursive: true });
-  const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`;
-  try {
-    await fs.writeFile(temporary, `${JSON.stringify(messages, null, 2)}\n`);
-    await fs.rename(temporary, file);
-  } finally {
-    await fs.rm(temporary, { force: true });
-  }
+  await writeProtocolJson(file, messages);
 }

@@ -30,6 +30,9 @@
   "files": [
     "dist"
   ],
+  "bin": {
+    "ai-i18n": "./dist/bin.js"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -110,7 +113,7 @@
     }
   },
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=22.12.0"
   },
   "devDependencies": {
     "@ai-i18n/review-ui": "workspace:*",

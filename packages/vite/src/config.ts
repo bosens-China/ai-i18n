@@ -33,17 +33,21 @@ export async function loadAiI18nConfig(
   const value = loaded?.config as AiI18nConfig | undefined;
   if (
     !value ||
-    typeof value.sourceLang !== 'string' ||
-    !Array.isArray(value.locales)
+    (value.sourceLang !== undefined && typeof value.sourceLang !== 'string') ||
+    (value.locales !== undefined && !Array.isArray(value.locales)) ||
+    (value.loading !== undefined &&
+      (!value.loading ||
+        typeof value.loading !== 'object' ||
+        Array.isArray(value.loading)))
   )
     throw new Error(
       diagnosticMessage(
-        '[ai-i18n] 配置必须包含 sourceLang 和 locales。',
-        '[ai-i18n] Config must contain sourceLang and locales.',
+        '[ai-i18n] sourceLang、locales 或 loading 类型无效。',
+        '[ai-i18n] Invalid type for sourceLang, locales or loading.',
       ),
     );
   if (
-    value.locales.some(
+    value.locales?.some(
       (locale) =>
         !locale ||
         typeof locale.value !== 'string' ||
@@ -64,10 +68,12 @@ export async function loadAiI18nConfig(
       ),
     );
   rejectRemovedOptions(value);
-  normalizeOptions(value);
+  const normalized = normalizeOptions(value);
   const root = await fs.realpath(path.resolve(base, value.root ?? '.'));
   const options: AiI18nOptions = {
     ...value,
+    sourceLang: normalized.sourceLang,
+    locales: normalized.locales,
     directory: path.resolve(base, value.directory ?? 'i18n'),
     dts:
       value.dts === false

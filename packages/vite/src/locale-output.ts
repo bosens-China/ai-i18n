@@ -1,114 +1,87 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import {
+  createMessageId,
+  hasSameTemplateTokens,
+  parseMessageId,
+} from '@ai-i18n/core';
 import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
-import { writeProtocolJson } from './file-store-io.js';
-import { listJsonFiles } from './json-files.js';
-import { materializeLocale } from './locale-materialization.js';
-import { readManualLocale } from './manual-translations.js';
-import type { OverrideMigration } from './override-migration.js';
-import type {
-  TranslationCatalog,
-  TranslationSnapshot,
-} from './translation-adapter.js';
+import { validateMessages, type Messages } from './manual-translations.js';
+import type { PreparedRepository } from './repository-store.js';
+import type { AiI18nOptions } from './options.js';
 
-/** groupForFile 由构建模块图提供；文件标识到资源包的映射不进入 JSON key。 */
-export async function writeLocaleOutput(
-  directory: string,
-  catalog: TranslationCatalog,
-  snapshot: TranslationSnapshot,
-  groupForFile: Readonly<Record<string, string>>,
-  manual?: OverrideMigration,
-): Promise<Map<string, Record<string, string>>> {
-  for (const message of catalog.messages) {
-    if (message.scope !== 'file') continue;
-    const id = message.file!.id;
-    const group = groupForFile[id];
-    if (!group || !/^[a-zA-Z0-9_-]+$/u.test(group)) {
-      throw new Error(
-        diagnosticMessage(
-          `[ai-i18n] 文件“${message.file!.path}”没有有效的构建资源组。`,
-          `[ai-i18n] File "${message.file!.path}" has no valid build resource group.`,
-        ),
-      );
+export interface LocalePlan {
+  assets: Map<string, Messages>;
+  groups: Record<string, Record<string, string[]>>;
+}
+
+export async function planLocaleOutput(
+  prepared: PreparedRepository,
+  fileGroups: Map<string, string>,
+  options: Pick<AiI18nOptions, 'splitChunk' | 'transformLocale'>,
+): Promise<LocalePlan> {
+  const assets = new Map<string, Messages>();
+  const groups: LocalePlan['groups'] = Object.create(null);
+  const filesByKey = new Map<string, Set<string>>();
+  for (const message of prepared.catalog.messages) {
+    // 注解 key 的兜底全局译文也需要跟随使用它的模块加载。
+    for (const key of new Set([message.key, createMessageId(message.source)])) {
+      const files = filesByKey.get(key) ?? new Set();
+      for (const file of message.files) files.add(file);
+      filesByKey.set(key, files);
     }
   }
-  const fileIds = new Set(
-    catalog.messages
-      .filter((message) => message.scope === 'file')
-      .map((message) => message.file!.id),
-  );
-  const groups = new Set([...fileIds].map((id) => groupForFile[id]!));
-  const outputs = new Map<string, Record<string, string>>();
-  for (const locale of catalog.locales) {
-    if (locale === catalog.sourceLang) continue;
-    const localeName = encodeURIComponent(locale);
-    const globalManual =
-      manual?.global[locale] ??
-      (await readManualLocale(directory, locale, 'global'));
-    const fileManual =
-      manual?.files[locale] ??
-      (await readManualLocale(directory, locale, 'file'));
-    const materialized = materializeLocale(
-      catalog,
-      locale,
-      globalManual,
-      fileManual,
-      snapshot,
+  for (const [locale, merged] of prepared.translations) {
+    const messages = options.transformLocale
+      ? validateMessages(
+          await options.transformLocale({ locale, messages: { ...merged } }),
+          'transformLocale',
+        )
+      : merged;
+    const packets = new Map<string, Messages>([
+      ['common', Object.create(null)],
+    ]);
+    const byFile = new Map<string, Set<string>>();
+    for (const [key, value] of Object.entries(messages)) {
+      if (!hasSameTemplateTokens(parseMessageId(key).source, value))
+        throw new Error(
+          diagnosticMessage(
+            `[ai-i18n] 译文“${locale}/${key}”的占位符与原文不一致。`,
+            `[ai-i18n] Translation placeholders differ from the source for "${locale}/${key}".`,
+          ),
+        );
+      const files = [...(filesByKey.get(key) ?? [])].sort();
+      const group =
+        typeof options.splitChunk === 'function'
+          ? options.splitChunk({ key, files, value })
+          : options.splitChunk === false || files.length !== 1
+            ? 'common'
+            : (fileGroups.get(files[0]!) ?? 'common');
+      if (
+        typeof group !== 'string' ||
+        !group
+          .split('/')
+          .every((part) => /^[\p{L}\p{N}_-][\p{L}\p{N}._-]*$/u.test(part))
+      )
+        throw new Error(
+          diagnosticMessage(
+            `[ai-i18n] 无效的译文分包路径“${group}”。`,
+            `[ai-i18n] Invalid locale chunk path "${group}".`,
+          ),
+        );
+      const packet = packets.get(group) ?? (Object.create(null) as Messages);
+      packet[key] = value;
+      packets.set(group, packet);
+      if (group !== 'common')
+        for (const file of files.length ? files : ['']) {
+          const list = byFile.get(file) ?? new Set<string>();
+          list.add(group);
+          byFile.set(file, list);
+        }
+    }
+    groups[locale] = Object.fromEntries(
+      [...byFile].map(([file, list]) => [file, [...list].sort()]),
     );
-    outputs.set(
-      path.join(directory, 'locales', `${localeName}.json`),
-      materialized.global,
-    );
-    for (const [id, messages] of Object.entries(materialized.files)) {
-      const group = groupForFile[id]!;
-      const file = path.join(
-        directory,
-        'locales',
-        'files',
-        localeName,
-        `${group}.json`,
-      );
-      const packet = outputs.get(file) ?? {};
-      Object.assign(packet, messages);
-      outputs.set(file, packet);
-    }
-    for (const group of groups) {
-      const file = path.join(
-        directory,
-        'locales',
-        'files',
-        localeName,
-        `${group}.json`,
-      );
-      if (!outputs.has(file)) outputs.set(file, {});
-    }
+    for (const [group, packet] of packets)
+      assets.set(`locales/${encodeURIComponent(locale)}/${group}.json`, packet);
   }
-  const manifest = Object.fromEntries(
-    [...fileIds].sort().map((id) => [id, groupForFile[id]!]),
-  );
-  const manifestFile = path.join(
-    directory,
-    'locales',
-    'files',
-    'manifest.json',
-  );
-  outputs.set(manifestFile, manifest);
-  for (const [file, value] of outputs) {
-    await fs.mkdir(path.dirname(file), { recursive: true });
-    await writeProtocolJson(file, value);
-  }
-  const localesRoot = path.join(directory, 'locales');
-  for (const file of await listJsonFiles(localesRoot)) {
-    if (!file.endsWith('.manual.json') && !outputs.has(file)) await fs.rm(file);
-  }
-  const filesRoot = path.join(localesRoot, 'files');
-  const entries = await fs.readdir(filesRoot, { withFileTypes: true });
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const folder = path.join(filesRoot, entry.name);
-    for (const file of await listJsonFiles(folder)) {
-      if (!outputs.has(file)) await fs.rm(file);
-    }
-  }
-  return outputs;
+  return { assets, groups };
 }

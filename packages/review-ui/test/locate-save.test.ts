@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 // Exercise the same bundled workbench that the host loads, including its DOM events.
 it.each([false, true])(
-  'saves a located message with file scope available: %s',
+  'calibrates the message key for both current and legacy occurrence metadata (%s)',
   async (fileScoped) => {
     const browser = new Window({ url: 'http://localhost/' });
     for (const name of [
@@ -82,7 +82,6 @@ it.each([false, true])(
     expect(JSON.parse(call[1]!.body as string)).toEqual({
       message: { source: '保存' },
       locale: 'en-US',
-      ...(fileScoped ? { file: 'src/page.ts' } : {}),
       value: 'Save',
     });
     controller.destroy();

@@ -28,11 +28,5 @@ lerna-debug.log*
 *.sln
 *.sw?
 
-# Example build artifacts
-examples/*/i18n/locales/*.json
-!examples/*/i18n/locales/*.manual.json
-examples/*/i18n/locales/files/*
-!examples/*/i18n/locales/files/*.manual.json
-
-# Isolated performance benchmark fixtures
-examples/.performance-*/
+# Local artifacts left by the retired remote example
+examples/remote/

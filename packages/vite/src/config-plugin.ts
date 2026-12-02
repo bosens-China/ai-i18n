@@ -26,10 +26,7 @@ export function aiI18n(input: AiI18nPluginOptions = {}): Plugin {
         path.resolve(root, input.configFile ?? 'ai-i18n.config.ts'),
         env,
       );
-      const inner = createPlugin(
-        loaded.options,
-        path.dirname(loaded.configFile),
-      );
+      const inner = createPlugin(loaded.options);
       aiI18nPluginApi(inner)!.configFile = loaded.configFile;
       // 在 config 阶段安装实际 hooks，保留加载入口以支持同实例重启。
       Object.assign(plugin, inner, { config: configure });

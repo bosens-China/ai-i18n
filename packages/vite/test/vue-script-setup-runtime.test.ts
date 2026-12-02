@@ -51,7 +51,7 @@ withDefaults(defineProps<Props>(), { searchText: translate('查询') })
       "import { t as translate } from 'virtual:ai-i18n'",
     );
     expect(descriptor.scriptSetup?.content).not.toContain(
-      'const translate = __aiI18nPrimaryScope.t;',
+      'const translate = __aiI18nPrimaryRuntime.t;',
     );
     expect(() =>
       compileScript(descriptor, { id: 'explicit-macro-defaults' }),
@@ -81,10 +81,10 @@ const label = t('脚本文案')
     });
 
     expect(descriptor.script?.content).not.toContain(
-      'const t = __aiI18nPrimaryScope.t;',
+      'const t = __aiI18nPrimaryRuntime.t;',
     );
     expect(descriptor.scriptSetup?.content).toContain(
-      'const t = __aiI18nTemplateScope.t;',
+      'const t = __aiI18nTemplateRuntime.t;',
     );
     expect(compiled.content).toContain(
       "_unref(t).__aiI18nAt(`8:27`)('模板文案')",
@@ -113,7 +113,7 @@ const ready = true
       'import * as __aiI18nPrimaryRuntime from "virtual:ai-i18n/internal";',
     );
     expect(descriptor.scriptSetup?.content).toContain(
-      'const __aiI18nTemplateT = __aiI18nPrimaryScope.t;',
+      'const __aiI18nTemplateT = __aiI18nPrimaryRuntime.t;',
     );
     expect(descriptor.scriptSetup?.content).toContain(
       'const t = __aiI18nTemplateT;',
@@ -157,7 +157,7 @@ const setupResult = setLang('en-US')
       'import * as __aiI18nTemplateRuntime from "virtual:ai-i18n/internal";',
     );
     expect(descriptor.scriptSetup?.content).toContain(
-      'const __aiI18nTemplateT = __aiI18nTemplateScope.t;',
+      'const __aiI18nTemplateT = __aiI18nTemplateRuntime.t;',
     );
     expect(descriptor.scriptSetup?.content).toContain(
       'const t = __aiI18nTemplateT;',

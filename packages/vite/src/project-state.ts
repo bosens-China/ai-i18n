@@ -15,8 +15,6 @@ import type {
   ProjectStateUpdateOptions,
 } from './project-state-types.js';
 import { normalizeProjectId, resolutionKey } from './project-paths.js';
-import { fileId, fileMessageKey } from './repository-paths.js';
-import path from 'node:path';
 import {
   registrationLoadFiles,
   registrationWatchFiles,
@@ -218,7 +216,6 @@ export class ProjectState {
   registration(moduleId: string, localeValue?: string): ModuleMessages | null {
     const result = this.modules.get(moduleId);
     if (!result?.messages.length) return null;
-    const id = fileId(this.root, path.resolve(this.root, moduleId));
     return Object.fromEntries(
       this.options.locales
         .filter((locale) => !localeValue || locale.value === localeValue)
@@ -228,21 +225,14 @@ export class ProjectState {
             locale.value,
             Object.fromEntries(
               result.messages.map((message) => {
-                const key =
-                  message.scope === 'file'
-                    ? fileMessageKey(id, message.id)
-                    : message.id;
+                const key = message.id;
                 const ownValue = Object.hasOwn(catalog, key)
                   ? catalog[key]
                   : undefined;
-                const globalValue =
-                  message.scope === 'file' && Object.hasOwn(catalog, message.id)
-                    ? catalog[message.id]
-                    : undefined;
                 const value =
                   locale.value === this.options.sourceLang
                     ? message.source
-                    : (ownValue ?? globalValue ?? null);
+                    : (ownValue ?? null);
                 return [key, value];
               }),
             ),

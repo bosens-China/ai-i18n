@@ -1,6 +1,6 @@
 # @ai-i18n/vite
 
-Vite 8+ 浏览器应用的文案提取与翻译插件。最低 Node.js 版本为 **22.13.0**；仓库本地提取索引使用内置 `node:sqlite`。
+Vite 8+ 浏览器应用的轻量国际化插件与内置 CLI，支持 Vanilla、Vue 3 和 React 18+（Node.js **22.12.0+**）。
 
 ```ts
 // ai-i18n.config.ts
@@ -27,35 +27,26 @@ export default defineConfig({ plugins: [aiI18n()] });
 import { t } from 'virtual:ai-i18n';
 
 t('保存'); // 全局
-t('保存', { comment: '按钮' }); // 独立的全局语境
-t('保存', { scope: 'file' }); // 当前文件，缺译回退到同语境的全局译文
-t('保存', { scope: 'file', comment: '按钮' });
+t('保存', { comment: '按钮' }); // 带语境注解的独立 key：保存#按钮
 ```
 
-`comment` 只区分翻译身份；含 comment 的文案不会回退到不含 comment 的译文。缺译显示原文。文件范围仅在显式指定 `scope: 'file'` 时启用。
+## 译文文件与拆包
 
-## 翻译输入
+- `i18n/locales/<locale>.json`：基础译文（纯 `key -> value`，同时作为下次扫描/构建的过滤基线）。
+- `i18n/locales/<locale>.manual.json`：人工校准层（优先级最高，永远不被自动翻译覆盖）。
+- Dev 在内存中实时合并读取两份 JSON，修改任意 JSON 自动热更新，不扫全盘、不调 `adapter`、不拆包。
+- Build 合并为唯一生产产物并按默认策略或 `splitChunk({ key, files, value })` 拆包到 `dist/locales/`，业务代码零侵入按需加载并驱动 `LangLoadState`。
+- 可选 `adapter(catalog)` 仅接收缺译项并写回 `<locale>.json`；可选 `transformLocale({ locale, messages })` 可在输出生产产物前做最后改写。
 
-Build 和显式 MCP 扫描提取完整文案。可选 `adapter` 接收本轮完整目录，返回按语言和 key 索引的译文；返回 `null` 表示不处理。它只在本轮生效，插件不缓存其返回值。
+## 内置 CLI（`ai-i18n`）
 
-```ts
-export default defineConfig({
-  sourceLang: 'zh-CN',
-  locales: [
-    { value: 'zh-CN', label: '中文' },
-    { value: 'en-US', label: 'English' },
-  ],
-  async adapter(catalog) {
-    const result = await translateWithYourService(catalog);
-    return result; // { 'en-US': { [catalog.messages[0].key]: '...' } } 或 null
-  },
-});
-```
+所有命令支持 `--config <file>` 与 `--json`：
 
-人工译文保存在 `i18n/locales/en-US.manual.json`（全局）或 `i18n/locales/files/en-US.manual.json`（文件）。人工值优先于适配器。生成的 `i18n/locales/en-US.json` 以及 `i18n/locales/files/en-US/<group>.json` 是可提交的最终 key→value 资源，不能作为人工输入编辑。文件包按构建模块合并并按需加载。提取索引位于仓库根的 `node_modules/.cache/ai-i18n/extracted.sqlite`，不提交 Git。
+- `ai-i18n scan [--no-adapter]`：全量扫描并重建本地 JSON 提取索引（`node_modules/.cache/ai-i18n/<app-hash>.json`）。
+- `ai-i18n list [--locale L] [--missing] [--search text]`：列出文案、源码位置与当前层级。
+- `ai-i18n set --locale L (--key K --value V | --input file) [--manual] [--overwrite]`：写入译文（默认基础层，显式 `--manual` 才写人工层）。
+- `ai-i18n remove --locale L (--key K ... | --input file) [--manual]`：删除指定 key。
+- `ai-i18n check [--locale L]`：检查缺译与占位符一致性。
+- `ai-i18n prune [--locale L] [--dry-run] [--manual]`：清理源码中不再使用的过期 key。
 
-Dev 只加载已有资源并转换页面代码，不调用适配器，也不写提取索引。编辑人工文件后运行 Build 或 MCP 扫描刷新最终资源。可设置 `failOnMissingTranslations: true` 让缺译阻止 Build。
-
-旧 `provider`、`remote`、`translationMemory`、`cleanup` 配置已移除；旧人工 `overrides/` 会在可无损转换的完整构建或扫描中迁移，遇到歧义会报错并保留旧文件。
-
-完整接入与资源规则见[用户文档](https://bosens-china.github.io/ai-i18n/guide/basic/directory)。
+需要查看阶段耗时时运行 `DEBUG=ai-i18n vite build`。完整说明见[用户文档](https://bosens-china.github.io/ai-i18n/)。

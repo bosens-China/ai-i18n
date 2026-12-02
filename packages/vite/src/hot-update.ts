@@ -6,7 +6,6 @@ import type {
 } from 'vite';
 import type { TranslationHookBinding } from './extractor.js';
 import type { DevStateTaskRunner } from './dev-state-queue.js';
-import type { DevTimingReporter } from './dev-timing.js';
 import type { FileStore } from './file-store.js';
 import {
   extractFrameworkSource,
@@ -14,9 +13,7 @@ import {
   type AiI18nFramework,
 } from './framework.js';
 import { sourceUpdateOptions } from './plugin-utils.js';
-import { isInternalStoreFile } from './file-store-paths.js';
 import type { ProjectState } from './project-state.js';
-import { normalizeProjectId } from './project-paths.js';
 
 interface HotUpdateDependencies {
   sourcePattern: RegExp;
@@ -26,8 +23,6 @@ interface HotUpdateDependencies {
   framework(): AiI18nFramework;
   autoImport(): boolean;
   translationHooks(): readonly TranslationHookBinding[];
-  localeLoading: boolean;
-  sendTranslationUpdates(moduleIds: readonly string[]): void;
   sendLocaleUpdates(locales: readonly string[]): void;
   runStateTask: DevStateTaskRunner;
 }
@@ -41,9 +36,6 @@ export function wrapHotUpdate(
   options: {
     store(): FileStore;
     scanPending(): Promise<unknown> | undefined;
-    ignores(file: string): boolean;
-    root(): string | undefined;
-    timing: DevTimingReporter;
   },
 ) {
   return async function hotUpdate(
@@ -54,14 +46,7 @@ export function wrapHotUpdate(
     if (options.store().manages(update.file))
       await new Promise<void>((resolve) => setTimeout(resolve, 50));
     await options.scanPending()?.catch(() => undefined);
-    if (options.ignores(update.file)) return [];
-    const root = options.root();
-    const moduleId = root
-      ? (normalizeProjectId(root, update.file) ?? '<project>')
-      : '<project>';
-    return options.timing.measure('hot-update', moduleId, () =>
-      handler.call(this, update),
-    );
+    return handler.call(this, update);
   };
 }
 
@@ -72,17 +57,16 @@ export function createHotUpdateHandler(dependencies: HotUpdateDependencies) {
   ): Promise<EnvironmentModuleNode[] | undefined> {
     if (this.environment.name !== 'client') return;
     await dependencies.ready();
-    // 内部文件事件不进入状态队列，也不触发待写快照 flush。
-    if (isInternalStoreFile(dependencies.store().directory, options.file))
-      return [];
     return dependencies.runStateTask(async () => {
       const project = dependencies.state();
       const fileStore = dependencies.store();
-      const localeSnapshot = dependencies.localeLoading
-        ? snapshotLocales(project)
-        : undefined;
-      if (fileStore.manages(options.file)) {
-        // 仓库资源由显式扫描或 Build 更新，Dev 不把旧缓存写回磁盘。
+      const locale = fileStore.managedLocale(options.file);
+      if (locale) {
+        project.setRepositoryLocale(
+          locale,
+          await fileStore.loadGeneratedLocale(locale),
+        );
+        dependencies.sendLocaleUpdates([locale]);
         return [];
       }
       if (!dependencies.sourcePattern.test(options.file)) return;
@@ -104,49 +88,20 @@ export function createHotUpdateHandler(dependencies: HotUpdateDependencies) {
               dependencies.autoImport(),
             );
       if (extraction === null) return;
-      const affected =
-        options.type === 'delete'
-          ? project.remove(options.file)
-          : (project.update(
-              extraction?.analysisCode ?? code!,
-              options.file,
-              sourceUpdateOptions(
-                extraction,
-                code!,
-                dependencies.translationHooks(),
-                translationAutoImports,
-              ),
-            )?.affectedModuleIds ?? []);
-      if (localeSnapshot) {
-        dependencies.sendLocaleUpdates(changedLocales(project, localeSnapshot));
-      } else {
-        dependencies.sendTranslationUpdates(affected);
-      }
+      if (code === undefined) project.remove(options.file);
+      else
+        project.update(
+          extraction?.analysisCode ?? code,
+          options.file,
+          sourceUpdateOptions(
+            extraction,
+            code,
+            dependencies.translationHooks(),
+            translationAutoImports,
+          ),
+        );
       // 注册数据已经随源码模块内联；返回 undefined 让 Vite 和框架处理正常源码 HMR。
       return undefined;
     });
   };
-}
-
-function snapshotLocales(project: ProjectState): Map<string, string> {
-  return new Map(
-    project.options.locales
-      .filter((locale) => locale.value !== project.options.sourceLang)
-      .map((locale) => [
-        locale.value,
-        JSON.stringify(project.localeMessages(locale.value)),
-      ]),
-  );
-}
-
-function changedLocales(
-  project: ProjectState,
-  previous: ReadonlyMap<string, string>,
-): string[] {
-  return [...previous]
-    .filter(
-      ([locale, messages]) =>
-        JSON.stringify(project.localeMessages(locale)) !== messages,
-    )
-    .map(([locale]) => locale);
 }

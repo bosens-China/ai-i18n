@@ -16,9 +16,6 @@ export interface AiI18nPluginApi {
   scanning?: boolean;
   scanned?: boolean;
   scanPending?: Promise<ScanResult> | undefined;
-  scanOptions: unknown;
-  scanIgnored: string[];
-  scanIgnores(file: string): boolean;
   readonly options: NormalizedAiI18nOptions;
   ready(): Promise<void>;
   state(): ProjectState;
@@ -26,7 +23,6 @@ export interface AiI18nPluginApi {
   settleTransforms(task?: () => void): Promise<void>;
   store(): FileStore;
   runStateTask: DevStateTaskRunner;
-  notify(affectedModuleIds: string[], locale: string): void;
 }
 
 export type AiI18nPlugin = Plugin & {
@@ -36,22 +32,11 @@ export type AiI18nPlugin = Plugin & {
 export function createPluginApi(
   options: AiI18nOptions,
   normalized: NormalizedAiI18nOptions,
-  lifecycle: Omit<
-    AiI18nPluginApi,
-    'scanMode' | 'scanOptions' | 'scanIgnored' | 'options'
-  >,
+  lifecycle: Omit<AiI18nPluginApi, 'scanMode' | 'options'>,
 ): AiI18nPluginApi {
   return {
     ...(options.adapter ? { adapter: options.adapter } : {}),
     scanMode: false,
-    scanOptions: {
-      ...normalized,
-      framework: options.framework,
-      autoImport: options.autoImport ?? false,
-      html: options.html,
-      directory: options.directory,
-    },
-    scanIgnored: [],
     options: normalized,
     ...lifecycle,
   };

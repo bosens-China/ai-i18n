@@ -134,7 +134,7 @@ function handleTabKeydown(event: KeyboardEvent, currentIndex: number): void {
             </p>
             <details>
               <summary class="demo-link">
-                {{ t('阅读文章', { scope: 'file' }) }}
+                {{ t('阅读文章', { comment: '精选文章' }) }}
               </summary>
               <p class="text-sm">
                 {{

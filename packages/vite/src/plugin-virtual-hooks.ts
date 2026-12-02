@@ -11,26 +11,18 @@ import {
 } from './locale-loading.js';
 import { loadLocaleModule } from './locale-module-loader.js';
 import { loadRegistration } from './registration-loader.js';
-import { normalizeProjectId } from './project-paths.js';
 import { ssrWarningMessage } from './ssr-warning.js';
-import {
-  runtimeCode,
-  runtimeStubCode,
-  scopedRuntimeCode,
-} from './virtual-modules.js';
+import { runtimeCode, runtimeStubCode } from './virtual-modules.js';
 import { AI_I18N_VIRTUAL_MODULE_ID } from './yuku-analyzer.js';
-import path from 'node:path';
-import { fileId } from './repository-paths.js';
 
 const RESOLVED_RUNTIME_ID = `\0${AI_I18N_VIRTUAL_MODULE_ID}`;
-const RESOLVED_SCOPED_RUNTIME_PREFIX = `${RESOLVED_RUNTIME_ID}?module=`;
 const INTERNAL_RUNTIME_ID = `${AI_I18N_VIRTUAL_MODULE_ID}/internal`;
 export const REGISTER_PREFIX = `${AI_I18N_VIRTUAL_MODULE_ID}/register?module=`;
 export const RESOLVED_REGISTER_PREFIX = `\0${REGISTER_PREFIX}`;
 const VIRTUAL_RE =
   /^(?:virtual:ai-i18n(?:\/internal|\/register\?module=.+|\/locale\/[^?]+)?|.*\/@ai-i18n\/locale\/[^?]+\.js(?:\?.*)?)$/;
 const RESOLVED_VIRTUAL_RE =
-  /^\0virtual:ai-i18n(?:\?module=.+|\/register\?module=.+|\/locale\/[^?]+)?$/;
+  /^\0virtual:ai-i18n(?:\/register\?module=.+|\/locale\/[^?]+)?$/;
 
 interface CreateVirtualModuleHooksOptions {
   normalized: NormalizedAiI18nOptions;
@@ -39,7 +31,6 @@ interface CreateVirtualModuleHooksOptions {
   ready(): Promise<void>;
   state(): ProjectState;
   store(): FileStore;
-  reconcile(moduleIds: Iterable<string>, complete?: boolean): Promise<void>;
   runStateTask: DevStateTaskRunner;
   warnSsrOnce(warn: () => void): void;
 }
@@ -50,23 +41,9 @@ export function createVirtualModuleHooks(
   return {
     resolveId: {
       filter: { id: VIRTUAL_RE },
-      handler(id, importer, resolveOptions) {
+      handler(id) {
         if (id === INTERNAL_RUNTIME_ID) return RESOLVED_RUNTIME_ID;
-        if (id === AI_I18N_VIRTUAL_MODULE_ID) {
-          const config = options.config();
-          if (
-            !resolveOptions?.ssr &&
-            importer &&
-            !importer.startsWith('\0') &&
-            config
-          ) {
-            const moduleId = normalizeProjectId(config.root, importer);
-            if (moduleId) {
-              return `${RESOLVED_SCOPED_RUNTIME_PREFIX}${encodeURIComponent(moduleId)}`;
-            }
-          }
-          return RESOLVED_RUNTIME_ID;
-        }
+        if (id === AI_I18N_VIRTUAL_MODULE_ID) return RESOLVED_RUNTIME_ID;
         if (id.startsWith(REGISTER_PREFIX)) return `\0${id}`;
         const locale = localeFromRequest(id);
         if (
@@ -102,45 +79,17 @@ export function createVirtualModuleHooks(
             config?.base,
           );
         }
-        if (id.startsWith(RESOLVED_SCOPED_RUNTIME_PREFIX)) {
-          const moduleId = decodeURIComponent(
-            id.slice(RESOLVED_SCOPED_RUNTIME_PREFIX.length),
-          );
-          return scopedRuntimeCode(
-            moduleId,
-            framework,
-            options.normalized.repository && config
-              ? {
-                  fileId: fileId(
-                    config.root,
-                    path.resolve(config.root, moduleId),
-                  ),
-                  loadFile:
-                    options
-                      .state()
-                      .modules.get(moduleId)
-                      ?.messages.some((message) => message.scope === 'file') ??
-                    true,
-                }
-              : undefined,
-          );
-        }
         await options.ready();
-        const localeModule = await loadLocaleModule(this, {
-          id,
-          build: config?.command === 'build',
-          project: options.state(),
-          store: options.store(),
-          reconcile: options.reconcile,
-          runStateTask: options.runStateTask,
-        });
+        const localeModule = loadLocaleModule(id, options.state());
         if (localeModule !== undefined) return localeModule;
         const moduleId = decodeURIComponent(
           id.slice(RESOLVED_REGISTER_PREFIX.length),
         );
+        if (config?.command === 'build')
+          return `import { __activateModule } from "virtual:ai-i18n/internal"; await __activateModule(${JSON.stringify(moduleId)});`;
         return loadRegistration(this, {
           moduleId,
-          build: config?.command === 'build',
+          build: false,
           project: options.state(),
           store: options.store(),
           ...(options.normalized.loading

@@ -1,8 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
-import { walkScanGraph } from './scan-graph.js';
-import { ensureScan } from './scan-catalog.js';
-import type { Plugin, ResolvedConfig } from 'vite';
+import { normalizePath, type Plugin, type ResolvedConfig } from 'vite';
 import { diagnosticMessage } from '@ai-i18n/analyzer';
 import { aiI18nPluginApi, type AiI18nPluginApi } from './plugin-api.js';
 import {
@@ -69,30 +67,24 @@ export function aiI18nReview(options: AiI18nReviewOptions = {}): Plugin {
           sourceLang: api.options.sourceLang,
           locales: api.options.locales,
           ready: api.ready,
-          async ensureCatalog(full) {
-            if (full || api.scanned || api.scanPending)
-              await ensureScan(server, api);
-          },
-          async refreshTarget(target) {
-            if (api.scanned) return;
-            // 保存前重读涉及的源码，不能靠尚未送达的 watcher 事件证明位置仍有效。
-            const files = Object.values(
-              api.state().snapshot().extracted,
-            ).filter((file) =>
-              file.messages.some(
-                (item) =>
-                  item.source === target.message.source &&
-                  item.comment === target.message.comment,
-              ),
-            );
+          async refreshTarget(files) {
+            // 只刷新该文案出现的模块，校对操作不遍历应用入口图。
             for (const file of files) {
-              const absolute = path.resolve(server.config.root, file.source);
+              const absolute = path.resolve(server.config.root, file);
               const graph = server.environments.client!.moduleGraph;
               for (const node of graph.getModulesByFile(absolute) ?? [])
                 graph.invalidateModule(node);
-              if (await fs.stat(absolute).catch(() => null))
-                await walkScanGraph(server, [absolute]);
-              else api.state().remove(absolute);
+              if (!(await fs.stat(absolute).catch(() => null)))
+                api.state().remove(absolute);
+              else if (file.endsWith('.html'))
+                await server.transformIndexHtml(
+                  '/' + file,
+                  await fs.readFile(absolute, 'utf8'),
+                );
+              else
+                await server.environments.client!.transformRequest(
+                  `/@fs/${normalizePath(absolute)}`,
+                );
             }
           },
           state: api.state,

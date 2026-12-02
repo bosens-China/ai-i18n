@@ -119,7 +119,6 @@ describe('HTML extractor', () => {
         },
       },
       extracted.bindings,
-      'test-file',
     );
     expect(bridge).toContain('__unregisterModule(moduleId)');
     expect(bridge).toContain("Symbol.for('ai-i18n.review.targets')");
@@ -208,70 +207,4 @@ describe('HTML extractor', () => {
       '正文',
     ]);
   });
-});
-
-it('loads the file packet and keeps global and file-scoped HTML bindings distinct', async () => {
-  const extracted = transformHtml(
-    `<p>t('保存')</p><p>t('保存', { scope: 'file' })</p>`,
-    '/workspace/index.html',
-    html(),
-  );
-  expect(extracted.messages).toHaveLength(2);
-  expect(extracted.bindings.map((binding) => binding.scope)).toEqual([
-    undefined,
-    'file',
-  ]);
-  const nodes = extracted.bindings.map(() => ({ textContent: '' }));
-  const calls: string[] = [];
-  const executable = htmlBridgeCode('index.html', {}, extracted.bindings, 'abc')
-    .replace(
-      /^import \{[^}]+\} from "virtual:ai-i18n\/internal";/m,
-      'const { subscribe, __registerModule, __unregisterModule, __translate, __loadFile } = runtime;',
-    )
-    .replace(/if \(import\.meta\.hot\) \{[\s\S]*\}\s*$/, '');
-  const run = new (Object.getPrototypeOf(async function () {}).constructor)(
-    'runtime',
-    'document',
-    'NodeFilter',
-    'Node',
-    executable,
-  );
-  await run(
-    {
-      subscribe: () => () => {},
-      __registerModule: () => {},
-      __unregisterModule: () => {},
-      __loadFile: async (id: string) => {
-        calls.push(`load:${id}`);
-      },
-      __translate: (
-        _module: string,
-        key: string,
-        _source: string,
-        _occurrence: string,
-        id: string,
-        scope?: string,
-      ) => {
-        calls.push(`translate:${scope ?? 'global'}:${id}:${key}`);
-        return scope === 'file' ? 'Save here' : 'Save';
-      },
-    },
-    {
-      querySelectorAll: (selector: string) => {
-        const index = extracted.bindings.findIndex((binding) =>
-          selector.includes(binding.marker),
-        );
-        return index < 0 ? [] : [nodes[index]];
-      },
-      createTreeWalker: () => ({ nextNode: () => null }),
-    },
-    { SHOW_COMMENT: 128 },
-    { TEXT_NODE: 3 },
-  );
-  expect(nodes.map((node) => node.textContent)).toEqual(['Save', 'Save here']);
-  expect(calls).toEqual([
-    'load:abc',
-    'translate:global:abc:保存',
-    'translate:file:abc:保存',
-  ]);
 });

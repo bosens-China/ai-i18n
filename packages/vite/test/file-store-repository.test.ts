@@ -19,15 +19,7 @@ test('repository mode does not write extraction or translation data during Dev s
       code: 'ENOENT',
     });
     await expect(
-      fs.access(
-        path.join(
-          root,
-          'node_modules',
-          '.cache',
-          'ai-i18n',
-          'extracted.sqlite',
-        ),
-      ),
+      fs.access(store.repository.index.filename),
     ).rejects.toMatchObject({ code: 'ENOENT' });
     await store.close();
   } finally {

@@ -7,30 +7,15 @@ import type { AiI18nOptions } from './options.js';
 import { ProjectState, type NormalizedAiI18nOptions } from './project-state.js';
 import { normalizeRoot } from './plugin-utils.js';
 import type { AiI18nPluginApi } from './plugin-api.js';
-import type { DevTimingReporter } from './dev-timing.js';
-import {
-  writeFrameworkTypes,
-  resolveFramework,
-  type AiI18nFramework,
-} from './framework.js';
-import path from 'node:path';
-import { startScanBridge } from './scan-bridge.js';
-import { serveRepositoryFiles } from './repository-dev-files.js';
+import { writeFrameworkTypes, resolveFramework } from './framework.js';
 
 export function initializeProject(
   config: ResolvedConfig,
   options: AiI18nOptions,
   normalized: NormalizedAiI18nOptions,
   api: AiI18nPluginApi,
-  timing: DevTimingReporter,
 ) {
   const framework = resolveFramework(config.plugins, options.framework);
-  api.scanIgnored = [
-    path.resolve(
-      config.root,
-      typeof options.dts === 'string' ? options.dts : 'src/ai-i18n.d.ts',
-    ),
-  ];
   const state = new ProjectState(normalizeRoot(config.root), normalized);
   const store = createPluginStore(config, {
     root: state.root,
@@ -38,14 +23,26 @@ export function initializeProject(
     locales: normalized.locales,
     ...(options.directory ? { directory: options.directory } : {}),
   });
-  const ready = initializePlugin(
-    config,
-    framework,
-    api.scanMode ? { ...options, dts: false } : options,
-    store,
-    state,
-    timing,
-  );
+  const ready =
+    config.command === 'build'
+      ? writeFrameworkTypes(
+          config.root,
+          framework,
+          options.autoImport ?? false,
+          options.dts,
+        )
+      : api.scanMode
+        ? Promise.resolve()
+        : Promise.all(
+            normalized.locales
+              .filter((l) => l.value !== normalized.sourceLang)
+              .map(async ({ value }) =>
+                state.setRepositoryLocale(
+                  value,
+                  await store.loadGeneratedLocale(value),
+                ),
+              ),
+          );
   // 某些调用方只解析配置；保留 rejection 给后续 hook，同时避免未观察的异步错误。
   void ready.catch(() => undefined);
   return { state, store, ready, framework };
@@ -53,17 +50,11 @@ export function initializeProject(
 
 export async function initializeDevServer(
   server: ViteDevServer,
-  api: AiI18nPluginApi,
   store: FileStore,
   ready: Promise<void>,
 ) {
-  if (store.repository) serveRepositoryFiles(server, store.repository);
-  const close = api.scanMode ? undefined : await startScanBridge(server, api);
-  server.watcher.add(store.directory);
-  void ready
-    .then(() => server.watcher.add(store.devWatchTargets()))
-    .catch(() => undefined);
-  return close;
+  await ready;
+  server.watcher.add(store.devWatchTargets());
 }
 
 export function createPluginStore(
@@ -82,29 +73,4 @@ export function createPluginStore(
     );
   }
   return new FileStore(storeOptions);
-}
-
-export function initializePlugin(
-  config: ResolvedConfig,
-  framework: AiI18nFramework,
-  options: AiI18nOptions,
-  _store: FileStore,
-  _state: ProjectState,
-  timing: DevTimingReporter,
-) {
-  return timing.measure(
-    'initialization',
-    '<project>',
-    async () => {
-      await timing.measure('types-write', '<project>', () =>
-        writeFrameworkTypes(
-          config.root,
-          framework,
-          options.autoImport ?? false,
-          options.dts,
-        ),
-      );
-    },
-    { localeCount: options.locales.length },
-  );
 }

@@ -76,7 +76,6 @@ export interface ExtractedMessage {
   id: string;
   source: string;
   comment?: string;
-  scope?: 'file';
   locations: SourceLocation[];
 }
 
@@ -159,17 +158,15 @@ export function extractMessages(
     const location = sourceLocation(module.source, offset);
     const comment = translationComment(options);
     const id = createMessageId(source, options);
-    const identity = `${id}\0${options?.scope ?? 'global'}`;
-    const previous = messages.get(identity);
+    const previous = messages.get(id);
     if (previous) {
       previous.locations.push(location);
       return;
     }
-    messages.set(identity, {
+    messages.set(id, {
       id,
       source,
       ...(comment ? { comment } : {}),
-      ...(options?.scope === 'file' ? { scope: 'file' as const } : {}),
       locations: [location],
     });
   };

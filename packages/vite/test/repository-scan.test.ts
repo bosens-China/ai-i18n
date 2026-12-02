@@ -5,7 +5,7 @@ import { expect, test, vi } from 'vitest';
 import { aiI18n } from '../src/plugin.js';
 import { scanProject } from '../src/scan.js';
 
-test('explicit scan refreshes SQLite and locales without writing extracted shards', async () => {
+test('explicit scan refreshes the index and locales without writing extracted shards', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-scan-new-'));
   try {
     await fs.writeFile(path.join(root, '.git'), 'gitdir: local');
@@ -53,9 +53,10 @@ test('explicit scan refreshes SQLite and locales without writing extracted shard
         ),
       ),
     ).toEqual({ 首页: 'Home' });
-    await fs.access(
-      path.join(root, 'node_modules', '.cache', 'ai-i18n', 'extracted.sqlite'),
-    );
+    const { ExtractionIndex } = await import('../src/extraction-index');
+    expect(await new ExtractionIndex(root).load()).toEqual({
+      首页: [expect.stringMatching(/^main\.ts:1:\d+$/)],
+    });
     await expect(
       fs.access(path.join(root, 'i18n', 'extracted')),
     ).rejects.toMatchObject({ code: 'ENOENT' });

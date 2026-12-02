@@ -1,24 +1,29 @@
-import type { AiI18nFramework } from './framework.js';
 import path from 'node:path';
+import type { AiI18nFramework } from './framework.js';
 import { localeLoadersCode } from './locale-loading.js';
 import type { NormalizedAiI18nOptions } from './project-state.js';
+import type { LocalePlan } from './locale-output.js';
 
-const FILE_BASE_MARKER = '__AI_I18N_FILE_BASE__';
+const PLAN = '__AI_I18N_LOCALE_PLAN__';
+const BASE = '__AI_I18N_LOCALE_BASE__';
 
-export function resolveRepositoryFileBase(
+export function fillRuntimePlan(
   code: string,
   chunkFileName: string,
-): string {
-  if (!code.includes(FILE_BASE_MARKER)) return code;
-  const relative = path.posix.relative(
-    path.posix.dirname(chunkFileName),
-    'locales/files',
-  );
-  const url = `${relative.startsWith('.') ? relative : `./${relative}`}/`;
-  return code.replace(
-    JSON.stringify(FILE_BASE_MARKER),
-    `new URL(${JSON.stringify(url)}, import.meta.url).href`,
-  );
+  groups: LocalePlan['groups'],
+): string | null {
+  if (!code.includes(PLAN) && !code.includes(BASE)) return null;
+  const relative =
+    path.posix.relative(path.posix.dirname(chunkFileName), 'locales') || '.';
+  // renderChunk 在最终内容哈希生成之前替换标记，同时支持多层相对 base。
+  return code
+    .replace(/(["'`])__AI_I18N_LOCALE_PLAN__\1/g, () =>
+      JSON.stringify(JSON.stringify(groups)),
+    )
+    .replace(
+      /(["'`])__AI_I18N_LOCALE_BASE__\1/g,
+      () => `new URL(${JSON.stringify(`${relative}/`)}, import.meta.url).href`,
+    );
 }
 
 export function repositoryRuntimeCode(
@@ -33,100 +38,23 @@ export function repositoryRuntimeCode(
       : framework === 'react'
         ? `import { createReactI18n } from '@ai-i18n/vite/react';`
         : '';
-  const publicApi =
+  const exports =
     framework === 'vue'
-      ? `export const { t, useI18n, tRef, i18nComputed, tComputed } = createVueI18nAdapter(facade);`
+      ? 'export const {t, useI18n, tRef, i18nComputed, tComputed} = createVueI18nAdapter(runtime);'
       : framework === 'react'
-        ? `export const t = facade.t;
-export const useI18n = createReactI18n(facade);`
-        : `export const t = facade.t;`;
-  const scopedApi =
-    framework === 'vue'
-      ? `createVueI18nAdapter(facade, scopedT)`
-      : framework === 'react'
-        ? `{ t: scopedT, useI18n: createReactI18n(facade, scopedT) }`
-        : `{ t: scopedT }`;
-  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
-  const fileBase =
-    build && (base === './' || base === '')
-      ? JSON.stringify(FILE_BASE_MARKER)
-      : JSON.stringify(
-          `${normalizedBase}${build ? 'locales/files/' : '@ai-i18n/files/'}`,
-        );
-  return `
-import { createI18nRuntime, createRepositoryScopedTranslate, formatTemplateMessage } from '@ai-i18n/vite/runtime';
+        ? 'export const t = runtime.t; export const useI18n = createReactI18n(runtime);'
+        : 'export const t = runtime.t;';
+  const loader = build
+    ? `const packets = createLocalePackets(JSON.parse(${JSON.stringify(PLAN)}), ${JSON.stringify(base === './' || !base ? BASE : `${base.replace(/\/?$/, '/')}locales/`)});\nconst runtime = createI18nRuntime({...options, loadActiveLocale: packets.load});\nexport async function __activateModule(id) { if (packets.activate(id)) await runtime.refreshLang(); }`
+    : `const runtime = createI18nRuntime({...options, localeLoaders: ${localeLoadersCode(options, false, base)}});\nif (import.meta.hot) import.meta.hot.on('ai-i18n:locale-update', ({locale,messages}) => runtime.replaceLocale(locale,messages));`;
+  return `import { createI18nRuntime, formatTemplateMessage${build ? ', createLocalePackets' : ''} } from '@ai-i18n/vite/runtime';
 ${adapter}
-const sourceLang = ${JSON.stringify(options.sourceLang)};
-const rawLoaders = ${localeLoadersCode(options, build, base)};
-const globalMessages = new Map();
-const filePacks = new Map();
-const activeGroups = new Set();
-const scopedApis = new Map();
-const fileBase = ${fileBase};
-const localeLoaders = Object.fromEntries(Object.entries(rawLoaders).map(([locale, load]) => [locale, async () => {
-  const values = await load();
-  globalMessages.set(locale, values);
-  return mergeLocale(locale);
-}]));
-function mergeLocale(locale) {
-  const values = { ...globalMessages.get(locale) };
-  for (const group of activeGroups) Object.assign(values, filePacks.get(locale)?.get(group));
-  return values;
-}
-const runtime = createI18nRuntime({ ...${JSON.stringify(options)}, localeLoaders });
+const options = ${JSON.stringify(options)};
+${loader}
 await runtime.ready;
-let manifestPromise;
-function manifest() {
-  return manifestPromise ??= fetch(fileBase + 'manifest.json').then((response) => {
-    ${build ? '' : 'if (response.status === 404) return {};'}
-    if (!response.ok) throw new Error('ai-i18n file manifest: ' + response.status);
-    return response.json();
-  });
-}
-async function loadGroup(group, locale) {
-  if (locale === sourceLang) return;
-  let packs = filePacks.get(locale);
-  if (!packs) filePacks.set(locale, packs = new Map());
-  if (packs.has(group)) return;
-  const response = await fetch(fileBase + encodeURIComponent(locale) + '/' + group + '.json');
-  ${build ? '' : 'if (response.status === 404) return;'}
-  if (!response.ok) throw new Error('ai-i18n file packet: ' + response.status);
-  packs.set(group, await response.json());
-  if (runtime.getLang() === locale && globalMessages.has(locale)) runtime.replaceLocale(locale, mergeLocale(locale));
-}
-let languageRequest = 0;
-let requestedLang = runtime.getLang();
-async function changeLang(locale) {
-  const request = ++languageRequest;
-  requestedLang = locale;
-  await Promise.all([...activeGroups].map((group) => loadGroup(group, locale)));
-  if (request !== languageRequest) return;
-  await runtime.setLang(locale);
-  if (request !== languageRequest) return;
-  await Promise.all([...activeGroups].map((group) => loadGroup(group, locale)));
-}
-const facade = { ...runtime, setLang: changeLang };
-${publicApi}
-export const setLang = changeLang;
-export const getLang = runtime.getLang;
-export const getLangs = runtime.getLangs;
-export const getLangLoadState = runtime.getLangLoadState;
-export const subscribe = runtime.subscribe;
-export const __loadFile = async (fileId) => {
-  const group = (await manifest())[fileId];
-  if (!group) return;
-  activeGroups.add(group);
-  await Promise.all([loadGroup(group, runtime.getLang()), loadGroup(group, requestedLang)]);
-};
-export const __scope = (fileId) => {
-  const current = scopedApis.get(fileId);
-  if (current) return current;
-  const scopedT = createRepositoryScopedTranslate(runtime, fileId);
-  const scoped = ${scopedApi};
-  scopedApis.set(fileId, scoped);
-  return scoped;
-};
-export const __translate = (_moduleId, messageId, source, _occurrence, fileId, scope) => formatTemplateMessage(scope === 'file' ? runtime.translate('f:' + fileId + ':' + messageId, source, messageId) : runtime.translate(messageId, source), []);
+${exports}
+export const {setLang,getLang,getLangs,getLangLoadState,subscribe} = runtime;
+export const __translate = (_moduleId, id, source) => formatTemplateMessage(runtime.translate(id,source), []);
 export const __registerModule = () => {};
 export const __unregisterModule = () => {};
 `;

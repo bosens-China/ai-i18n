@@ -69,7 +69,7 @@ export function localeModuleCode(
   messages: Record<string, TranslationValue>,
 ): string {
   return `
-const messages = ${JSON.stringify(messages)};
+const messages = JSON.parse(${JSON.stringify(JSON.stringify(messages))});
 export default messages;
 if (import.meta.hot) import.meta.hot.accept();
 `;
@@ -82,25 +82,6 @@ const messages = import(${JSON.stringify(localeModuleId(locale))}).then((module)
 export default messages;
 if (import.meta.hot) import.meta.hot.accept();
 `;
-}
-
-export function localeModulePlaceholderCode(locale: string): string {
-  return `export default ${JSON.stringify(localePlaceholder(locale))};`;
-}
-
-export function fillLocaleModule(
-  code: string,
-  locale: string,
-  messages: Record<string, TranslationValue>,
-): string {
-  const marker = localePlaceholder(locale).replace(
-    /[.*+?^${}()|[\]\\]/g,
-    '\\$&',
-  );
-  return code.replace(
-    new RegExp(`(["'\`])${marker}\\1`),
-    JSON.stringify(messages),
-  );
 }
 
 export function localeLoadersCode(
@@ -124,13 +105,12 @@ ${options.locales
 
 export function localeHintTags(
   config: ResolvedConfig,
-  context: IndexHtmlTransformContext,
   options: NormalizedAiI18nOptions,
 ): HtmlTagDescriptor[] {
   if (!options.loading) return [];
   return [
-    ...hintTags(config, context, options.loading.preload, 'modulepreload'),
-    ...hintTags(config, context, options.loading.prefetch, 'prefetch'),
+    ...hintTags(config, options.loading.preload, 'modulepreload'),
+    ...hintTags(config, options.loading.prefetch, 'prefetch'),
   ];
 }
 
@@ -141,8 +121,8 @@ export function injectBuiltLocaleHints(
 ): void {
   if (!options.loading) return;
   const hints = [
-    ...builtHints(bundle, options.loading.preload, 'modulepreload'),
-    ...builtHints(bundle, options.loading.prefetch, 'prefetch'),
+    ...builtHints(options.loading.preload, 'modulepreload'),
+    ...builtHints(options.loading.prefetch, 'prefetch'),
   ];
   if (!hints.length) return;
 
@@ -161,7 +141,7 @@ export function injectBuiltLocaleHints(
       )
       .map(({ locale, fileName, rel }) => {
         const href = outputUrl(config.base, item.fileName, fileName);
-        return `<link rel="${rel}" href="${href}" data-ai-i18n-locale="${locale}">`;
+        return `<link rel="${rel}" as="fetch" crossorigin href="${href}" data-ai-i18n-locale="${locale}">`;
       })
       .join('');
     if (!tags) continue;
@@ -173,14 +153,12 @@ export function injectBuiltLocaleHints(
 
 function hintTags(
   config: ResolvedConfig,
-  context: IndexHtmlTransformContext,
   locales: readonly string[],
   rel: 'modulepreload' | 'prefetch',
 ): HtmlTagDescriptor[] {
   return locales.flatMap((locale) => {
-    const href = context.bundle
-      ? builtLocaleUrl(config, context, locale)
-      : config.command === 'serve'
+    const href =
+      config.command === 'serve'
         ? publicLocaleModuleId(locale, config.base)
         : undefined;
     return href
@@ -200,53 +178,18 @@ function hintTags(
 }
 
 function builtHints(
-  bundle: NonNullable<IndexHtmlTransformContext['bundle']>,
   locales: readonly string[],
   rel: 'modulepreload' | 'prefetch',
 ) {
-  return locales.flatMap((locale) => {
-    const chunk = Object.values(bundle).find(
-      (item) =>
-        item.type === 'chunk' &&
-        item.facadeModuleId === resolvedLocaleModuleId(locale),
-    );
-    return chunk && chunk.type === 'chunk'
-      ? [{ locale, fileName: chunk.fileName, rel }]
-      : [];
-  });
+  return locales.map((locale) => ({
+    locale,
+    fileName: `locales/${encodeURIComponent(locale)}/common.json`,
+    rel: rel === 'modulepreload' ? 'preload' : 'prefetch',
+  }));
 }
 
 function outputUrl(base: string, htmlFile: string, assetFile: string): string {
   if (base && base !== './') return `${base}${assetFile}`;
   const relative = path.posix.relative(path.posix.dirname(htmlFile), assetFile);
-  return relative.startsWith('.') ? relative : `./${relative}`;
-}
-
-function localePlaceholder(locale: string): string {
-  return `__AI_I18N_LOCALE_${encodeURIComponent(locale)}__`;
-}
-
-function builtLocaleUrl(
-  config: ResolvedConfig,
-  context: IndexHtmlTransformContext,
-  locale: string,
-): string | undefined {
-  const chunk = Object.values(context.bundle ?? {}).find(
-    (item) =>
-      item.type === 'chunk' &&
-      item.facadeModuleId === resolvedLocaleModuleId(locale),
-  );
-  if (!chunk || chunk.type !== 'chunk') return;
-  if (config.base && config.base !== './') {
-    return `${config.base}${chunk.fileName}`;
-  }
-  const htmlFile = path
-    .relative(config.root, context.filename)
-    .split(path.sep)
-    .join('/');
-  const relative = path.posix.relative(
-    path.posix.dirname(htmlFile),
-    chunk.fileName,
-  );
   return relative.startsWith('.') ? relative : `./${relative}`;
 }

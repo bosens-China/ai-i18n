@@ -4,7 +4,6 @@ import { createServer, type InlineConfig, type PluginOption } from 'vite';
 import { diagnosticMessage } from '@ai-i18n/analyzer';
 import { aiI18nPluginApi } from './plugin-api.js';
 import { ensureScan } from './scan-catalog.js';
-import { scanWithDev } from './scan-bridge.js';
 import { loadAiI18nConfig } from './config.js';
 import {
   analyzeModule,
@@ -17,6 +16,7 @@ export async function scanProject(
   config: InlineConfig = {},
   entries?: readonly string[],
   selectedConfigFile?: string,
+  useAdapter = true,
 ) {
   const server = await createServer({
     ...config,
@@ -115,10 +115,7 @@ export async function scanProject(
         ),
       );
     }
-    return (
-      (await scanWithDev(server, entries)) ??
-      (await ensureScan(server, candidates[0]!, entries))
-    );
+    return await ensureScan(server, candidates[0]!, entries, useAdapter);
   } finally {
     await server.close();
   }
@@ -140,6 +137,7 @@ export async function scanConfiguredProject(
   configFile: string,
   config: InlineConfig = {},
   entries?: readonly string[],
+  useAdapter = true,
 ) {
   const loaded = await loadAiI18nConfig(configFile, {
     command: 'serve',
@@ -167,5 +165,6 @@ export async function scanConfiguredProject(
     { ...config, configFile: viteConfig, root: loaded.root },
     entries,
     loaded.configFile,
+    useAdapter,
   );
 }

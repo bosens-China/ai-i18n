@@ -1,91 +1,77 @@
-import { existsSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs/promises';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { parseExtractedFile, type ExtractedFile } from '@ai-i18n/core';
+import type { ExtractedFile } from '@ai-i18n/core';
+import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import { repositoryRoot } from './repository-paths.js';
+import { writeProtocolJson } from './file-store-io.js';
+import { readJson } from './json-files.js';
 
-/** 只保存可从源码重建的提取结果；每次操作关闭连接以允许 Windows 清理工作树。 */
+export type Locations = Record<string, string[]>;
+
+export function indexLocations(files: readonly ExtractedFile[]): Locations {
+  const entries = new Map<string, Set<string>>();
+  for (const file of files) {
+    for (const message of file.messages) {
+      const locations = entries.get(message.id) ?? new Set<string>();
+      for (const { line, column } of message.locations)
+        locations.add(`${file.source}:${line}:${column}`);
+      entries.set(message.id, locations);
+    }
+  }
+  return Object.fromEntries(
+    [...entries].map(([key, locations]) => [key, [...locations].sort()]),
+  );
+}
+
 export class ExtractionIndex {
-  private readonly filename: string;
-  private readonly app: string;
+  readonly filename: string;
 
   constructor(root: string) {
     const repository = repositoryRoot(root);
-    this.app =
-      path.relative(repository, path.resolve(root)).replaceAll('\\', '/') ||
+    const app =
+      path.relative(repository, path.resolve(root)).split(path.sep).join('/') ||
       '.';
-    const directory = path.join(
+    const hash = createHash('sha256').update(app).digest('hex').slice(0, 24);
+    this.filename = path.join(
       repository,
       'node_modules',
       '.cache',
       'ai-i18n',
+      `${hash}.json`,
     );
-    this.filename = path.join(directory, 'extracted.sqlite');
   }
 
-  load(): ExtractedFile[] {
-    if (!existsSync(this.filename)) return [];
-    const database = new DatabaseSync(this.filename, { readOnly: true });
-    try {
-      const rows = database
-        .prepare('SELECT value FROM extracted WHERE app = ? ORDER BY source')
-        .all(this.app) as Array<{ value: string }>;
-      return rows.map((row) => parseExtractedFile(JSON.parse(row.value)));
-    } finally {
-      database.close();
-    }
+  async load(): Promise<Locations> {
+    const value = await readJson(this.filename);
+    if (value === undefined)
+      throw new Error(
+        diagnosticMessage(
+          '[ai-i18n] 未找到位置索引，请先运行 ai-i18n scan。',
+          '[ai-i18n] Location index missing. Run ai-i18n scan first.',
+        ),
+      );
+    if (
+      !value ||
+      typeof value !== 'object' ||
+      Array.isArray(value) ||
+      Object.values(value).some(
+        (list) =>
+          !Array.isArray(list) ||
+          list.some((s) => typeof s !== 'string' || !/^.+:\d+:\d+$/u.test(s)),
+      )
+    )
+      throw new Error(
+        diagnosticMessage(
+          '[ai-i18n] 位置索引无效，请重新扫描。',
+          '[ai-i18n] Invalid location index. Scan again.',
+        ),
+      );
+    return value as Locations;
   }
 
-  write(
-    files: Readonly<Record<string, ExtractedFile>>,
-    staleSources: readonly string[],
-    complete: boolean,
-  ): void {
-    mkdirSync(path.dirname(this.filename), { recursive: true });
-    const database = this.open();
-    try {
-      database.exec('BEGIN IMMEDIATE');
-      try {
-        if (complete) {
-          database.prepare('DELETE FROM extracted WHERE app = ?').run(this.app);
-        } else {
-          const remove = database.prepare(
-            'DELETE FROM extracted WHERE app = ? AND source = ?',
-          );
-          for (const source of staleSources) remove.run(this.app, source);
-        }
-        const insert = database.prepare(
-          'INSERT OR REPLACE INTO extracted (app, source, value) VALUES (?, ?, ?)',
-        );
-        for (const [source, file] of Object.entries(files)) {
-          insert.run(this.app, source, JSON.stringify(file));
-        }
-        database.exec('COMMIT');
-      } catch (cause) {
-        database.exec('ROLLBACK');
-        throw cause;
-      }
-    } finally {
-      database.close();
-    }
-  }
-
-  private open(): DatabaseSync {
-    const database = new DatabaseSync(this.filename);
-    try {
-      database.exec(`
-        PRAGMA busy_timeout = 5000;
-        CREATE TABLE IF NOT EXISTS extracted (
-          app TEXT NOT NULL,
-          source TEXT NOT NULL,
-          value TEXT NOT NULL,
-          PRIMARY KEY (app, source)
-        );
-      `);
-      return database;
-    } catch (cause) {
-      database.close();
-      throw cause;
-    }
+  async write(files: readonly ExtractedFile[]): Promise<void> {
+    await fs.mkdir(path.dirname(this.filename), { recursive: true });
+    await writeProtocolJson(this.filename, indexLocations(files));
   }
 }

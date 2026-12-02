@@ -1,5 +1,6 @@
 export {
   createMessageId,
+  parseMessageId,
   normalizeComment,
   translationComment,
 } from './message-id.js';
@@ -79,10 +80,7 @@ export type {
   TranslationOverridesFile,
   TranslationValue,
 } from './schema.js';
-export {
-  createI18nRuntime,
-  createRepositoryScopedTranslate,
-} from './runtime.js';
+export { createI18nRuntime } from './runtime.js';
 export type {
   I18nRuntime,
   I18nRuntimeOptions,

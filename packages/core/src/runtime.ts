@@ -5,6 +5,7 @@ import {
 } from './runtime-persistence.js';
 import {
   validateLocaleMessages,
+  validateLocaleLoaders,
   validateModule,
 } from './runtime-validation.js';
 import type { LangOption, TranslationValue } from './schema.js';
@@ -12,7 +13,7 @@ import { diagnosticMessage } from './diagnostics.js';
 import { TranslationConflictError } from './schema.js';
 import { hasSameTemplateTokens } from './template.js';
 import { createTranslate, type Translate } from './translate.js';
-import type { TranslationOptions } from './message-id.js';
+import { createMessageId } from './message-id.js';
 
 export type ModuleMessages = Record<string, Record<string, TranslationValue>>;
 
@@ -28,6 +29,10 @@ export interface I18nRuntimeOptions {
   sourceLang: string;
   defaultLang: string;
   locales: readonly LangOption[];
+  /** @internal 只在已激活模块的语言包尚未全部加载时返回 Promise。 */
+  loadActiveLocale?: (
+    locale: string,
+  ) => Promise<LocaleMessages> | LocaleMessages;
   localeLoaders?: Readonly<Record<string, LocaleLoader>>;
   persist?: boolean | { key: string };
 }
@@ -40,6 +45,7 @@ export interface I18nRuntime {
     sourceFallback: string,
     fallbackMessageId?: string,
   ): string;
+  refreshLang(): Promise<void>;
   setLang(value: string): Promise<void>;
   getLang(): string;
   getLangs(): readonly LangOption[];
@@ -49,22 +55,6 @@ export interface I18nRuntime {
   replaceModule(moduleId: string, messages: ModuleMessages): void;
   unregisterModule(moduleId: string): void;
   replaceLocale(locale: string, messages: LocaleMessages): boolean;
-}
-
-export function createRepositoryScopedTranslate(
-  runtime: Pick<I18nRuntime, 'translate'>,
-  fileId: string,
-): Translate {
-  return createTranslate(
-    (messageId, sourceFallback, _occurrence, options?: TranslationOptions) =>
-      options?.scope === 'file'
-        ? runtime.translate(
-            `f:${fileId}:${messageId}`,
-            sourceFallback,
-            messageId,
-          )
-        : runtime.translate(messageId, sourceFallback),
-  );
 }
 
 export function createI18nRuntime(options: I18nRuntimeOptions): I18nRuntime {
@@ -96,7 +86,8 @@ export function createI18nRuntime(options: I18nRuntimeOptions): I18nRuntime {
   }
   const listeners = new Set<() => void>();
   const localeLoaders = options.localeLoaders;
-  const lazy = localeLoaders !== undefined;
+  const lazy =
+    localeLoaders !== undefined || options.loadActiveLocale !== undefined;
   const persistenceKey = resolvePersistenceKey(options.persist);
   const initialLang =
     readPersistedLang(persistenceKey, localeValues) ?? options.defaultLang;
@@ -109,39 +100,11 @@ export function createI18nRuntime(options: I18nRuntimeOptions): I18nRuntime {
   let currentLang = lazy ? options.sourceLang : initialLang;
   let langLoadState: LangLoadState = idleLangLoadState;
   let languageRequest = 0;
+  let activeRevision = 0;
+  let pendingChange: { locale: string; task: Promise<void> } | undefined;
   let ready: Promise<void> = Promise.resolve();
 
-  if (localeLoaders) {
-    for (const locale of locales) {
-      if (locale.value === options.sourceLang) {
-        if (Object.hasOwn(localeLoaders, locale.value)) {
-          throw new Error(
-            diagnosticMessage(
-              '[ai-i18n] 源 locale 不能配置 loader。',
-              '[ai-i18n] source locale must not have a loader.',
-            ),
-          );
-        }
-      } else if (typeof localeLoaders[locale.value] !== 'function') {
-        throw new Error(
-          diagnosticMessage(
-            `[ai-i18n] 目标 locale“${locale.value}”必须配置 loader。`,
-            `[ai-i18n] target locale "${locale.value}" must have a loader.`,
-          ),
-        );
-      }
-    }
-    for (const locale of Object.keys(localeLoaders)) {
-      if (!localeValues.has(locale)) {
-        throw new Error(
-          diagnosticMessage(
-            `[ai-i18n] locale“${locale}”的 loader 不存在于 locales 中。`,
-            `[ai-i18n] unknown locale loader "${locale}".`,
-          ),
-        );
-      }
-    }
-  }
+  validateLocaleLoaders(localeLoaders, localeValues, options.sourceLang);
 
   function rebuild(nextModules: Map<string, ModuleMessages>) {
     const nextCatalog = new Map<string, Map<string, TranslationValue>>();
@@ -206,7 +169,7 @@ export function createI18nRuntime(options: I18nRuntimeOptions): I18nRuntime {
   function translate(
     messageId: string,
     sourceFallback: string,
-    fallbackMessageId?: string,
+    fallbackMessageId = createMessageId(sourceFallback),
   ) {
     const messages = catalog.get(currentLang);
     let value = messages?.get(messageId);
@@ -270,8 +233,16 @@ export function createI18nRuntime(options: I18nRuntimeOptions): I18nRuntime {
       );
     }
     const request = ++languageRequest;
+    let revision = activeRevision;
+    const active =
+      value === options.sourceLang
+        ? undefined
+        : options.loadActiveLocale?.(value);
     const needsLoad =
-      lazy && value !== options.sourceLang && !loadedLocales.has(value);
+      active instanceof Promise ||
+      (!!localeLoaders &&
+        value !== options.sourceLang &&
+        !loadedLocales.has(value));
     if (
       needsLoad &&
       updateLangLoadState(
@@ -281,7 +252,22 @@ export function createI18nRuntime(options: I18nRuntimeOptions): I18nRuntime {
       notify();
     }
     try {
-      if (needsLoad) await loadLocale(value);
+      if (active) {
+        let messages = active instanceof Promise ? await active : active;
+        // 切换期间若新页面激活，原 setLang 和页面加载共同等待最新一组资源。
+        while (request === languageRequest && revision !== activeRevision) {
+          revision = activeRevision;
+          messages = await options.loadActiveLocale!(value);
+        }
+        if (
+          request === languageRequest &&
+          loadedLocales.get(value) !== messages
+        ) {
+          validateLocaleMessages(value, messages);
+          loadedLocales.set(value, messages);
+          rebuild(modules);
+        }
+      } else if (needsLoad) await loadLocale(value);
     } catch (error: unknown) {
       // 旧请求仍按自身结果结束，但只有最后一次请求可以覆盖全局加载状态。
       if (
@@ -305,7 +291,17 @@ export function createI18nRuntime(options: I18nRuntimeOptions): I18nRuntime {
     }
   }
 
-  const t = createTranslate(translate);
+  function startChange(locale: string, persist: boolean) {
+    const task = changeLang(locale, persist);
+    pendingChange = { locale, task };
+    const clear = () => {
+      if (pendingChange?.task === task) pendingChange = undefined;
+    };
+    void task.then(clear, clear);
+    return task;
+  }
+
+  const t = createTranslate((id, source) => translate(id, source));
 
   const runtime: I18nRuntime = {
     get ready() {
@@ -313,8 +309,18 @@ export function createI18nRuntime(options: I18nRuntimeOptions): I18nRuntime {
     },
     t,
     translate,
+    refreshLang() {
+      activeRevision++;
+      const locale = langLoadState.targetLang ?? currentLang;
+      if (
+        langLoadState.status === 'loading' &&
+        pendingChange?.locale === locale
+      )
+        return pendingChange.task;
+      return startChange(locale, false);
+    },
     setLang(value) {
-      return changeLang(value, true);
+      return startChange(value, true);
     },
     getLang() {
       return currentLang;
@@ -362,7 +368,7 @@ export function createI18nRuntime(options: I18nRuntimeOptions): I18nRuntime {
 
   if (lazy && initialLang !== options.sourceLang) {
     // 默认目标语言异步加载；失败时保持同步可用的 source fallback。
-    ready = changeLang(initialLang, false).catch((error: unknown) => {
+    ready = startChange(initialLang, false).catch((error: unknown) => {
       const state = runtime.getLangLoadState();
       if (
         state.status !== 'error' ||

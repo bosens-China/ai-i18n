@@ -5,8 +5,6 @@ import {
   createDevStateQueue,
   type DevStateTaskRunner,
 } from './dev-state-queue.js';
-import { createDevTimingReporter } from './dev-timing.js';
-import { createPerformanceDiagnostics } from './performance-diagnostics.js';
 import {
   initializeProject,
   initializeDevServer,
@@ -21,7 +19,6 @@ import { html as createHtmlExtractor } from './html.js';
 import { createHtmlTransformHandler } from './html-transform.js';
 import { createHotUpdateHandler, wrapHotUpdate } from './hot-update.js';
 import type { ProjectState } from './project-state.js';
-import { normalizeProjectId } from './project-paths.js';
 import type { AiI18nOptions } from './options.js';
 import {
   AI_I18N_PLUGIN_API,
@@ -36,19 +33,12 @@ import {
 } from './plugin-virtual-hooks.js';
 import { normalizeOptions, rejectRemovedOptions } from './plugin-utils.js';
 import { createSourceTransformHandler } from './source-transform.js';
-import { createDevUpdateSender } from './dev-updates.js';
-const TRANSLATION_UPDATE_EVENT = 'ai-i18n:update';
+import { resolvedLocaleModuleId } from './locale-loading.js';
 const LOCALE_UPDATE_EVENT = 'ai-i18n:locale-update';
 
-export function aiI18n(
-  options: AiI18nOptions,
-  configDirectory?: string,
-): Plugin {
+export function aiI18n(options: AiI18nOptions): Plugin {
   rejectRemovedOptions(options);
-  const normalized = normalizeOptions({
-    ...options,
-    repository: true,
-  });
+  const normalized = normalizeOptions(options);
   const htmlExtractor =
     options.html === false
       ? undefined
@@ -68,45 +58,29 @@ export function aiI18n(
     warn();
   };
   const transforms = trackPluginTransforms();
-  const closeScanBridges = new Map<ResolvedConfig, () => Promise<void>>();
   const { currentState, currentStore } = createPluginStateAccessors(
     () => state,
     () => store,
   );
-  const performanceDiagnostics = createPerformanceDiagnostics(
-    options.diagnostics?.performance,
-    () => (api.scanMode ? undefined : config),
-    () => framework,
-    options.directory,
-    configDirectory,
-  );
-  const measureSetup = <T>(stage: string, task: () => T): T =>
-    performanceDiagnostics
-      ? performanceDiagnostics.recorder.measureSync(stage, '<project>', task)
-      : task();
-  const queueDevStateTask = createDevStateQueue(
-    performanceDiagnostics?.recorder,
-  );
-  const devTiming = createDevTimingReporter(options.diagnostics?.timing, {
-    performance: performanceDiagnostics?.recorder,
-    enabled: () =>
-      !api.scanMode && !api.scanning && config?.command === 'serve',
-    log: (message) => config?.logger.info(message),
-  });
+  const queueDevStateTask = createDevStateQueue();
   const runStateTask: DevStateTaskRunner = (task) =>
     config?.command === 'build'
       ? Promise.resolve().then(task)
       : queueDevStateTask(task);
 
-  const { sendTranslationUpdates, sendLocaleUpdates } = createDevUpdateSender({
-    options: normalized,
-    state: currentState,
-    hot: () => devServer?.environments.client?.hot,
-    moduleGraph: () => devServer?.environments.client?.moduleGraph,
-    translationEvent: TRANSLATION_UPDATE_EVENT,
-    localeEvent: LOCALE_UPDATE_EVENT,
-  });
-  const { hooks: buildHooks, reconcile } = createPluginBuildHooks({
+  function sendLocaleUpdates(locales: readonly string[]) {
+    const client = devServer?.environments.client;
+    for (const locale of locales) {
+      const graph = client?.moduleGraph;
+      const node = graph?.getModuleById(resolvedLocaleModuleId(locale));
+      if (node) graph!.invalidateModule(node);
+      client?.hot.send(LOCALE_UPDATE_EVENT, {
+        locale,
+        messages: currentState().localeMessages(locale),
+      });
+    }
+  }
+  const buildHooks = createPluginBuildHooks({
     adapter: options.adapter,
     config: () => config,
     ready: () => ready,
@@ -115,14 +89,8 @@ export function aiI18n(
     normalized,
     summary: options.diagnostics?.buildSummary !== false,
     failOnMissingTranslations: options.failOnMissingTranslations ?? false,
-    timing: devTiming,
-    performance: performanceDiagnostics,
-    closeStore: () => store?.close(),
-    async dispose(closedConfig) {
-      const close = closeScanBridges.get(closedConfig);
-      closeScanBridges.delete(closedConfig);
-      return close?.();
-    },
+    splitChunk: options.splitChunk,
+    transformLocale: options.transformLocale,
   });
 
   const handleHotUpdate = createHotUpdateHandler({
@@ -133,8 +101,6 @@ export function aiI18n(
     framework: () => framework,
     autoImport: () => autoImport,
     translationHooks: () => translationHooks,
-    localeLoading: normalized.loading !== undefined,
-    sendTranslationUpdates,
     sendLocaleUpdates,
     runStateTask,
   });
@@ -148,11 +114,6 @@ export function aiI18n(
     ready: () => ready,
     state: currentState,
     scanning: () => api.scanMode && Boolean(api.scanning),
-    moduleId: (id) =>
-      config
-        ? (normalizeProjectId(config.root, id) ?? '<unknown>')
-        : '<unknown>',
-    timing: devTiming,
     framework: () => framework,
     autoImport: () => autoImport,
     translationHooks: () => translationHooks,
@@ -176,13 +137,11 @@ export function aiI18n(
     ready: () => ready,
     state: currentState,
     store: currentStore,
-    reconcile,
     runStateTask,
     warnSsrOnce,
   });
 
   const api = createPluginApi(options, normalized, {
-    scanIgnores: (file) => performanceDiagnostics?.owns(file) ?? false,
     ready: () => ready,
     state: currentState,
     replaceState(next) {
@@ -191,44 +150,27 @@ export function aiI18n(
     settleTransforms: transforms.settle,
     store: currentStore,
     runStateTask,
-    notify(affectedModuleIds, locale) {
-      if (normalized.loading) sendLocaleUpdates([locale]);
-      else sendTranslationUpdates(affectedModuleIds);
-    },
   });
 
   const plugin: AiI18nPlugin = {
-    name: 'ai-i18n',
     enforce: 'pre',
     config: (_userConfig, environment) =>
-      measureSetup('config', () => optimizeDevRuntimeDependencies(environment)),
+      optimizeDevRuntimeDependencies(environment),
 
     configResolved(resolved) {
-      return measureSetup('config-resolved', () => {
-        config = resolved;
-        if (!api.scanMode) performanceDiagnostics?.validateDirectory();
-        const initialized = initializeProject(
-          resolved,
-          options,
-          normalized,
-          api,
-          devTiming,
-        );
-        framework = initialized.framework;
-        translationHooks = frameworkTranslationHooks(framework, autoImport);
-        state = initialized.state;
-        store = initialized.store;
-        ready = initialized.ready.then(() => undefined);
-        void ready.catch(() => undefined);
-      });
+      config = resolved;
+      const initialized = initializeProject(resolved, options, normalized, api);
+      framework = initialized.framework;
+      translationHooks = frameworkTranslationHooks(framework, autoImport);
+      state = initialized.state;
+      store = initialized.store;
+      ready = initialized.ready.then(() => undefined);
+      void ready.catch(() => undefined);
     },
 
     async configureServer(server) {
       devServer = server;
-      const close = await measureSetup('configure-server', () =>
-        initializeDevServer(server, api, currentStore(), ready),
-      );
-      if (close) closeScanBridges.set(server.config, close);
+      await initializeDevServer(server, currentStore(), ready);
     },
     ...buildHooks,
     ...virtualModuleHooks,
@@ -242,20 +184,13 @@ export function aiI18n(
     transformIndexHtml: {
       order: 'pre',
       handler(html, context) {
-        return transforms.track(
-          devTiming.measure('html-transform', '<html>', () =>
-            transformIndexHtml.call(this, html, context),
-          ),
-        );
+        return transforms.track(transformIndexHtml.call(this, html, context));
       },
     },
 
     hotUpdate: wrapHotUpdate(handleHotUpdate, {
       store: currentStore,
       scanPending: () => api.scanPending,
-      ignores: (file) => performanceDiagnostics?.owns(file) ?? false,
-      root: () => config?.root,
-      timing: devTiming,
     }),
     [AI_I18N_PLUGIN_API]: api,
   };

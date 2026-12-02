@@ -3,10 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
 import { RepositoryStore } from '../src/repository-store.js';
-import {
-  readManualLocale,
-  writeManualLocale,
-} from '../src/manual-translations.js';
+import { readLocale, writeLocale } from '../src/manual-translations.js';
 
 it.each(['constructor', 'toString', '__proto__'])(
   'preserves the message key %s in manual and generated locales',
@@ -15,15 +12,12 @@ it.each(['constructor', 'toString', '__proto__'])(
     try {
       const directory = path.join(root, 'i18n');
       const manual = Object.fromEntries([[key, 'Translated']]);
-      await writeManualLocale(directory, 'en-US', 'global', manual);
+      await writeLocale(directory, 'en-US', manual, true);
       expect(
-        Object.hasOwn(
-          await readManualLocale(directory, 'en-US', 'global'),
-          key,
-        ),
+        Object.hasOwn(await readLocale(directory, 'en-US', true), key),
       ).toBe(true);
       const store = new RepositoryStore(root);
-      await store.rebuild(
+      const prepared = await store.prepare(
         [
           {
             version: 1,
@@ -35,11 +29,8 @@ it.each(['constructor', 'toString', '__proto__'])(
         ],
         'zh-CN',
         ['zh-CN', 'en-US'],
-        {},
       );
-      const output = JSON.parse(
-        await fs.readFile(path.join(directory, 'locales/en-US.json'), 'utf8'),
-      );
+      const output = prepared.translations.get('en-US')!;
       expect(Object.hasOwn(output, key)).toBe(true);
       expect(output[key]).toBe('Translated');
       expect(Object.prototype).not.toHaveProperty('translations');

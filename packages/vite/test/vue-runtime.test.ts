@@ -1,13 +1,10 @@
-import {
-  createI18nRuntime,
-  createRepositoryScopedTranslate,
-} from '@ai-i18n/core';
+import { createI18nRuntime } from '@ai-i18n/core';
 import { computed, isReadonly, ref, watch } from 'vue';
 import { describe, expect, it } from 'vitest';
 import { createVueI18n, createVueI18nAdapter } from '../src/vue';
 
 describe('Vue runtime adapter', () => {
-  it('keeps repository file scope through tracked translation helpers', () => {
+  it('keeps annotated translations through tracked translation helpers', () => {
     const runtime = createI18nRuntime({
       sourceLang: 'zh-CN',
       defaultLang: 'en-US',
@@ -19,22 +16,19 @@ describe('Vue runtime adapter', () => {
     runtime.registerModule('App.vue', {
       'zh-CN': {},
       'en-US': {
-        'f:abc:保存': 'Save this button',
+        '保存#按钮': 'Save this button',
       },
     });
-    const adapter = createVueI18nAdapter(
-      runtime,
-      createRepositoryScopedTranslate(runtime, 'abc'),
-    );
+    const adapter = createVueI18nAdapter(runtime, runtime.t);
 
-    expect(adapter.t.__aiI18nAt('2:10')('保存', { scope: 'file' })).toBe(
+    expect(adapter.t.__aiI18nAt('2:10')('保存', { comment: '按钮' })).toBe(
       'Save this button',
     );
     expect(
-      adapter.tRef.__aiI18nAt('2:10')('保存', { scope: 'file' }).value,
+      adapter.tRef.__aiI18nAt('2:10')('保存', { comment: '按钮' }).value,
     ).toBe('Save this button');
     expect(
-      adapter.tComputed.__aiI18nAt('2:10')('保存', { scope: 'file' })(),
+      adapter.tComputed.__aiI18nAt('2:10')('保存', { comment: '按钮' })(),
     ).toBe('Save this button');
   });
 

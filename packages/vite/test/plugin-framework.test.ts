@@ -29,7 +29,7 @@ describe('@ai-i18n/vite framework transforms', () => {
     expect(result?.code).toContain(
       'import * as __aiI18nPrimaryRuntime from "virtual:ai-i18n/internal";',
     );
-    expect(result?.code).toContain('const t = __aiI18nPrimaryScope.t;');
+    expect(result?.code).toContain('const t = __aiI18nPrimaryRuntime.t;');
     expect(result?.code).toContain(
       'const setLang = __aiI18nPrimaryRuntime.setLang;',
     );
@@ -120,7 +120,7 @@ export const View = () => <p>{hookT('Vue JSX')}</p>`,
       'import * as __aiI18nPrimaryRuntime from "virtual:ai-i18n/internal";',
     );
     expect(vue?.code).toContain(
-      'const useI18n = __aiI18nPrimaryScope.useI18n;',
+      'const useI18n = __aiI18nPrimaryRuntime.useI18n;',
     );
     expect(vue?.code).not.toContain('register?module=');
   });
@@ -141,7 +141,7 @@ export const label = t('显式 Hook')`,
       'import * as __aiI18nPrimaryRuntime from "virtual:ai-i18n/internal";',
     );
     expect(vue?.code).toContain(
-      'const useI18n = __aiI18nPrimaryScope.useI18n;',
+      'const useI18n = __aiI18nPrimaryRuntime.useI18n;',
     );
     expect(vue?.code).toContain('__registerModule');
     expect(vue?.code).not.toContain('register?module=');
@@ -162,7 +162,7 @@ export function View() {
 
     expect(react?.code).not.toContain("from 'virtual:ai-i18n'");
     expect(react?.code).toContain(
-      'const useTranslations = __aiI18nPrimaryScope.useI18n;',
+      'const useTranslations = __aiI18nPrimaryRuntime.useI18n;',
     );
     expect(react?.code).toContain(
       'const switchLang = __aiI18nPrimaryRuntime.setLang;',
@@ -218,7 +218,7 @@ export const View = () => <p>{hookT('React JSX')}</p>`,
       'import * as __aiI18nPrimaryRuntime from "virtual:ai-i18n/internal";',
     );
     expect(react?.code).toContain(
-      'const useI18n = __aiI18nPrimaryScope.useI18n;',
+      'const useI18n = __aiI18nPrimaryRuntime.useI18n;',
     );
     expect(react?.code).not.toContain('register?module=');
   });
@@ -233,7 +233,7 @@ export const View = () => <p>{hookT('React JSX')}</p>`,
       't(props.label)',
       '/workspace/src/dynamic.ts',
     );
-    expect(result?.code).toContain('const t = __aiI18nPrimaryScope.t;');
+    expect(result?.code).toContain('const t = __aiI18nPrimaryRuntime.t;');
     expect(warnings).toMatchObject([
       { id: '/workspace/src/dynamic.ts', loc: { line: 1, column: 0 } },
     ]);

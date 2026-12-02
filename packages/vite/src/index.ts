@@ -17,11 +17,9 @@ export {
 } from './config.js';
 export type {
   AiI18nDiagnosticsOptions,
-  AiI18nPerformanceDiagnosticsOptions,
   AiI18nLocaleLoadingOptions,
   AiI18nOptions,
   AiI18nPersistOptions,
-  AiI18nTimingDiagnosticsOptions,
 } from './options.js';
 export type {
   TranslationAdapter,

@@ -1,13 +1,11 @@
-import { createMessageId, hasSameTemplateTokens } from '@ai-i18n/core';
+import { hasSameTemplateTokens } from '@ai-i18n/core';
 import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
-import type { ManualMessages } from './manual-translations.js';
 
 export interface TranslationCatalogEntry {
   key: string;
   source: string;
   comment?: string;
-  scope: 'global' | 'file';
-  file?: { id: string; path: string };
+  files: string[];
 }
 
 export interface TranslationCatalog {
@@ -85,39 +83,6 @@ export function validateTranslationSnapshot(
     }
   }
   return value;
-}
-
-export function resolveTranslation(
-  message: TranslationCatalogEntry,
-  locale: string,
-  globalManual: ManualMessages,
-  fileManual: ManualMessages,
-  snapshot: TranslationSnapshot,
-): string {
-  const globalKey = createMessageId(message.source, {
-    comment: message.comment,
-  });
-  const manualKeys =
-    message.scope === 'file'
-      ? ([
-          [fileManual, message.key],
-          [globalManual, globalKey],
-        ] as const)
-      : ([[globalManual, globalKey]] as const);
-  for (const [dictionary, key] of manualKeys) {
-    if (Object.hasOwn(dictionary, key)) return dictionary[key]!;
-  }
-  const translations = snapshot[locale];
-  const adapterKeys =
-    message.scope === 'file' ? [message.key, globalKey] : [globalKey];
-  for (const key of adapterKeys) {
-    const value =
-      translations && Object.hasOwn(translations, key)
-        ? translations[key]
-        : undefined;
-    if (value !== null && value !== undefined) return value;
-  }
-  return message.source;
 }
 
 function invalidSnapshot(zh: string, en: string): TypeError {

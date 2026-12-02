@@ -5,8 +5,6 @@ import type {
   MinimalPluginContextWithoutEnvironment,
   ResolvedConfig,
 } from 'vite';
-import path from 'node:path';
-import { fileId, fileMessageKey } from './repository-paths.js';
 import type { DevStateTaskRunner } from './dev-state-queue.js';
 import type { FileStore } from './file-store.js';
 import {
@@ -38,9 +36,7 @@ export function createHtmlTransformHandler(
     context: IndexHtmlTransformContext,
   ): Promise<IndexHtmlTransformResult | void> {
     const config = dependencies.config();
-    const hintTags = config
-      ? localeHintTags(config, context, dependencies.options)
-      : [];
+    const hintTags = config ? localeHintTags(config, dependencies.options) : [];
     const pageTags = hintTags;
     const extractor = dependencies.extractor;
     // Vite Build 会对同一份 HTML 再跑一次钩子；第二轮只补最终 hash 资源提示。
@@ -87,17 +83,7 @@ export function createHtmlTransformHandler(
             const occurrence = `${location.line}:${location.column}`;
             return [
               htmlBindingKey(message.id, occurrence),
-              messages[initialLocale]?.[
-                message.scope === 'file'
-                  ? fileMessageKey(
-                      fileId(
-                        dependencies.state().root,
-                        path.resolve(dependencies.state().root, moduleId),
-                      ),
-                      message.id,
-                    )
-                  : message.id
-              ] ?? null,
+              messages[initialLocale]?.[message.id] ?? null,
             ];
           }),
         ),
@@ -121,10 +107,7 @@ export function createHtmlTransformHandler(
             moduleId,
             messages,
             result.bindings,
-            fileId(
-              dependencies.state().root,
-              path.resolve(dependencies.state().root, moduleId),
-            ),
+            config?.command === 'build',
           ),
           injectTo: 'body',
         },

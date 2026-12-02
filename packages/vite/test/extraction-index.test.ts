@@ -1,53 +1,38 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, expect, test } from 'vitest';
-import type { ExtractedFile } from '@ai-i18n/core';
-import { ExtractionIndex } from '../src/extraction-index.js';
+import { expect, test } from 'vitest';
+import { ExtractionIndex } from '../src/extraction-index';
 
-const roots: string[] = [];
-
-afterEach(async () => {
-  for (const root of roots.splice(0)) {
+test('isolates app indices and fully replaces stale locations', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-index-'));
+  try {
+    await fs.mkdir(path.join(root, '.git'));
+    const a = new ExtractionIndex(path.join(root, 'a'));
+    const b = new ExtractionIndex(path.join(root, 'b'));
+    const files = [
+      {
+        version: 1 as const,
+        source: 'src/view.ts',
+        messages: [
+          {
+            id: '提交#Git',
+            source: '提交',
+            comment: 'Git',
+            locations: [{ line: 2, column: 0 }],
+          },
+        ],
+      },
+    ];
+    await Promise.all([a.write(files), b.write(files)]);
+    expect(a.filename).not.toBe(b.filename);
+    expect(JSON.parse(await fs.readFile(a.filename, 'utf8'))).toEqual({
+      '提交#Git': ['src/view.ts:2:0'],
+    });
+    await a.write([]);
+    expect(await a.load()).toEqual({});
+    expect(await b.load()).toEqual({ '提交#Git': ['src/view.ts:2:0'] });
+  } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
-});
-
-test('isolates apps and rolls back a failed complete snapshot', async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-index-'));
-  roots.push(root);
-  await fs.writeFile(path.join(root, '.git'), 'gitdir: local');
-  const first = new ExtractionIndex(path.join(root, 'apps/first'));
-  const second = new ExtractionIndex(path.join(root, 'apps/second'));
-  const message = (source: string): ExtractedFile => ({
-    version: 1,
-    source,
-    messages: [],
-  });
-
-  first.write({ 'src/a.ts': message('src/a.ts') }, [], true);
-  second.write({ 'src/b.ts': message('src/b.ts') }, [], true);
-  expect(first.load()).toEqual([message('src/a.ts')]);
-  expect(second.load()).toEqual([message('src/b.ts')]);
-
-  const cyclic = message('src/bad.ts') as ExtractedFile & { self?: unknown };
-  cyclic.self = cyclic;
-  expect(() => first.write({ 'src/bad.ts': cyclic }, [], true)).toThrow();
-  expect(first.load()).toEqual([message('src/a.ts')]);
-
-  const scoped = message('src/c.ts');
-  scoped.messages.push({
-    id: '保存',
-    source: '保存',
-    scope: 'file',
-    locations: [],
-  });
-  first.write({ 'src/c.ts': scoped }, [], true);
-  expect(first.load()).toEqual([scoped]);
-  expect(second.load()).toEqual([message('src/b.ts')]);
-  await expect(
-    fs.access(path.join(root, 'i18n/extracted')),
-  ).rejects.toMatchObject({
-    code: 'ENOENT',
-  });
 });

@@ -83,7 +83,7 @@ it('loads shared TS imports and resolves paths relative to the config, independe
   expect(result.dependencies.map((file) => path.basename(file))).toContain(
     'copy.ts',
   );
-  expect(result.options.locales[1]?.value).toBe('en');
+  expect(result.options.locales?.[1]?.value).toBe('en');
 });
 it('builds and scans through the public file-config plugin', async () => {
   const root = await fixture();

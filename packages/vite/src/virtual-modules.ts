@@ -13,39 +13,6 @@ export function runtimeCode(
   return repositoryRuntimeCode(options, framework, build, base);
 }
 
-export function scopedRuntimeCode(
-  moduleId: string,
-  framework: AiI18nFramework,
-  repository?: { fileId: string; loadFile: boolean },
-): string {
-  const frameworkExports =
-    framework === 'vanilla'
-      ? ''
-      : framework === 'vue'
-        ? `\nexport const useI18n = scoped.useI18n;\nexport const tRef = scoped.tRef;\nexport const i18nComputed = scoped.i18nComputed;\nexport const tComputed = scoped.tComputed;`
-        : `\nexport const useI18n = scoped.useI18n;`;
-  return `
-import {
-  __registerModule,
-  __scope,
-  ${repository ? '__loadFile,' : ''}
-  __translate as translate,
-  __unregisterModule,
-  getLang,
-  getLangLoadState,
-  getLangs,
-  setLang,
-  subscribe,
-} from ${JSON.stringify(AI_I18N_VIRTUAL_MODULE_ID)};
-const moduleId = ${JSON.stringify(moduleId)};
-${repository?.loadFile ? `await __loadFile(${JSON.stringify(repository.fileId)});` : ''}
-const scoped = __scope(${JSON.stringify(repository?.fileId ?? moduleId)});
-export const t = scoped.t;
-export { __registerModule, __unregisterModule, getLang, getLangLoadState, getLangs, setLang, subscribe };
-export const __translate = (messageId, source, occurrence) => translate(moduleId, messageId, source, occurrence);${frameworkExports}
-`;
-}
-
 export function runtimeStubCode(framework: AiI18nFramework): string {
   const adapter =
     framework === 'vanilla'
@@ -79,7 +46,6 @@ export const getLangLoadState = () => idleLangLoadState;
 export const subscribe = () => () => {};
 export const __translate = (messageId, source) =>
   formatTemplateMessage(source, []);
-export const __scope = () => ({ t: runtimeT${framework === 'vue' ? ', useI18n, tRef, i18nComputed, tComputed' : framework === 'react' ? ', useI18n' : ''} });
 export const __registerModule = () => {};
 export const __unregisterModule = () => {};
 ${hook}

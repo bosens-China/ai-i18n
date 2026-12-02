@@ -1,7 +1,4 @@
-import {
-  createI18nRuntime,
-  createRepositoryScopedTranslate,
-} from '@ai-i18n/core';
+import { createI18nRuntime } from '@ai-i18n/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createReactI18n } from '../src/react';
 
@@ -41,7 +38,7 @@ beforeEach(() => {
 });
 
 describe('React runtime adapter', () => {
-  it('keeps repository file scope through the React callback', async () => {
+  it('keeps annotated translations through the React callback', async () => {
     const runtime = createI18nRuntime({
       sourceLang: 'zh-CN',
       defaultLang: 'en-US',
@@ -53,15 +50,12 @@ describe('React runtime adapter', () => {
     runtime.registerModule('App.tsx', {
       'zh-CN': {},
       'en-US': {
-        'f:abc:保存': 'Save this button',
+        '保存#按钮': 'Save this button',
       },
     });
-    const useI18n = createReactI18n(
-      runtime,
-      createRepositoryScopedTranslate(runtime, 'abc'),
-    );
+    const useI18n = createReactI18n(runtime, runtime.t);
 
-    expect(useI18n().t.__aiI18nAt('1:8')('保存', { scope: 'file' })).toBe(
+    expect(useI18n().t.__aiI18nAt('1:8')('保存', { comment: '按钮' })).toBe(
       'Save this button',
     );
   });

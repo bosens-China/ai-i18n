@@ -78,7 +78,7 @@ function App() {
               <p className="demo-intro">{t(DEMO_MESSAGES.excerpt)}</p>
               <details>
                 <summary className="demo-link">
-                  {t('阅读全文', { scope: 'file' })}
+                  {t('阅读全文', { comment: '精选文章' })}
                 </summary>
                 <p>
                   {t(

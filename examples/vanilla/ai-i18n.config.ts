@@ -1,7 +1,5 @@
 import { defineConfig } from '@ai-i18n/vite/config';
-const mode = process.env.AI_I18N_BENCHMARK ?? '';
 export default defineConfig({
-  diagnostics: { performance: mode !== 'benchmark-on' },
   sourceLang: 'zh-CN',
   failOnMissingTranslations: true,
   locales: [

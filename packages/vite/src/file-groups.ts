@@ -1,40 +1,52 @@
-import { createHash } from 'node:crypto';
 import path from 'node:path';
-import type { ExtractedFile } from '@ai-i18n/core';
-import { fileId, repositoryPath } from './repository-paths.js';
+import { normalizeProjectId } from './project-paths.js';
 
-interface Chunk {
-  type: 'chunk' | 'asset';
-  fileName: string;
-  modules?: Readonly<Record<string, unknown>>;
-}
+type Info = {
+  isEntry: boolean;
+  importedIds: readonly string[];
+  dynamicallyImportedIds: readonly string[];
+};
 
-function shortHash(value: string): string {
-  return createHash('sha256').update(value).digest('hex').slice(0, 12);
-}
-
+/** 入口静态依赖与跨异步入口共享的模块进入 common；只遍历一次每个入口的静态闭包。 */
 export function buildFileGroups(
   root: string,
-  files: readonly ExtractedFile[],
-  bundle: Readonly<Record<string, Chunk>>,
-): Record<string, string> {
-  const chunks = new Map<string, string>();
-  for (const item of Object.values(bundle)) {
-    if (item.type !== 'chunk') continue;
-    const group = shortHash(item.fileName);
-    for (const moduleId of Object.keys(item.modules ?? {})) {
-      if (moduleId.startsWith('\0')) continue;
-      const file = path.resolve(moduleId.split('?')[0]!);
-      chunks.set(file, group);
+  ids: Iterable<string>,
+  info: (id: string) => Info | null,
+): Map<string, string> {
+  const entries = new Set<string>();
+  const lazy = new Set<string>();
+  for (const id of ids) {
+    const module = info(id);
+    if (module?.isEntry) entries.add(id);
+    for (const target of module?.dynamicallyImportedIds ?? []) lazy.add(target);
+  }
+  const groups = new Map<string, string>();
+  const names = new Set<string>();
+  function visit(start: string, group: string) {
+    const seen = new Set<string>();
+    const queue = [start];
+    while (queue.length) {
+      const id = queue.pop()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const file = normalizeProjectId(root, id);
+      if (file)
+        groups.set(
+          file,
+          groups.has(file) && groups.get(file) !== group ? 'common' : group,
+        );
+      queue.push(...(info(id)?.importedIds ?? []));
     }
   }
-  return Object.fromEntries(
-    files.map((file) => {
-      const absolute = path.resolve(root, file.source);
-      const group =
-        chunks.get(absolute) ??
-        shortHash(path.dirname(repositoryPath(root, absolute)));
-      return [fileId(root, absolute), group];
-    }),
-  );
+  for (const id of entries) visit(id, 'common');
+  for (const id of [...lazy].sort()) {
+    const name =
+      path.parse(id.split('?')[0]!).name.replace(/[^\p{L}\p{N}_-]/gu, '_') ||
+      'module';
+    let group = `async/${name}`;
+    for (let n = 2; names.has(group); n++) group = `async/${name}-${n}`;
+    names.add(group);
+    visit(id, group);
+  }
+  return groups;
 }

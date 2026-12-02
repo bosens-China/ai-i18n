@@ -1,5 +1,2 @@
-export {
-  createI18nRuntime,
-  createRepositoryScopedTranslate,
-  formatTemplateMessage,
-} from '@ai-i18n/core';
+export { createLocalePackets } from './locale-packets.js';
+export { createI18nRuntime, formatTemplateMessage } from '@ai-i18n/core';

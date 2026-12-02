@@ -47,5 +47,6 @@
   "自动发现 tsconfig": "Discover tsconfig automatically",
   "Options 原生监听": "Native Options watcher",
   "tComputed 响应式文案": "Reactive copy with tComputed",
-  "tRef 响应式文案": "Reactive copy with tRef"
+  "tRef 响应式文案": "Reactive copy with tRef",
+  "阅读文章#精选文章": "Read this story"
 }

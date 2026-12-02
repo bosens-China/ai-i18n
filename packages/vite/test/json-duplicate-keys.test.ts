@@ -12,9 +12,9 @@ it('rejects conflicting duplicate keys without changing manual input', async () 
   await fs.mkdir(path.dirname(file), { recursive: true });
   const raw = '{"保存":"Save","保存":"Store"}';
   await fs.writeFile(file, raw);
-  const { readManualLocale } = await import('../src/manual-translations');
+  const { readLocale } = await import('../src/manual-translations');
   await expect(
-    readManualLocale(path.join(root, 'i18n'), 'en-US', 'global'),
+    readLocale(path.join(root, 'i18n'), 'en-US', true),
   ).rejects.toBeInstanceOf(DuplicateJsonKeyError);
   expect(await fs.readFile(file, 'utf8')).toBe(raw);
 });

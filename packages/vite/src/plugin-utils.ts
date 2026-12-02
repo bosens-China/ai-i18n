@@ -39,21 +39,46 @@ export function rejectRemovedOptions(options: object): void {
 }
 
 export function normalizeOptions(options: {
-  repository?: boolean;
-  sourceLang: string;
+  sourceLang?: string;
   defaultLang?: string;
-  locales: readonly LangOption[];
+  locales?: readonly LangOption[];
   persist?: boolean | { key: string };
-  loading?: boolean | AiI18nLocaleLoadingOptions;
+  loading?: AiI18nLocaleLoadingOptions;
 }): NormalizedAiI18nOptions {
-  const locales = options.locales.map((locale) => ({ ...locale }));
+  const sourceLang = options.sourceLang ?? 'zh-CN';
+  const defaults =
+    sourceLang === 'zh-CN'
+      ? [
+          { value: 'zh-CN', label: '中文' },
+          { value: 'en-US', label: 'English' },
+        ]
+      : [{ value: sourceLang, label: sourceLang }];
+  const locales = (options.locales ?? defaults).map((locale) => ({
+    ...locale,
+  }));
   const values = new Set(locales.map((locale) => locale.value));
-  const defaultLang = options.defaultLang ?? options.sourceLang;
+  const defaultLang = options.defaultLang ?? sourceLang;
   if (!locales.length) {
     throw new Error(
       diagnosticMessage(
         '[ai-i18n] locales 不能为空。',
         '[ai-i18n] locales must not be empty.',
+      ),
+    );
+  }
+  if (
+    [...values].some(
+      (value) =>
+        !value.trim() ||
+        value === '.' ||
+        value === '..' ||
+        values.has(`${value}.manual`),
+    )
+  ) {
+    throw new Error(
+      diagnosticMessage(
+        '[ai-i18n] 语言标识不能与其他译文路径冲突。',
+        '[ai-i18n] Locale identifiers must map to distinct, valid file paths.',
       ),
     );
   }
@@ -65,7 +90,7 @@ export function normalizeOptions(options: {
       ),
     );
   }
-  if (!values.has(options.sourceLang)) {
+  if (!values.has(sourceLang)) {
     throw new Error(
       diagnosticMessage(
         '[ai-i18n] sourceLang 必须匹配 locales 中的某个 value。',
@@ -81,23 +106,19 @@ export function normalizeOptions(options: {
       ),
     );
   }
-  const persist = normalizePersist(options.persist);
-  const loading =
-    options.loading || options.repository
-      ? normalizeLoading(
-          options.loading === true || !options.loading ? {} : options.loading,
-          values,
-          options.sourceLang,
-          defaultLang,
-        )
-      : undefined;
+  const persist = normalizePersist(options.persist ?? true);
+  const loading = normalizeLoading(
+    options.loading ?? {},
+    values,
+    sourceLang,
+    defaultLang,
+  );
   return {
-    ...(options.repository ? { repository: true } : {}),
-    sourceLang: options.sourceLang,
+    sourceLang,
     defaultLang,
     locales,
     ...(persist ? { persist } : {}),
-    ...(loading ? { loading } : {}),
+    loading,
   };
 }
 

@@ -111,7 +111,7 @@ export default {}
     );
 
     expect(result?.code).not.toContain("from 'virtual:ai-i18n'");
-    expect(result?.code).toContain('const t = __aiI18nPrimaryScope.t;');
+    expect(result?.code).toContain('const t = __aiI18nPrimaryRuntime.t;');
     expect(result?.code).not.toContain('__aiI18nTemplateT');
     expect(result?.code).not.toContain('__registerModule');
   });
@@ -218,7 +218,7 @@ export default defineComponent({ name: 'OptionsPanel' })
       '<script setup>\nimport * as __aiI18nTemplateRuntime from "virtual:ai-i18n/internal";',
     );
     expect(result?.code).toContain(
-      'const __aiI18nTemplateT = __aiI18nTemplateScope.t;',
+      'const __aiI18nTemplateT = __aiI18nTemplateRuntime.t;',
     );
     expect(result?.code).toContain('const t = __aiI18nTemplateT;');
     expect(result?.code).toContain('__registerModule');
@@ -273,7 +273,7 @@ export default defineComponent({
 
     expect(result?.code).toContain('from "virtual:ai-i18n/internal";');
     expect(result?.code).toMatch(
-      /const t = __aiI18n(?:Primary|Template)Scope\.t;/,
+      /const t = __aiI18n(?:Primary|Template)Runtime\.t;/,
     );
     expect(compiled.content).toMatch(/const __returned__ = \{[^}]*\bt\b/);
   });

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { ProjectState } from '../src/project-state';
 
 const options = {
-  repository: true,
   sourceLang: 'zh-CN',
   defaultLang: 'zh-CN',
   locales: [

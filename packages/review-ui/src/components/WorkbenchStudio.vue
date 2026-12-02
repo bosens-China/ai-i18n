@@ -2,11 +2,8 @@
 import { computed, shallowRef, useTemplateRef } from 'vue';
 import type { ReviewMessage, ReviewMutation } from '@ai-i18n/core';
 import type { ReviewCopy } from '@ai-i18n/core/review-i18n';
-import ReviewScopeTabs from './ReviewScopeTabs.vue';
 import {
   activeOverride as findActiveOverride,
-  currentReviewOccurrence,
-  mutationScope,
   reviewAction,
   reviewBaseline,
   type ReviewScope,
@@ -39,9 +36,6 @@ const automatic = computed(
 );
 const activeOverride = computed(() =>
   findActiveOverride(props.message, props.locale, props.scope),
-);
-const currentOccurrence = computed(() =>
-  currentReviewOccurrence(props.message, props.scope),
 );
 const baseline = computed(() =>
   reviewBaseline(props.message, props.locale, props.scope),
@@ -89,7 +83,6 @@ async function mutate(
     message: props.message.message,
     locale: props.locale,
     method,
-    ...mutationScope(props.scope),
     ...(method === 'POST' ? { value: props.draft } : {}),
   };
   try {
@@ -226,14 +219,6 @@ function insertToken(token: string): void {
           <span v-if="dirty" class="badge-dirty">{{ copy.unsaved }}</span>
         </p>
       </div>
-
-      <ReviewScopeTabs
-        :copy="copy"
-        :message="message"
-        :scope="scope"
-        :current-occurrence="currentOccurrence"
-        @update-scope="emit('updateScope', $event)"
-      />
 
       <textarea
         ref="editor"
