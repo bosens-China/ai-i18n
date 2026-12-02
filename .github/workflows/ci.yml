@@ -14,20 +14,10 @@ permissions:
 
 jobs:
   check:
-    # Release Please 合并提交由 Release workflow 对同一 SHA 执行完整门禁，避免重复运行。
-    if: >-
-      github.event_name == 'pull_request' ||
-      github.event.head_commit.author.name != 'github-actions[bot]' ||
-      github.event.head_commit.author.email != '41898282+github-actions[bot]@users.noreply.github.com' ||
-      !startsWith(github.event.head_commit.message, 'chore: release main')
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    outputs:
-      pages_only: ${{ steps.pages_changes.outputs.pages_only }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -38,12 +28,6 @@ jobs:
       - run: pnpm test
       # 首发包升版前验证本地 workspace，升版后验证 npm 发布候选。
       - run: pnpm release:verify
-      - name: Detect standalone Pages changes
-        id: pages_changes
-        if: github.event_name == 'push'
-        env:
-          BEFORE_SHA: ${{ github.event.before }}
-        run: pnpm exec tsx scripts/pages-deploy-policy.ts "$BEFORE_SHA" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
   minimum-node:
     runs-on: ubuntu-latest
@@ -78,8 +62,7 @@ jobs:
     if: >-
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
-      needs.check.result == 'success' &&
-      needs.check.outputs.pages_only == 'true'
+      needs.check.result == 'success'
     permissions:
       contents: read
       pages: write

@@ -196,13 +196,3 @@ jobs:
             dist_tag=$([[ "$version" == *-* ]] && printf '%s' "${version#*-}" | cut -d. -f1 || printf 'latest')
             npm publish "$tarball" --access public --tag "$dist_tag"
           done < "$RUNNER_TEMP/npm-pack/publish-order.txt"
-
-  pages:
-    needs: [release, publish]
-    # 普通 push 和手动 npm 补发都不单独部署站点。
-    if: needs.release.outputs.releases_created == 'true' && needs.publish.result == 'success'
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    uses: ./.github/workflows/pages.yml
