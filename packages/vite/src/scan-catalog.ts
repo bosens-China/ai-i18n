@@ -4,7 +4,11 @@ import type { ViteDevServer } from 'vite';
 import { diagnosticMessage } from '@ai-i18n/analyzer';
 import { ProjectState } from './project-state.js';
 import type { AiI18nPluginApi } from './plugin-api.js';
-import { scanEntries, walkScanGraph } from './scan-graph.js';
+import {
+  assertScanDiagnostics,
+  scanEntries,
+  walkScanGraph,
+} from './scan-graph.js';
 import { summarizeRepository } from './repository-coverage.js';
 
 export type ScanResult = Awaited<ReturnType<typeof scanCatalog>>;
@@ -57,22 +61,7 @@ async function scanCatalog(
     await api.settleTransforms();
     state.finishAnalysis();
     state.retain(ids);
-    const warnings = [...state.modules.values()].flatMap(
-      (item) => item.warnings,
-    );
-    if (warnings.length) {
-      const details = warnings
-        .map(
-          (item) => `${item.file}:${item.line}:${item.column} ${item.message}`,
-        )
-        .join('\n');
-      throw new Error(
-        diagnosticMessage(
-          `[ai-i18n] 扫描存在提取诊断：\n${details}`,
-          `[ai-i18n] Extraction diagnostics during scan:\n${details}`,
-        ),
-      );
-    }
+    assertScanDiagnostics(state.modules.values());
     // 只验证本轮消费的文件，避免扫描无关的工作区目录。
     for (const [file, before] of versions) {
       if ((await version(file)) !== before)

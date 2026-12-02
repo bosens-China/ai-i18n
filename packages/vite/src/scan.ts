@@ -143,28 +143,31 @@ export async function scanConfiguredProject(
     command: 'serve',
     mode: config.mode ?? 'development',
   });
-  let viteConfig = config.configFile;
-  if (viteConfig === undefined) {
-    for (const extension of ['js', 'mjs', 'ts', 'cjs', 'mts', 'cts']) {
-      const candidate = path.join(
-        path.dirname(loaded.configFile),
-        `vite.config.${extension}`,
-      );
-      if (
-        await fs.stat(candidate).then(
-          (stat) => stat.isFile(),
-          () => false,
-        )
-      ) {
-        viteConfig = candidate;
-        break;
-      }
-    }
-  }
   return scanProject(
-    { ...config, configFile: viteConfig, root: loaded.root },
+    {
+      ...config,
+      configFile:
+        config.configFile ?? (await findViteConfig(loaded.configFile)),
+      root: loaded.root,
+    },
     entries,
     loaded.configFile,
     useAdapter,
   );
+}
+
+async function findViteConfig(configFile: string) {
+  for (const extension of ['js', 'mjs', 'ts', 'cjs', 'mts', 'cts']) {
+    const candidate = path.join(
+      path.dirname(configFile),
+      `vite.config.${extension}`,
+    );
+    if (
+      await fs.stat(candidate).then(
+        (stat) => stat.isFile(),
+        () => false,
+      )
+    )
+      return candidate;
+  }
 }

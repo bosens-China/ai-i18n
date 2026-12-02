@@ -8,14 +8,42 @@ import {
 } from './yuku-analyzer.js';
 import { normalizePath, type ResolvedConfig, type ViteDevServer } from 'vite';
 
+export function assertScanDiagnostics(
+  modules: Iterable<{
+    warnings: readonly {
+      file: string;
+      line: number;
+      column: number;
+      message: string;
+    }[];
+  }>,
+): void {
+  const warnings = [...modules].flatMap((module) => module.warnings);
+  if (warnings.length) {
+    const details = warnings
+      .map((item) => `${item.file}:${item.line}:${item.column} ${item.message}`)
+      .join('\n');
+    throw new Error(
+      diagnosticMessage(
+        `[ai-i18n] 扫描存在提取诊断：\n${details}`,
+        `[ai-i18n] Extraction diagnostics during scan:\n${details}`,
+      ),
+    );
+  }
+}
+
 export function scanEntries(
   config: ResolvedConfig,
   entries?: readonly string[],
 ): string[] {
+  const client = config.environments.client;
+  const build = client?.build ?? config.build;
   const input =
     entries ??
-    config.build.rolldownOptions.input ??
-    (config.build.lib ? config.build.lib.entry : undefined) ??
+    build.rolldownOptions.input ??
+    (build.lib ? build.lib.entry : undefined) ??
+    client?.input ??
+    config.input ??
     'index.html';
   const values =
     typeof input === 'string'
@@ -97,7 +125,6 @@ export async function walkScanGraph(
     if (
       id.includes('/node_modules/') ||
       id.includes('virtual:ai-i18n') ||
-      id.includes('__ai-i18n/') ||
       id.includes('/@vite/') ||
       // React Refresh 自带运行时动态导入，不属于应用文案依赖。
       id === '/@react-refresh' ||
