@@ -6,6 +6,7 @@ import type {
   ResolvedConfig,
 } from 'vite';
 import type { NormalizedAiI18nOptions } from './project-state.js';
+import { localePacketUrl } from './locale-packet-path.js';
 
 const VIRTUAL_LOCALE_PREFIX = 'virtual:ai-i18n/locale/';
 const DEV_LOCALE_WRAPPER_PREFIX = `${VIRTUAL_LOCALE_PREFIX}__dev_wrapper__/`;
@@ -183,7 +184,7 @@ function builtHints(
 ) {
   return locales.map((locale) => ({
     locale,
-    fileName: `locales/${encodeURIComponent(locale)}/common.json`,
+    fileName: `locales/${localePacketUrl(locale, 'common')}`,
     rel: rel === 'modulepreload' ? 'preload' : 'prefetch',
   }));
 }

@@ -44,4 +44,5 @@ Invoke the CLI from the target app root (or pass `--config <file>`, default `ai-
 - **Index missing or stale**: Run `ai-i18n scan --json` before `list` / `set` / `check`.
 - **Placeholder mismatch**: Check `source` in `list --json`, keep placeholders identical, and retry `set`.
 - **Existing value conflict**: Confirm with the user before adding `--overwrite` or `--manual`.
+- **Write lock unavailable**: Retry the same command after the other writer finishes. Re-read the translation before deciding whether to request overwrite permission.
 - **Dev preview**: Saving `<locale>.json` or `<locale>.manual.json` hot-reloads a running Vite dev server automatically.

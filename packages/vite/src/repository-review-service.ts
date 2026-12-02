@@ -15,6 +15,7 @@ import type { AiI18nPluginApi } from './plugin-api.js';
 import {
   readLocale,
   readLocaleLayers,
+  withLocaleWriteLock,
   writeLocale,
 } from './manual-translations.js';
 import {
@@ -112,12 +113,14 @@ export function createRepositoryReviewService(
         );
       const directory = api.store().directory;
       const manual = input.layer === 'manual';
-      const messages = await readLocale(directory, input.locale, manual);
-      if (messages[input.key] === value) return false;
-      if (value === undefined) delete messages[input.key];
-      else messages[input.key] = value;
-      await writeLocale(directory, input.locale, messages, manual);
-      return true;
+      return withLocaleWriteLock(directory, input.locale, async () => {
+        const messages = await readLocale(directory, input.locale, manual);
+        if (messages[input.key] === value) return false;
+        if (value === undefined) delete messages[input.key];
+        else messages[input.key] = value;
+        await writeLocale(directory, input.locale, messages, manual);
+        return true;
+      });
     });
     try {
       return await snapshot(input.locale);

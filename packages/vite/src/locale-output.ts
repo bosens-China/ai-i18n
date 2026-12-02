@@ -7,6 +7,7 @@ import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import { validateMessages, type Messages } from './manual-translations.js';
 import type { PreparedRepository } from './repository-store.js';
 import type { AiI18nOptions } from './options.js';
+import { localePacketFile } from './locale-packet-path.js';
 
 export interface LocalePlan {
   assets: Map<string, Messages>;
@@ -48,6 +49,8 @@ export function planLocaleOutput(
     ]);
     const byFile = new Map<string, Set<string>>();
     for (const [key, value] of Object.entries(messages)) {
+      const sources = filesByKey.get(key);
+      if (!sources) continue;
       if (!hasSameTemplateTokens(parseMessageId(key).source, value))
         throw new Error(
           diagnosticMessage(
@@ -55,7 +58,7 @@ export function planLocaleOutput(
             `[ai-i18n] Translation placeholders differ from the source for "${locale}/${key}".`,
           ),
         );
-      const files = [...(filesByKey.get(key) ?? [])].sort();
+      const files = [...sources].sort();
       const group =
         typeof options.splitChunk === 'function'
           ? options.splitChunk({ key, files, value })
@@ -78,7 +81,7 @@ export function planLocaleOutput(
       packet[key] = value;
       packets.set(group, packet);
       if (group !== 'common')
-        for (const file of files.length ? files : ['']) {
+        for (const file of files) {
           const list = byFile.get(file) ?? new Set<string>();
           list.add(group);
           byFile.set(file, list);
@@ -88,7 +91,7 @@ export function planLocaleOutput(
       [...byFile].map(([file, list]) => [file, [...list].sort()]),
     );
     for (const [group, packet] of packets)
-      assets.set(`locales/${encodeURIComponent(locale)}/${group}.json`, packet);
+      assets.set(`locales/${localePacketFile(locale, group)}`, packet);
   }
   return { assets, groups };
 }

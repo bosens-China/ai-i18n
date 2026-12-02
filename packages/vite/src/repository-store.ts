@@ -3,6 +3,7 @@ import type { ExtractedFile } from '@ai-i18n/core';
 import { ExtractionIndex } from './extraction-index.js';
 import {
   readLocaleLayers,
+  withLocaleWriteLock,
   writeLocale,
   type Messages,
 } from './manual-translations.js';
@@ -48,17 +49,19 @@ export class RepositoryStore {
           request,
           await adapter(request),
         );
-        // 等待外部服务期间文件可能被人工编辑；提交前再读一次并保留现有值。
-        const current = await readLocaleLayers(this.directory, locale);
-        let changed = false;
-        for (const [key, value] of Object.entries(result[locale] ?? {})) {
-          if (value !== null && !Object.hasOwn(current.merged, key)) {
-            current.base[key] = value;
-            changed = true;
+        // 外部请求不占用锁；提交时在锁内重读并保留已经存在的译文。
+        merged = await withLocaleWriteLock(this.directory, locale, async () => {
+          const current = await readLocaleLayers(this.directory, locale);
+          let changed = false;
+          for (const [key, value] of Object.entries(result[locale] ?? {})) {
+            if (value !== null && !Object.hasOwn(current.merged, key)) {
+              current.base[key] = value;
+              changed = true;
+            }
           }
-        }
-        if (changed) await writeLocale(this.directory, locale, current.base);
-        merged = { ...current.base, ...current.manual };
+          if (changed) await writeLocale(this.directory, locale, current.base);
+          return { ...current.base, ...current.manual };
+        });
       }
       translations.set(locale, merged);
     }

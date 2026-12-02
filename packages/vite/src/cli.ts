@@ -9,6 +9,7 @@ import { normalizeOptions } from './plugin-utils.js';
 import {
   readLocaleLayers,
   validateMessages,
+  withLocaleWriteLock,
   writeLocale,
 } from './manual-translations.js';
 import { scanConfiguredProject } from './scan.js';
@@ -99,8 +100,6 @@ export async function runCli(args: string[]) {
         '请通过 --locale 指定目标语言。',
         'Specify a target with --locale.',
       );
-    const { base, manual } = await readLocaleLayers(directory, locale);
-    const messages = values.manual ? manual : base;
     const layer = values.manual ? 'manual' : 'base';
     if (values.input && (values.key || values.value !== undefined))
       invalid(
@@ -108,59 +107,63 @@ export async function runCli(args: string[]) {
         'Use --input separately from --key/--value.',
       );
     const input = values.input ? await payload(values.input) : undefined;
-    let keys: string[];
-    if (command === 'set') {
-      if (
-        !values.input &&
-        (values.key?.length !== 1 || values.value === undefined)
-      )
-        invalid(
-          'set 需要 --input 或一组 --key 与 --value。',
-          'set requires --input or a single --key and --value pair.',
+    return withLocaleWriteLock(directory, locale, async () => {
+      const { base, manual } = await readLocaleLayers(directory, locale);
+      const messages = values.manual ? manual : base;
+      let keys: string[];
+      if (command === 'set') {
+        if (
+          !values.input &&
+          (values.key?.length !== 1 || values.value === undefined)
+        )
+          invalid(
+            'set 需要 --input 或一组 --key 与 --value。',
+            'set requires --input or a single --key and --value pair.',
+          );
+        const entries = validateMessages(
+          values.input
+            ? input
+            : Object.fromEntries([[values.key![0], values.value]]),
+          'set',
         );
-      const entries = validateMessages(
-        values.input
-          ? input
-          : Object.fromEntries([[values.key![0], values.value]]),
-        'set',
-      );
-      keys = [];
-      for (const [key, value] of Object.entries(entries)) {
-        if (!Object.hasOwn(active, key))
-          invalid(`未知文案“${key}”。`, `Unknown key "${key}".`);
-        if (!hasSameTemplateTokens(parseMessageId(key).source, value))
+        keys = [];
+        for (const [key, value] of Object.entries(entries)) {
+          if (!Object.hasOwn(active, key))
+            invalid(`未知文案“${key}”。`, `Unknown key "${key}".`);
+          if (!hasSameTemplateTokens(parseMessageId(key).source, value))
+            invalid(
+              `文案“${key}”占位符不一致。`,
+              `Placeholder mismatch for "${key}".`,
+            );
+          if (messages[key] === value) continue;
+          if (Object.hasOwn(messages, key) && !values.overwrite)
+            invalid(
+              `更新已有译文“${key}”需要 --overwrite。`,
+              `Updating existing translation "${key}" requires --overwrite.`,
+            );
+          messages[key] = value;
+          keys.push(key);
+        }
+      } else {
+        const selection = values.input ? input : values.key;
+        if (
+          !Array.isArray(selection) ||
+          !selection.length ||
+          selection.some((k) => typeof k !== 'string')
+        )
           invalid(
-            `文案“${key}”占位符不一致。`,
-            `Placeholder mismatch for "${key}".`,
+            'remove 需要 --key 或包含 key 数组的 --input。',
+            'remove requires --key or --input containing an array of keys.',
           );
-        if (messages[key] === value) continue;
-        if (Object.hasOwn(messages, key) && !values.overwrite)
-          invalid(
-            `更新已有译文“${key}”需要 --overwrite。`,
-            `Updating existing translation "${key}" requires --overwrite.`,
-          );
-        messages[key] = value;
-        keys.push(key);
+        keys = [...new Set<string>(selection)].filter((k) =>
+          Object.hasOwn(messages, k),
+        );
+        for (const key of keys) delete messages[key];
       }
-    } else {
-      const selection = values.input ? input : values.key;
-      if (
-        !Array.isArray(selection) ||
-        !selection.length ||
-        selection.some((k) => typeof k !== 'string')
-      )
-        invalid(
-          'remove 需要 --key 或包含 key 数组的 --input。',
-          'remove requires --key or --input containing an array of keys.',
-        );
-      keys = [...new Set<string>(selection)].filter((k) =>
-        Object.hasOwn(messages, k),
-      );
-      for (const key of keys) delete messages[key];
-    }
-    if (keys.length)
-      await writeLocale(directory, locale, messages, values.manual);
-    return success({ locale, layer, keys });
+      if (keys.length)
+        await writeLocale(directory, locale, messages, values.manual);
+      return success({ locale, layer, keys });
+    });
   }
   const entries = [];
   const issues: {

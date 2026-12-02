@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
+import { once } from 'node:events';
 import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { expect, test } from 'vitest';
@@ -128,6 +129,66 @@ test('scans a top-level input and validates a complete batch before writing', as
     await fs.rm(root, { recursive: true, force: true });
   }
 }, 30_000);
+
+test('preserves both updates when one CLI writer waits on stdin', async () => {
+  const root = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-cli-concurrent-')),
+  );
+  try {
+    const config = path.join(root, 'settings.mjs');
+    await fs.writeFile(
+      config,
+      `if (process.argv.includes('--input')) {
+        process.stdin.on('newListener', (event) => {
+          if (event === 'readable') process.stderr.write('waiting for input');
+        });
+      }
+      export default {};`,
+    );
+    const index = new ExtractionIndex(root);
+    await fs.mkdir(path.dirname(index.filename), { recursive: true });
+    await fs.writeFile(
+      index.filename,
+      JSON.stringify({ first: ['main.ts:1:1'], second: ['main.ts:2:1'] }),
+    );
+    const args = ['set', '--locale', 'en-US'];
+    const first = exec(
+      process.execPath,
+      [bin, ...args, '--input', '-', '--config', config, '--json'],
+      { cwd: root, timeout: 10_000 },
+    );
+    try {
+      // 确认第一条命令已进入 stdin 读取，再让第二条命令落盘。
+      await Promise.race([
+        once(first.child.stderr!, 'data'),
+        first.then(() => {
+          throw new Error('Expected the CLI to wait for stdin.');
+        }),
+      ]);
+      expect(
+        await runCli(root, config, [
+          ...args,
+          '--key',
+          'second',
+          '--value',
+          'Second',
+        ]),
+      ).toMatchObject({ ok: true });
+      first.child.stdin!.end(JSON.stringify({ first: 'First' }));
+      expect(JSON.parse((await first).stdout)).toMatchObject({ ok: true });
+      const json = await fs.readFile(
+        path.join(root, 'i18n/locales/en-US.json'),
+        'utf8',
+      );
+      expect(JSON.parse(json)).toEqual({ first: 'First', second: 'Second' });
+    } finally {
+      first.child.kill();
+      await first.catch(() => undefined);
+    }
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+}, 15_000);
 
 test('prune refuses before loading project code and preserves production-only keys and build outputs', async () => {
   const root = await fs.realpath(

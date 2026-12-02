@@ -1,5 +1,6 @@
 import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import type { LocaleMessages } from '@ai-i18n/core';
+import { localePacketUrl } from './locale-packet-path.js';
 
 type Plan = Record<string, Record<string, string[]>>;
 
@@ -12,7 +13,7 @@ export function createLocalePackets(plan: Plan, base: string) {
     { signature: string; messages: LocaleMessages }
   >();
   function packet(locale: string, group: string) {
-    const url = `${base}${encodeURIComponent(locale)}/${group.split('/').map(encodeURIComponent).join('/')}.json`;
+    const url = `${base}${localePacketUrl(locale, group)}`;
     const existing = packets.get(url);
     if (existing) return existing;
     const pending = fetch(url)

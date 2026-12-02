@@ -1,12 +1,13 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { build } from 'vite';
+import { build, preview } from 'vite';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
 import { aiI18n } from '../src/plugin';
 import { readLocale, writeLocale } from '../src/manual-translations';
+import { createLocalePackets } from '../src/locale-packets';
 import type { AiI18nOptions } from '../src/options';
 
 test.each(['auto', 'single', 'custom'])(
@@ -31,6 +32,7 @@ test.each(['auto', 'single', 'custom'])(
         home: 'Home',
         save: 'Save',
         title: 'Title',
+        'retired {{0}}': 'Retired',
       });
       await writeLocale(directory, 'en-US', { home: 'Manual' }, true);
       const run = (options: AiI18nOptions) =>
@@ -99,6 +101,7 @@ test.each(['auto', 'single', 'custom'])(
         home: 'Manual!',
         title: 'Title',
       });
+      expect(await load('common')).not.toHaveProperty('retired {{0}}');
       expect(
         await load(
           mode === 'single'
@@ -184,6 +187,70 @@ test('executes the built entry and activates the JSON packet before the lazy mod
       before: ['en-US/common.json'],
       requests: ['en-US/common.json', 'en-US/async/lazy.json'],
     });
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test('serves custom locale packets using the same URL in preload and runtime', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-packet-url-'));
+  try {
+    const locale = '中文';
+    await fs.writeFile(
+      path.join(root, 'index.html'),
+      '<script type="module" src="/main.js"></script>',
+    );
+    await fs.writeFile(
+      path.join(root, 'main.js'),
+      "import { t } from 'virtual:ai-i18n'; document.title = t('title');",
+    );
+    await writeLocale(path.join(root, 'i18n'), locale, { title: '标题' });
+    const config = {
+      root,
+      base: './',
+      configFile: false,
+      logLevel: 'silent',
+    } as const;
+    await build({
+      ...config,
+      resolve: {
+        alias: {
+          '@ai-i18n/vite/runtime': path.resolve('packages/vite/src/runtime.ts'),
+        },
+      },
+      plugins: [
+        aiI18n({
+          dts: false,
+          locales: [
+            { value: 'zh-CN', label: 'Source' },
+            { value: locale, label: 'Target' },
+          ],
+          loading: { preload: [locale] },
+        }),
+      ],
+    });
+    const server = await preview({
+      ...config,
+      preview: { host: '127.0.0.1', port: 0 },
+    });
+    try {
+      const address = server.resolvedUrls!.local[0]!;
+      const html = await (await fetch(address)).text();
+      const href = html.match(
+        /<link rel="preload" as="fetch" crossorigin href="([^"]+)"/,
+      )?.[1];
+      expect(href).toBeTruthy();
+      const preloaded = await fetch(new URL(href!, address));
+      expect(preloaded.ok).toBe(true);
+      expect(await preloaded.json()).toEqual({ title: '标题' });
+      const packets = createLocalePackets(
+        {},
+        new URL('locales/', address).href,
+      );
+      await expect(packets.load(locale)).resolves.toEqual({ title: '标题' });
+    } finally {
+      await server.close();
+    }
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
