@@ -7,6 +7,12 @@ import {
 
 const RUNTIME_MODULE = 'virtual:ai-i18n';
 
+/** 引用被绑定到导出语句时，删除 import 会直接破坏模块导出。 */
+const EXPORT_PARENT_TYPES: ReadonlySet<string> = new Set([
+  'ExportSpecifier',
+  'ExportDefaultDeclaration',
+]);
+
 interface RuleOptions {
   autoImport: readonly AutoImportApi[];
 }
@@ -69,13 +75,28 @@ export const noRedundantAutoImport: Rule.RuleModule = {
           (specifier): specifier is ImportSpecifierNode =>
             specifier.type === 'ImportSpecifier',
         );
+        // 本地再导出必须绑定到 import；自动注入发生在 ESM 解析之后。
+        // `export { t as x }` 与 `export default t` 都依赖这条 import。
+        const reexports = new Set(
+          context.sourceCode
+            .getDeclaredVariables(node)
+            .filter((variable) =>
+              variable.references.some(({ identifier }) =>
+                EXPORT_PARENT_TYPES.has(
+                  (identifier as Rule.Node).parent?.type ?? '',
+                ),
+              ),
+            )
+            .map((variable) => variable.name),
+        );
         const redundant = named.filter((specifier) => {
           const imported = importedName(specifier);
           return (
             specifier.importKind !== 'type' &&
             imported !== null &&
             imported === specifier.local.name &&
-            enabled.has(imported)
+            enabled.has(imported) &&
+            !reexports.has(imported)
           );
         });
         if (!redundant.length) return;

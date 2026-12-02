@@ -54,6 +54,14 @@ tester.run('no-redundant-auto-import', noRedundantAutoImport, {
       options: [{ autoImport: ['t'] }],
     },
     {
+      code: "import { t } from 'virtual:ai-i18n'; export { t as translate };",
+      options: [{ autoImport: ['t'] }],
+    },
+    {
+      code: "import { t } from 'virtual:ai-i18n'; export default t;",
+      options: [{ autoImport: ['t'] }],
+    },
+    {
       code: "import { t } from 'another-i18n'",
       options: [{ autoImport: ['t'] }],
     },
@@ -70,6 +78,13 @@ tester.run('no-redundant-auto-import', noRedundantAutoImport, {
       options: [{ autoImport: ['t', 'tRef', 'useI18n'] }],
       errors: [{ messageId: 'redundantImport' }],
       output: '',
+    },
+    {
+      code: "import { t, tRef } from 'virtual:ai-i18n'; export { t }; tRef('Hello');",
+      options: [{ autoImport: ['t', 'tRef'] }],
+      errors: [{ messageId: 'redundantImport' }],
+      output:
+        "import { t } from 'virtual:ai-i18n'; export { t }; tRef('Hello');",
     },
     {
       code: "import { i18nComputed, tComputed } from 'virtual:ai-i18n'",
