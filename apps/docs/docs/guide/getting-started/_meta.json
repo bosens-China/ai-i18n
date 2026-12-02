@@ -17,6 +17,6 @@
   {
     "type": "file",
     "name": "versions",
-    "label": "版本选择与升级"
+    "label": "环境要求与升级"
   }
 ]

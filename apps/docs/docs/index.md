@@ -28,8 +28,8 @@ features:
   - title: 工程质量
     details: 接入 TypeScript 生成声明，使用 ESLint 静态检查，并用 Vitest 测试。
     link: /guide/quality/typescript
-  - title: CLI 与 AI 接入
-    details: 用内置 ai-i18n CLI、Agent Skill 或异步适配器补齐译文，人工校准最高优先。
+  - title: 让 AI 帮你接入和补译
+    details: 安装 Skill，告诉 AI Agent 要接入的应用或需要补齐的语言。
     link: /ai/ai-tools
   - title: 排查问题
     details: 按通用、Vue 和 React 场景定位接入与运行问题。

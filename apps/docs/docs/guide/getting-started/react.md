@@ -16,12 +16,10 @@ ai-i18n 要求 Vite 8 或更高版本，并且当前只支持浏览器端应用�
 pnpm create vite ai-i18n-react --template react-ts
 cd ai-i18n-react
 pnpm install
-pnpm add @ai-i18n/vite@^3.0.0
+pnpm add @ai-i18n/vite
 ```
 
-安装前请按[版本选择与升级](/guide/getting-started/versions)确认 npm 上已有兼容版本。
-
-已有 Vite + React 项目可以跳过创建步骤，直接安装 `@ai-i18n/vite@^3.0.0`。请保留现有的
+已有 Vite + React 项目可以跳过创建步骤，直接安装 `@ai-i18n/vite`。请保留现有的
 React Vite 插件，无需安装额外的 ai-i18n React 适配包。
 
 ## 配置 Vite
@@ -94,23 +92,27 @@ Runtime 顶层 `t`，否则组件不会建立订阅。
 
 ## 运行与验证
 
+启动开发服务器：
+
 ```sh
 pnpm dev
+```
+
+在另一个终端运行生产构建：
+
+```sh
 pnpm build
 ```
 
-打开开发页面后切换语言。缺少目标译文时，`t()` 会先回退源码文案。首次接入后执行完整
-构建，确认入口可达源码均已提取，并检查以下文件：
+打开开发页面并切换语言。还没有英文译文时，页面会显示原文。创建
+`i18n/locales/en-US.json`，写入第一条译文：
 
-```text
-src/ai-i18n.d.ts
-i18n/locales/en-US.manual.json
-i18n/locales/en-US.json
-i18n/locales/files/
+```json
+{ "保存": "Save" }
 ```
 
-应提交声明、`i18n/locales/*.json` 与人工校准 `*.manual.json`。本地 JSON 提取索引位于 `node_modules/.cache/ai-i18n/`，无需提交 Git。
-完整规则见 [生成文件与 Git](/guide/basic/directory)。
+保存后重新查看页面，切换到 English 应显示 “Save”。也可以[让 AI Agent 补齐译文](/ai/ai-tools)。
+将译文文件和生成的类型声明提交 Git，具体规则见[生成文件与 Git](/guide/basic/directory)。
 
 ## 接入 UI 组件库
 

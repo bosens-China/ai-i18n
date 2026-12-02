@@ -15,12 +15,10 @@ ai-i18n 要求 Vite 8 或更高版本、Node.js 20.19+（20.x）或 22.12+，当
 pnpm create vite ai-i18n-vanilla --template vanilla-ts
 cd ai-i18n-vanilla
 pnpm install
-pnpm add @ai-i18n/vite@^3.0.0
+pnpm add @ai-i18n/vite
 ```
 
-安装前请按[版本选择与升级](/guide/getting-started/versions)确认 npm 上已有兼容版本。
-
-已有 Vite 项目可以跳过创建步骤，直接安装 `@ai-i18n/vite@^3.0.0`。
+已有 Vite 项目可以跳过创建步骤，直接安装 `@ai-i18n/vite`。
 
 ## 配置 Vite
 
@@ -70,12 +68,26 @@ window.addEventListener('pagehide', () => unsubscribe(), { once: true });
 
 ## 运行与验证
 
+启动开发服务器：
+
 ```sh
 pnpm dev
+```
+
+在另一个终端运行生产构建：
+
+```sh
 pnpm build
 ```
 
-Dev 只加载现有资源，不自动翻译或写入提取索引。首次接入后执行完整构建，确认入口可达源码均已提取。生成文件及 Git 提交规则见[生成文件与 Git](/guide/basic/directory)。
+页面缺少英文译文时会显示原文。创建 `i18n/locales/en-US.json`，写入第一条译文：
+
+```json
+{ "保存": "Save" }
+```
+
+保存后页面应显示 “Save”。也可以[让 AI Agent 补齐译文](/ai/ai-tools)。
+将译文文件和生成的类型声明提交 Git，具体规则见[生成文件与 Git](/guide/basic/directory)。
 
 ## 下一步
 

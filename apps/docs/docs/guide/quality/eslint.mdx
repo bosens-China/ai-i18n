@@ -10,17 +10,15 @@ import { PackageManagerTabs } from '@rspress/core/theme';
 
 ## 安装
 
-<PackageManagerTabs command="install -D eslint @ai-i18n/eslint-plugin@^2.0.0" />
+<PackageManagerTabs command="install -D eslint @ai-i18n/eslint-plugin" />
 
-:::tip 版本选择
-插件支持 ESLint 9 和 10。安装前请按[版本选择与升级](/guide/getting-started/versions)确认发布状态。
-:::
+插件支持 ESLint 9 和 10。
 
 pnpm monorepo 应将插件安装在实际加载 `eslint.config.*` 的 workspace 中。例如从仓库根目录加载
 配置时，运行：
 
 ```sh
-pnpm add -Dw @ai-i18n/eslint-plugin@^2.0.0
+pnpm add -Dw @ai-i18n/eslint-plugin
 ```
 
 Vue 项目还需要保留现有的 `eslint-plugin-vue`、`vue-eslint-parser` 和 `@vue/compiler-sfc`。
@@ -155,8 +153,8 @@ function SaveButton() {
 }
 ```
 
-Vue template、render 与 computed 可以直接使用顶层 `t()`，它会追踪 Vue adapter
-revision。不要在模块初始化、state、storage 或业务数据中长期保存已经翻译的字符串。Vue
+Vue template、render 与 computed 可以直接使用顶层 `t()`，文案会随语言切换刷新。
+不要在模块初始化、state、storage 或业务数据中长期保存已经翻译的字符串。Vue
 setup 中需要预先声明响应式展示文案时，使用 `tRef()`。纯 Options 组件使用
 `tComputed()` 时，应把它直接写成 `computed` 属性值；放在 `data()`、template、render
 或模块级变量中会得到 getter 而不是译文，规则会报告该用法。纯 Options `data()` 直接保存

@@ -49,10 +49,8 @@ export default defineConfig({
 局部变量或同名函数始终优先，不会被覆盖。安装其他 Vite 插件不会自动开启该能力。
 
 Vue 与 React build 中也可以包含普通 `.js` / `.ts` 工具模块。在这些非组件模块里使用顶层
-Runtime API。Vue template、render 与 computed 可以直接使用 `t()`；Vue 适配器会追踪语言
-revision。顶层 `t` 与 `useI18n().t` 是同一个函数，Vue 的响应式刷新来自 adapter 维护的
-共享 revision，并非每个组件调用 `useI18n()` 后单独订阅。React 组件仍使用
-`useI18n()` 建立订阅。
+Runtime API。Vue template、render 与 computed 可以直接使用 `t()`，文案会随语言切换刷新。
+顶层 `t` 与 `useI18n().t` 是同一个函数。React 组件仍使用 `useI18n()` 建立订阅。
 `getLang()` 与 `getLangLoadState()` 返回调用时快照，自动导入不会把它们变成 Vue Ref 或
 React 响应式状态。顶层状态快照 API 不会使组件自动重新渲染，React Compiler 也不能补上
 缺失的订阅。
@@ -182,8 +180,8 @@ export default defineComponent({
 <template>{{ t('保存') }}</template>
 ```
 
-这项显式导入 bridge 的静态边界见
-[Vue 文案写法](/guide/basic/static-analysis/vue#显式导入下的-options-bridge)。
+显式导入的静态边界见
+[Vue 文案写法](/guide/basic/static-analysis/vue#options-api-的显式导入限制)。
 
 顶层 `t` 应在实际需要文案时调用，不要在模块初始化期间保存译后字符串：
 

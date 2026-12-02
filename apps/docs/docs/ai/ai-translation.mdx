@@ -1,60 +1,112 @@
 ---
-title: 异步翻译适配器（接入 OpenAI 等服务）
-description: 在构建或扫描时通过 adapter 接入 OpenAI 或任意翻译服务，并将结果保存到基础语言 JSON
+title: 接入翻译服务
+description: 在构建或扫描时调用翻译服务，自动补齐缺失译文
 ---
 
-如果不使用 CLI + AI Agent，而是希望在 `vite build` 或 `ai-i18n scan` 时自动调用大模型或翻译接口，只需在 `ai-i18n.config.ts` 中配置 `adapter`。
+如果希望在生产构建或扫描时自动调用翻译接口，可以在 `ai-i18n.config.ts` 中配置 `adapter`。只想由编码助手按指令补译时，请看[使用 AI Agent](/ai/ai-tools)。
 
-插件会先过滤掉 `<locale>.json` 和 `<locale>.manual.json` 中已有的译文，**只把缺失的词交给 `adapter`**，避免重复花钱翻译。
+插件只将缺失的文案交给适配器，已有基础译文和人工校准不会重复翻译。适配器返回的译文会保存到 `i18n/locales/<locale>.json`，不会覆盖人工校准文件。
 
-## 示例：接入 OpenAI 自动补译
+## JSON 数据示例
+
+例如将中文翻译成英文时，可以把文案发送给服务：
+
+```json
+{ "保存": "保存" }
+```
+
+服务返回相同 key 和目标语言译文：
+
+```json
+{ "保存": "Save" }
+```
+
+适配器再把结果包在目标语言下，返回 `{ "en-US": { "保存": "Save" } }`。实际请求还应提供源语言、目标语言和翻译语境，并要求服务保留 `{{0}}` 等占位符。
+
+## 示例：使用 OpenAI JSON 模式
+
+下面的示例直接调用 OpenAI HTTP API，无需安装额外 SDK。它使用模型的 JSON 模式；请确认所选模型或兼容服务支持该模式。
+
+在项目根目录创建 `.env.local`，填入密钥并确保该文件不提交 Git：
+
+```dotenv
+OPENAI_API_KEY=你的密钥
+```
 
 ```ts title="ai-i18n.config.ts"
-import OpenAI from 'openai';
 import { defineConfig } from '@ai-i18n/vite/config';
+import { loadEnv } from 'vite';
+import { fileURLToPath } from 'node:url';
 
-export default defineConfig({
-  sourceLang: 'zh-CN',
-  locales: [
-    { value: 'zh-CN', label: '中文' },
-    { value: 'en-US', label: 'English' },
-  ],
-  async adapter(catalog) {
-    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-    const targetLocale = catalog.locales[0]!;
-    if (catalog.messages.length === 0) return null;
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(
+    mode,
+    fileURLToPath(new URL('.', import.meta.url)),
+    'OPENAI_',
+  );
 
-    const input = Object.fromEntries(
-      catalog.messages.map((m) => [
-        m.key,
-        m.comment ? `${m.source}（语境：${m.comment}）` : m.source,
-      ]),
-    );
+  return {
+    sourceLang: 'zh-CN',
+    locales: [
+      { value: 'zh-CN', label: '中文' },
+      { value: 'en-US', label: 'English' },
+    ],
+    async adapter(catalog) {
+      if (!env.OPENAI_API_KEY) throw new Error('缺少 OPENAI_API_KEY');
+      const targetLocale = catalog.locales[0]!;
+      const input = Object.fromEntries(
+        catalog.messages.map(({ key, source, comment }) => [
+          key,
+          comment ? `${source}（语境：${comment}）` : source,
+        ]),
+      );
 
-    const response = await client.chat.completions.create({
-      model: 'gpt-4.1-mini',
-      response_format: { type: 'json_object' },
-      messages: [
+      const response = await fetch(
+        'https://api.openai.com/v1/chat/completions',
         {
-          role: 'system',
-          content: `Translate JSON values from ${catalog.sourceLang} to ${targetLocale}. Keep keys and placeholders like {{0}} unchanged. Return JSON only.`,
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: 'gpt-4.1-mini',
+            response_format: { type: 'json_object' },
+            messages: [
+              {
+                role: 'system',
+                content: `Translate JSON values from ${catalog.sourceLang} to ${targetLocale}. Keep keys and placeholders like {{0}} unchanged. Return a JSON object with string values only.`,
+              },
+              { role: 'user', content: JSON.stringify(input) },
+            ],
+          }),
         },
-        { role: 'user', content: JSON.stringify(input) },
-      ],
-    });
+      );
+      if (!response.ok)
+        throw new Error(`翻译请求失败：HTTP ${response.status}`);
 
-    const translated = JSON.parse(
-      response.choices[0]?.message.content ?? '{}',
-    ) as Record<string, string>;
+      const result = await response.json();
+      const content = result.choices?.[0]?.message?.content;
+      if (typeof content !== 'string') throw new Error('翻译服务没有返回译文');
+      const translated: unknown = JSON.parse(content);
+      if (
+        !translated ||
+        typeof translated !== 'object' ||
+        Array.isArray(translated) ||
+        Object.values(translated).some((value) => typeof value !== 'string')
+      )
+        throw new Error('翻译服务返回的 JSON 格式不正确');
 
-    return { [targetLocale]: translated };
-  },
+      return { [targetLocale]: translated as Record<string, string> };
+    },
+  };
 });
 ```
 
-## 工作方式
+适配器运行在 Node.js 中。密钥只用于服务端请求，不要使用 `VITE_` 前缀，也不要放进浏览器代码。`vite build` 和 `ai-i18n scan` 会调用适配器并可能产生费用；开发服务器不会自动调用。运行 `ai-i18n scan --no-adapter` 可以跳过本次自动翻译。
 
-- 每个存在缺译的目标语言调用一次 `adapter(catalog)`，`catalog.locales` 仅含当前目标语言，`catalog.messages` 包含 `key`、`source`、可选 `comment` 和引用文件列表 `files`。
-- 返回值按语言与 key 索引，值为字符串或 `null`；空字符串是有效译文。插件会校验 key、语言与模板占位符（如 `{{0}}`）。
-- 新译文会自动写回 `i18n/locales/<locale>.json` 供后续复用，**绝不会覆盖**人工校准文件 `<locale>.manual.json`。
-- 如果你想在生产构建输出前从服务器拉取最新译文覆盖最终产物，见[接入外部翻译服务](/guide/advanced/remote-translations)。
+JSON 模式约束输出为 JSON，但不保证包含所有需要的 key，也不保证译文正确；插件会校验返回的语言、key 和占位符。支持时也可以使用 [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) 约束输出结构。不同服务的支持范围可能不同，请根据服务文档调整请求，并校对翻译结果。
+
+## 接入其他翻译平台
+
+如果你使用团队的翻译后台或 CMS，参见[接入外部翻译服务](/guide/advanced/remote-translations)。详细参数和返回值见 [`TranslationAdapter`](/api/vite/interfaces/translation-adapter)。

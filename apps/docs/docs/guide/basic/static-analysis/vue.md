@@ -61,9 +61,8 @@ export default defineComponent({
 像上例一样把它暴露为 `methods: { t }`。这是一个真实的 Vue method，不使用
 `globalProperties`。脚本内仍直接调用词法作用域中的 `t()`，不要改写成 `this.t()`。
 
-`useI18n().t` 与顶层导出的 `t` 是同一个函数。它们都读取 Vue adapter 维护的共享
-revision；template、render 或 computed 执行 `t()` 时，Vue 会收集这项依赖。响应式刷新
-不是由每个组件调用 `useI18n()` 后单独订阅得到的。
+`useI18n().t` 与顶层导出的 `t` 是同一个函数。在 template、render 或 computed 中
+调用它时，文案会随语言切换刷新，无需在每个组件中调用 `useI18n()`。
 
 新代码需要语言状态或 action 时，让 `useI18n()` 只提供这些值即可：
 
@@ -93,14 +92,13 @@ template 提取和自动注入目前只覆盖默认 HTML template 与 `lang="htm
 inject 或 setup 返回值具有更高优先级。`this.t`、`this.$t`、mixin 与
 `globalProperties` 不属于静态提取写法。
 
-## 显式导入下的 Options bridge
+## Options API 的显式导入限制
 
 关闭自动导入后，普通 Options `<script>` 的显式 import 不会成为 template binding。
-`methods: { t }` bridge 只在分析器能静态证明直接根 Options 时参与提取：Vue SFC 必须直接
+`methods: { t }` 只在分析器能静态证明直接根 Options 时参与提取：Vue SFC 必须直接
 导出对象字面量，或把对象字面量直接传给已识别的 `defineComponent()`。
 
-根对象顶层出现任意 spread、`extends` 或 `mixins` 时，分析器会保守禁用这个 template
-bridge。即使 Vue 运行时能够合并 method，Volar 也能提供类型，也不能据此判断 `t` 一定来自
+根对象顶层出现任意 spread、`extends` 或 `mixins` 时，分析器会保守禁用这种 template 写法。即使 Vue 运行时能够合并 method，Volar 也能提供类型，也不能据此判断 `t` 一定来自
 ai-i18n。此时 template 中的 `t()` 不会提取；请把 `methods: { t }` 放回直接根 Options，
 或者在 computed 中词法调用导入的 `t()`，再让 template 使用 computed 结果。
 
@@ -153,10 +151,10 @@ export default defineComponent({
 | setup 中 `const labels = tRef(messages)`         | 是   | 整棵文案树随语言切换更新                |
 | Options `label: tComputed('保存')`               | 是   | 组件 computed 随语言切换更新            |
 | Options `labels: tComputed(messages)`            | 是   | 同形文案树随语言切换更新                |
-| template、render 或 computed 中直接调用 `t`      | 是   | 追踪 Vue revision 并刷新                |
+| template、render 或 computed 中直接调用 `t`      | 是   | 随语言切换刷新                          |
 | 显式 import 后以 `methods: { t }` 暴露 `t`       | 是   | 关闭自动导入时建立真实 template binding |
-| 模板或 render 使用 `useI18n()` 返回的 `t`        | 是   | 与顶层 `t` 相同，追踪 revision 并刷新   |
-| 普通 `setup()` 返回 `useI18n()` 的 `t` 或对象    | 是   | 与顶层 `t` 相同，追踪 revision 并刷新   |
+| 模板或 render 使用 `useI18n()` 返回的 `t`        | 是   | 与顶层 `t` 相同，随语言切换刷新         |
+| 普通 `setup()` 返回 `useI18n()` 的 `t` 或对象    | 是   | 与顶层 `t` 相同，随语言切换刷新         |
 | Options computed / method 中直接调用 `t`         | 是   | 每次执行时读取当前语言                  |
 | `this.t`、`this.$t`、mixin 或 `globalProperties` | 否   | 不属于 ai-i18n binding                  |
 | 模板或 render 中直接调用 `tRef()`                | 是   | 每次渲染创建 computed，不支持该用法     |

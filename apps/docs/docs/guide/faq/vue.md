@@ -57,7 +57,7 @@ export default defineComponent({
 
 Options 的普通 `<script>` import 只存在于模块作用域。它不会像 `<script setup>` 顶层
 binding 一样自然暴露给 template，所以显式导入模式需要 `methods: { t }`。
-开启自动导入后，应同时删除 `t` import 和这个 method bridge。脚本调用始终直接写 `t()`。
+开启自动导入后，应同时删除 `t` import 和`methods: { t }`。脚本调用始终直接写 `t()`。
 `this.t`、`this.$t`、mixin 与 `globalProperties` 不属于静态提取写法。
 
 ## 为什么普通模板文本没有被提取？
@@ -74,10 +74,10 @@ ai-i18n 不猜测普通 UI 文本。把需要翻译的文本放入已绑定的 `
 
 ## 为什么切换语言后组件没有刷新？
 
-Vue 模式从 `virtual:ai-i18n` 导出的顶层 `t` 会读取 adapter revision。在 template、
+Vue 模式从 `virtual:ai-i18n` 导出的顶层 `t` 在 template、
 render 或 computed 中调用时，Vue 会建立响应式依赖并在语言切换后刷新。
 
-`useI18n()` 返回的 `t` 就是这个顶层函数。Vue adapter 统一维护 revision。因此不需要每个组件
+`useI18n()` 返回的 `t` 就是这个顶层函数。因此不需要每个组件
 调用 Composable 来为翻译函数单独订阅。未开启自动导入时显式 import `t`；开启后直接调用裸
 `t()`。需要 `currentLang`、加载状态或 `setLang` 时，再从 `useI18n()` 取得对应的 Ref 和
 action。

@@ -1,17 +1,12 @@
 [
   {
     "type": "file",
-    "name": "ai-translation",
-    "label": "异步翻译适配器"
-  },
-  {
-    "type": "file",
     "name": "ai-tools",
-    "label": "CLI 与 AI Agent"
+    "label": "使用 AI Agent"
   },
   {
     "type": "file",
-    "name": "extraction-index",
-    "label": "本地提取索引"
+    "name": "ai-translation",
+    "label": "接入翻译服务"
   }
 ]
