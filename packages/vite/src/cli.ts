@@ -1,10 +1,6 @@
 import fs from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import {
-  createMessageId,
-  hasSameTemplateTokens,
-  parseMessageId,
-} from '@ai-i18n/core';
+import { hasSameTemplateTokens, parseMessageId } from '@ai-i18n/core';
 import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import { parseProtocolJson } from '@ai-i18n/core/internal/files';
 import { loadAiI18nConfig } from './config.js';
@@ -70,6 +66,12 @@ export async function runCli(args: string[]) {
         `命令 ${command} 不支持 --${key}。`,
         `Command ${command} does not support --${key}.`,
       );
+  // 配置文件和第三方插件本身可以写盘，因此预览也必须在加载项目之前退出。
+  if (command === 'prune')
+    invalid(
+      'prune 及其预览已禁用：CLI 无法验证所有生产构建参数和入口。请核实文案已停用，再逐项运行 ai-i18n remove --locale <locale> --key <key>。删除人工校准译文时请加 --manual。',
+      'Prune and its preview are disabled because the CLI cannot verify all production build options and entries. After confirming a key is unused, run ai-i18n remove --locale <locale> --key <key>. Add --manual to remove a reviewed translation.',
+    );
   const config = values.config ?? 'ai-i18n.config.ts';
   const success = (data: unknown) => ({ ok: true, command, data });
   if (command === 'scan')
@@ -90,16 +92,7 @@ export async function runCli(args: string[]) {
   if (locale !== undefined && !targets.includes(locale))
     invalid(`未知目标语言“${locale}”。`, `Unknown target locale "${locale}".`);
   const directory = loaded.options.directory!;
-  const index = new ExtractionIndex(loaded.root);
-  // prune 重新扫描可达入口，防止旧索引导致误删；扫描期间关闭适配器。
-  if (command === 'prune')
-    await scanConfiguredProject(
-      config,
-      { logLevel: 'silent' },
-      undefined,
-      false,
-    );
-  const active = await index.load();
+  const active = await new ExtractionIndex(loaded.root).load();
   if (command === 'set' || command === 'remove') {
     if (!locale)
       invalid(
@@ -176,10 +169,6 @@ export async function runCli(args: string[]) {
     kind: 'missing' | 'placeholder';
     layer?: 'manual' | 'base';
   }[] = [];
-  const removed = [];
-  const retained = new Set(Object.keys(active));
-  for (const key of Object.keys(active))
-    retained.add(createMessageId(parseMessageId(key).source));
   for (const target of locale ? [locale] : targets) {
     const { base, manual, merged } = await readLocaleLayers(directory, target);
     for (const [key, locations] of Object.entries(active)) {
@@ -213,19 +202,9 @@ export async function runCli(args: string[]) {
           if (!hasSameTemplateTokens(parseMessageId(key).source, value))
             issues.push({ locale: target, key, layer, kind: 'placeholder' });
         }
-      if (command === 'prune' && (layer === 'base' || values.manual)) {
-        const keys = Object.keys(messages).filter((key) => !retained.has(key));
-        removed.push({ locale: target, layer, keys });
-        if (keys.length && !values['dry-run']) {
-          for (const key of keys) delete messages[key];
-          await writeLocale(directory, target, messages, layer === 'manual');
-        }
-      }
     }
   }
   if (command === 'check')
     return { ok: !issues.length, command, data: { issues } };
-  return command === 'list'
-    ? success({ entries })
-    : success({ dryRun: !!values['dry-run'], removed });
+  return success({ entries });
 }

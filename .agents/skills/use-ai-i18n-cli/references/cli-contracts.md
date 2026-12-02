@@ -35,10 +35,9 @@ Invoke the CLI from the target app root (or pass `--config <file>`, default `ai-
 - Checks missing translations and placeholder mismatches across target locales.
 - `data`: `{ issues: [{ locale, key, kind, layer? }] }`, where `kind` is `'missing' | 'placeholder'`.
 
-### `ai-i18n prune [--locale L] [--dry-run] [--manual]`
-- Re-scans reachable entries with adapter disabled, preserves global keys still used as runtime fallback by commented keys, and removes unused keys.
-- `data`: `{ dryRun, removed: [{ locale, layer, keys }] }`.
-- Default cleans base (`<locale>.json`); pass `--manual` only when explicitly authorized. Never run `prune` automatically during routine translation updates.
+### `ai-i18n prune`
+- Currently unavailable, including `--dry-run`: the CLI cannot establish every production entry safely. It exits without scanning or modifying data.
+- Do not reconstruct it by diffing `scan`/`list` output against the JSON files: a dev-config scan misses production-only entries, so the difference is not proof of disuse. When the user explicitly requests deletion, identify the exact keys and use `remove`; use `--manual` only with explicit authorization for the manual layer.
 
 ## Error Recovery
 

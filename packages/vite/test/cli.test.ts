@@ -5,53 +5,70 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { expect, test } from 'vitest';
+import { ExtractionIndex } from '../src/extraction-index.js';
 
 const exec = promisify(execFile);
 const bin = path.resolve('packages/vite/dist/bin.js');
+const plugin = pathToFileURL(path.resolve('packages/vite/dist/index.js')).href;
 
-test('runs all six published CLI commands, validating a complete batch before writing', async () => {
+async function runCli(
+  root: string,
+  config: string,
+  args: string[],
+  diagnosticLocale = 'en-US',
+) {
+  try {
+    return JSON.parse(
+      (
+        await exec(
+          process.execPath,
+          [bin, ...args, '--config', config, '--json'],
+          {
+            cwd: root,
+            env: {
+              ...process.env,
+              AI_I18N_DIAGNOSTIC_LOCALE: diagnosticLocale,
+            },
+          },
+        )
+      ).stdout,
+    );
+  } catch (error) {
+    const { stdout, code } = error as { stdout: string; code: number };
+    expect(code).toBe(1);
+    return JSON.parse(stdout);
+  }
+}
+
+test('scans a top-level input and validates a complete batch before writing', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-cli-'));
   try {
     const config = path.join(root, 'settings.mjs');
-    const plugin = pathToFileURL(
-      path.resolve('packages/vite/dist/index.js'),
-    ).href;
     await fs.writeFile(
       config,
-      `export default {autoImport:true,dts:false,adapter:async () => {throw Error('adapter called')}}`,
+      `export default {autoImport:true,dts:'generated.d.ts',adapter:async () => {throw Error('adapter called')}}`,
     );
     await fs.writeFile(
       path.join(root, 'vite.config.mjs'),
-      `import {aiI18n} from ${JSON.stringify(plugin)}; export default { plugins:[aiI18n({configFile:'settings.mjs'})] };`,
+      `import { aiI18n } from ${JSON.stringify(plugin)};
+       export default {
+         input: { app: 'app.html' },
+         plugins: [aiI18n({ configFile: 'settings.mjs' })],
+         resolve: { alias: { '@ai-i18n/vite/runtime': ${JSON.stringify(path.resolve('packages/vite/dist/runtime.js'))} } },
+       };`,
     );
     await fs.writeFile(
-      path.join(root, 'index.html'),
+      path.join(root, 'app.html'),
       '<script type="module" src="/main.ts"></script>',
     );
     await fs.writeFile(
       path.join(root, 'main.ts'),
       "const name='A'; console.log(t('提交',{comment:'Git'}),t`你好 ${name}`);",
     );
-    const cli = async (...args: string[]) => {
-      try {
-        return JSON.parse(
-          (
-            await exec(
-              process.execPath,
-              [bin, ...args, '--config', config, '--json'],
-              { cwd: root },
-            )
-          ).stdout,
-        );
-      } catch (error) {
-        const { stdout, code } = error as { stdout: string; code: number };
-        expect(code).toBe(1);
-        return JSON.parse(stdout);
-      }
-    };
+    const cli = (...args: string[]) => runCli(root, config, args);
     expect(await cli('scan', '--no-adapter')).toMatchObject({
       ok: true,
-      data: { message_count: 2 },
+      data: { entries: ['app.html'], message_count: 2 },
     });
     const en = ['--locale', 'en-US'];
     const keys = (await cli('list', '--missing', ...en)).data.entries.map(
@@ -98,28 +115,94 @@ test('runs all six published CLI commands, validating a complete batch before wr
       ok: true,
       data: { issues: [] },
     });
-    await fs.writeFile(
-      path.join(root, 'main.ts'),
-      "console.log(t('提交',{comment:'Git'}));",
-    );
-    expect(await cli('prune', '--dry-run')).toMatchObject({
-      ok: true,
-      data: {
-        dryRun: true,
-        removed: [{ layer: 'base', keys: ['你好 {{0}}'] }],
-      },
-    });
-    expect(await cli('prune')).toMatchObject({
-      ok: true,
-      data: { dryRun: false, removed: [{ keys: ['你好 {{0}}'] }] },
-    });
-    const base = path.join(root, 'i18n/locales/en-US.json');
-    expect(JSON.parse(await fs.readFile(base, 'utf8'))).toEqual({});
-    await fs.writeFile(base, '{"bad":');
+    for (const file of ['dist', 'generated.d.ts'])
+      await expect(fs.access(path.join(root, file))).rejects.toMatchObject({
+        code: 'ENOENT',
+      });
+    await fs.writeFile(path.join(root, 'i18n/locales/en-US.json'), '{"bad":');
     expect(await cli('check')).toMatchObject({
       ok: false,
       error: expect.stringContaining('en-US.json'),
     });
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+}, 30_000);
+
+test('prune refuses before loading project code and preserves production-only keys and build outputs', async () => {
+  const root = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-prune-')),
+  );
+  try {
+    const config = path.join(root, 'settings.mjs');
+    await fs.writeFile(
+      config,
+      `import { appendFileSync } from 'node:fs';
+      appendFileSync('config-loads', 'i18n\\n'); export default {};`,
+    );
+    await fs.writeFile(
+      path.join(root, 'vite.config.mjs'),
+      `
+      import { appendFileSync } from 'node:fs';
+      import { aiI18n } from ${JSON.stringify(plugin)};
+      appendFileSync('config-loads', 'vite\\n');
+      export default { build: { emptyOutDir: false }, plugins: [
+        aiI18n({ configFile: 'settings.mjs' }), {
+          name: 'production-page',
+          config(config, { command }) {
+            if (command === 'build' && config.base === './')
+              return { input: ['index.html', 'extra.html'] };
+          },
+          buildEnd() { appendFileSync('dist/report.jsonl', '{}\\n'); },
+        }],
+        resolve: { alias: { '@ai-i18n/vite/runtime': ${JSON.stringify(path.resolve('packages/vite/dist/runtime.js'))} } },
+      };`,
+    );
+    await fs.writeFile(path.join(root, 'index.html'), '<p>Home</p>');
+    await fs.writeFile(path.join(root, 'extra.html'), "<p>t('extra')</p>");
+    const locales = path.join(root, 'i18n/locales');
+    await fs.mkdir(locales, { recursive: true });
+    const base = path.join(locales, 'en-US.json');
+    const manual = path.join(locales, 'en-US.manual.json');
+    await fs.writeFile(base, JSON.stringify({ extra: 'Extra', old: 'Old' }));
+    await fs.writeFile(manual, JSON.stringify({ extra: 'Reviewed' }));
+    await fs.mkdir(path.join(root, 'dist'));
+    await exec(
+      process.execPath,
+      [path.resolve('node_modules/vite/bin/vite.js'), 'build', '--base=./'],
+      { cwd: root },
+    );
+    const index = new ExtractionIndex(root);
+    expect(await index.load()).toHaveProperty('extra');
+    const report = path.join(root, 'dist/report.jsonl');
+    expect(await fs.readFile(report, 'utf8')).toContain('{}');
+    const files = [
+      base,
+      manual,
+      index.filename,
+      report,
+      path.join(root, 'config-loads'),
+      path.join(root, 'dist/extra.html'),
+    ];
+    const readFiles = () =>
+      Promise.all(files.map((file) => fs.readFile(file, 'utf8')));
+    const before = await readFiles();
+    for (const [args, language, expected] of [
+      [[], 'en-US', 'Prune and its preview are disabled'],
+      [['--locale', 'zh-CN', '--manual'], 'zh-CN', 'prune 及其预览已禁用'],
+      [
+        ['--dry-run', '--manual'],
+        'en-US',
+        'Prune and its preview are disabled',
+      ],
+    ] as const) {
+      expect(await runCli(root, config, ['prune', ...args], language)).toEqual({
+        ok: false,
+        command: 'prune',
+        error: expect.stringContaining(expected),
+      });
+      expect(await readFiles()).toEqual(before);
+    }
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
