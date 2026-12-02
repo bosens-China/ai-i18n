@@ -1,13 +1,35 @@
-# Configuration and migration
+# Configuration and Migration
 
-Read the target app's installed `@ai-i18n/vite` types and the public [configuration guide](https://bosens-china.github.io/ai-i18n/guide/basic/configuration) before editing. Retain framework mode, locales, default language, `autoImport`, `loading`, and declaration preferences unless asked to change them. Ensure `aiI18n()` is present once and the app's Vite config loader works for explicit scanning.
+Read the target app's installed `@ai-i18n/vite` types and the public [configuration guide](https://bosens-china.github.io/ai-i18n/guide/basic/configuration) before editing. Keep `aiI18n()` once in `vite.config.*` (accepts only `{ configFile? }`) and place business options in `ai-i18n.config.ts`.
 
-Target locales are always split into async resources; `loading` only configures `preload` and `prefetch` hints. Do not promise eager bundling when `loading` is omitted or false.
+## Key Options & Defaults
 
-The minimum runtime is Node.js 22.13.0 because extraction uses `node:sqlite`. Vite 8 alone starts at Node.js 22.12.0. The SQLite file is worktree-local under `node_modules/.cache/ai-i18n/`; never commit or share it. A Build or `ai_i18n_scan_project` recreates it from reachable source.
+- `sourceLang`: Defaults to `'zh-CN'`.
+- `defaultLang`: Defaults to `sourceLang`.
+- `locales`: Array of `{ value, label }` objects. Defaults to `[{ value: 'zh-CN', label: '中文' }, { value: 'en-US', label: 'English' }]` (or `[{ value: sourceLang, label: sourceLang }]` when `sourceLang` is customized without `locales`).
+- `persist`: Defaults to `true` (key `'ai-i18n:lang'`). Pass `false` to disable.
+- `directory`: Defaults to `'i18n'`.
+- `autoImport`: Defaults to `false`.
+- `dts`: Defaults to `'src/ai-i18n.d.ts'`; pass `false` to disable.
+- `html`: Defaults to `true`.
+- `failOnMissingTranslations`: Defaults to `false`.
+- `loading`: Optional `{ preload?: readonly string[]; prefetch?: readonly string[] }` for resource hints. Runtime loading animations use `getLangLoadState()` / `useI18n()` (`idle` | `loading` | `error`), which covers both `setLang()` and lazy chunk loading.
+- `diagnostics`: Optional `{ buildSummary?: boolean }`. For phase timing, run with `DEBUG=ai-i18n`.
 
-Persistent manual files are `i18n/locales/<locale>.manual.json` for global keys and `i18n/locales/files/<locale>.manual.json` for file keys. Both contain key→string. Generated `i18n/locales/<locale>.json` and `i18n/locales/files/<locale>/*.json` are final key→string resources; do not edit them to create durable translations. Copy file keys from MCP results.
+## Extension Hooks
 
-On migration, preserve legacy `overrides/` until a successful full scan. Automatic migration accepts only rules that map without ambiguity. Old file rules require calls marked `{ scope: 'file' }`; occurrence rules require full coverage. Resolve reported conflicts manually. Old automatic `translations/` are removed by the new Build; if their values must become durable, first copy approved values into manual files. The adapter may return service translations during Build, but ai-i18n does not persist its raw response.
+1. `adapter(catalog)`: Runs on Build and `ai-i18n scan`. Invoked once per target locale that has missing entries (`catalog.locales` contains that locale; `catalog.messages` includes only missing keys). Returned translations are persisted into `<locale>.json`.
+2. `splitChunk`: Defaults to automatic splitting (shared `common` chunk + async module chunks). Pass `false` for a single file per locale, or `({ key, files, value }) => string` to control chunk paths under `dist/locales/<locale>/`.
+3. `transformLocale({ locale, messages })`: Optional Build-only hook executed after merging `manual` over base and before emitting `dist/locales/`. Only affects production output; never mutates committed `i18n/locales/*.json`.
 
-Do not restore browser-side remote overrides. A server translation source belongs inside the Build adapter and its key mapping is the caller's responsibility. Check output with both a normal build and an adapter returning `null`; a prior adapter result must not silently survive the latter.
+## Storage & Cache
+
+- Committed files: `i18n/locales/<locale>.json` (base translations / filter baseline) and `i18n/locales/<locale>.manual.json` (manual calibration, highest priority).
+- Local cache: `node_modules/.cache/ai-i18n/<app-hash>.json` (`Record<key, string[]>` of `file:line:column`). Never commit; recreated by Build or `ai-i18n scan`.
+- Minimum Node.js aligns with Vite 8 (`>=22.12.0`); `node:sqlite` is no longer required.
+
+## Migration Notes
+
+- Remove legacy `scope: 'file'` calls (replace with `{ comment: '...' }`), `i18n/locales/files/`, and `extracted.sqlite`.
+- Remove legacy `diagnostics.performance` and `diagnostics.timing` options.
+- Replace MCP server setup with the bundled `ai-i18n` CLI and `use-ai-i18n-cli` Skill.

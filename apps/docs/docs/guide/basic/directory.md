@@ -1,26 +1,19 @@
 ---
 title: 生成文件与 Git
-description: 了解人工输入、最终语言资源和本地提取索引
+description: 了解基础译文、人工校准、生产拆包产物与本地提取索引
 ---
 
 默认在 `ai-i18n.config.ts` 旁使用 `i18n/`：
 
 ```text
 i18n/locales/
-├── en-US.manual.json              # 全局人工译文，key→value
-├── en-US.json                     # 生成的全局最终资源，key→value
-└── files/
-    ├── en-US.manual.json          # 文件范围人工译文，key→value
-    ├── manifest.json              # 文件标识到资源包的映射
-    └── en-US/<group>.json         # 按需加载的文件范围资源
+├── en-US.json          # 基础译文（纯 key→value，记录已翻结果并作为过滤基线）
+└── en-US.manual.json   # 人工校准（纯 key→value，优先级最高，不被自动翻译覆盖）
 ```
 
-`*.manual.json` 是项目人工译文的权威输入。适配器本次返回的译文只用于本次生成，不会写进人工文件；下一次 Build 未返回该译文时，最终资源会回退到人工值或缺译。生成的 `*.json` 是处理后的最终数据，可随源码提交 Git 以供审查和部署，但不要在其中直接修词。
+- **`<locale>.json`**：保存自动翻译或通过 CLI 写入的基础译文。下次扫描或 Build 时，这里已有的 key 会直接复用，不会重复送给 `adapter`。
+- **`<locale>.manual.json`**：保存人工校准译文，优先级始终最高。只有人工编辑、Review 工作台或显式带 `--manual` 的 CLI 命令才会修改它。
+- **生产产物（`dist/locales/`）**：Build 时会把 `manual` 覆盖合并到基础译文，生成**唯一一份**最终译文，并按默认拆包策略或自定义 `splitChunk` 输出到 `dist/locales/<locale>/<chunk>.json`。
+- **本地提取索引**：位于仓库根 `node_modules/.cache/ai-i18n/<app-hash>.json`，只保存 `key -> ["file:line:column"]` 位置映射，不提交 Git，可随时通过 Build 或 `ai-i18n scan` 重建。
 
-Build 还会把最终资源复制到 `dist/locales/`。文件范围资源按异步模块边界合并，不按每个源码文件生成长路径 JSON。全局 key 不包含路径，文件范围 key 使用短文件标识；`manifest.json` 负责选择文件包。
-
-提取索引位于仓库根的 `node_modules/.cache/ai-i18n/extracted.sqlite`，按应用分区。它可从源码重建，不提交 Git，也不共享给团队或 CI。请保留常规 `node_modules/` 忽略规则。
-
-旧 `extracted/`、`translations/`、`overrides/` 不再用于运行。首次完整构建或扫描会尝试把可无损转换的旧人工规则迁入 `*.manual.json`，随后清理旧目录。无法确定新身份的旧规则会报错并保留原文件供人工处理。旧自动译文缓存不会自动当作人工译文。
-
-Monorepo 中，每个 Vite 应用使用自己的 `i18n/` 和配置；共享源码由消费它的应用扫描。源码、人工输入、可选最终资源与生成的声明文件一起提交。执行新的 Build 后再解决同一 key 的 Git 合并冲突。
+建议将源码、`i18n/locales/*.json`、`i18n/locales/*.manual.json` 与生成的 `src/ai-i18n.d.ts` 一同提交 Git。

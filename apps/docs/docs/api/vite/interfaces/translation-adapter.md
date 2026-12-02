@@ -1,6 +1,6 @@
 ---
 title: TranslationAdapter
-description: Build 和显式扫描时的一次性异步翻译接口
+description: Build 和 CLI scan 时的异步缺译补全接口
 ---
 
 ```ts
@@ -15,8 +15,7 @@ interface TranslationCatalog {
     key: string;
     source: string;
     comment?: string;
-    scope: 'global' | 'file';
-    file?: { id: string; path: string };
+    files: string[];
   }[];
 }
 
@@ -25,4 +24,4 @@ type TranslationSnapshot = Readonly<
 >;
 ```
 
-返回 `null` 或省略某个 key 表示不提供该译文。空字符串有效。插件验证语言、key、值类型和模板占位符；人工 `*.manual.json` 值始终优先。适配器结果不由插件持久化。
+每个存在缺译的目标语言会调用一次 `adapter(catalog)`，`catalog.messages` 仅包含当前仍缺失的条目（已过滤 `<locale>.json` 与 `<locale>.manual.json` 中已有的译文）。返回结果经占位符校验后写入 `i18n/locales/<locale>.json`，不会修改人工校准文件。

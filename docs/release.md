@@ -4,12 +4,11 @@
 
 各工作流独立维护，职责如下：
 
-| 工作流                   | 触发                                            | 职责                                                                            |
-| ------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------- |
-| `ci.yml`                 | PR、普通 `main` push                            | 日常质量门禁、候选 tarball 验证，以及独立站点改动的部署调度                     |
-| `release.yml`            | `packages/**` 等路径的 `main` push；可手动      | 发布候选验证、Release Please 版本 / GitHub Release，以及 npm Trusted Publishing |
-| `pages.yml`              | CI 确认独立站点改动，或 Release 成功发布 npm 后 | 构建并部署调用方同一提交的 GitHub Pages                                         |
-| `plugin-marketplace.yml` | 插件与两份 Skill 相关路径的 `main` push；可手动 | 发布仅供 Codex 安装的市场分支                                                   |
+| 工作流        | 触发                                            | 职责                                                                            |
+| ------------- | ----------------------------------------------- | ------------------------------------------------------------------------------- |
+| `ci.yml`      | PR、普通 `main` push                            | 日常质量门禁、候选 tarball 验证，以及独立站点改动的部署调度                     |
+| `release.yml` | `packages/**` 等路径的 `main` push；可手动      | 发布候选验证、Release Please 版本 / GitHub Release，以及 npm Trusted Publishing |
+| `pages.yml`   | CI 确认独立站点改动，或 Release 成功发布 npm 后 | 构建并部署调用方同一提交的 GitHub Pages                                         |
 
 最低 Node 版本任务先在 Node 24 构建发布包，再切换到声明的 Node 22.13.0，
 导入各包构建产物并构建 Vanilla、Vue 和 React 示例。tsdown 仅是构建工具，
@@ -22,7 +21,7 @@
 
 ## 版本策略
 
-五个 npm 包（Analyzer、Core、ESLint、MCP、Vite）独立按 SemVer 升版；一次 Release PR 汇总本批需要发布的包。
+四个 npm 包（Analyzer、Core、ESLint、Vite）独立按 SemVer 升版；一次 Release PR 汇总本批需要发布的包。
 不使用 `linked-versions`，也不要求无改动、无依赖影响的包陪同发布。
 
 - 自身修复或功能按 `fix` / `feat` 生成版本；不兼容变更必须使用 `!` 或 `BREAKING CHANGE`
@@ -81,18 +80,6 @@ npm 是否发版继续由 Release Please 根据组件范围与 Conventional Comm
   使用 `fix` / `feat` 等正确发版前缀，不能靠 `docs` 前缀绕过既有版本约定。
 - Pages 仍只接受复用调用；CI 和 Release 分别负责各自的条件与权限，不恢复无门禁的独立部署。
 
-## Codex 插件市场
-
-- `pnpm plugins:build` 生成 `dist/codex-marketplace/`，包含市场清单、Codex 插件、两份 Skill、
-  MCP 配置与 Stop Hook。只支持 Codex，不生成其他宿主插件。
-- `plugin-marketplace.yml` 验证插件测试并构建；`release.yml` 在 npm 发布成功后也构建并发布市场。
-  两个入口共享 `plugin-marketplace` 并发组，避免同时写分支。手动市场发布仅允许 `main`。
-- 发布脚本先核实插件指定的 MCP 版本已在 npm 发布。检查失败时保留现有市场分支，
-  不发布无法安装的快照。完成 npm 发布后，可从 `main` 手动重跑市场工作流。
-- CI 使用 `GITHUB_TOKEN` 将生成物 force-push 到 `plugin-marketplace`；该分支只存快照，
-  不直接编辑。插件和 Skill 源码统一维护在 `main`，生成物不提交到该分支。
-- 用户从该分支添加市场并安装插件；使用方式见 [插件 README](../plugins/ai-i18n/README.md)。
-
 ## Release PR 的 CI 审批
 
 Release Please 当前使用仓库内置的 `GITHUB_TOKEN` 创建和更新版本 PR。GitHub 会让这类 PR 的
@@ -116,13 +103,7 @@ PAT 或 GitHub App，也不向版本提交添加 `[skip ci]`；若将来需要�
 `Release` 使用 `workflow_dispatch`，选择 `main` 并填写 `publish_paths`，例如：
 
 ```json
-[
-  "packages/analyzer",
-  "packages/core",
-  "packages/eslint",
-  "packages/mcp",
-  "packages/vite"
-]
+["packages/analyzer", "packages/core", "packages/eslint", "packages/vite"]
 ```
 
 会跳过 Release Please，在验证通过后按当前 `package.json` 版本直接 publish。工作流会拒绝
@@ -134,7 +115,7 @@ PAT 或 GitHub App，也不向版本提交添加 `[skip ci]`；若将来需要�
 
 ## 约定
 
-- 五个 npm 包的 Trusted Publisher workflow 文件名保持为 `release.yml`。
+- 四个 npm 包的 Trusted Publisher workflow 文件名保持为 `release.yml`。
 - 发布校验脚本使用根 workspace 锁定的 `tsx` 执行，并纳入根 `tsc` 检查。CI 必须先完成
   `pnpm install --frozen-lockfile`，再通过 `pnpm exec tsx` 调用，不使用临时下载的 runner。
 - 发布包之间统一使用 `workspace:*`，`pnpm pack` 后必须是当前 workspace 版本的

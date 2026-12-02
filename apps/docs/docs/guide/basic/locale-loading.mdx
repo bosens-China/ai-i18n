@@ -1,109 +1,57 @@
 ---
 title: 语言分包与按需加载
-description: 按 locale 加载语言资源，并用 loading 配置预加载提示
+description: 自动拆包、自定义 splitChunk 分包路径，以及切换语言与页面加载时的 loading 状态
 ---
 
-每个目标 locale 都生成独立的 Vite chunk；未提前加载的语言会在首次 `setLang()` 时按需加载。
-`loading` 配置用于添加预加载或预获取提示，文件范围的资源包也会随使用它的模块按需加载。
+生产构建时，目标语言会自动拆分为按需加载的 JSON 分包：首屏与多文件共用的词进入 `common.json`，异步懒加载模块独有的词进入各自的分包。业务代码无需手写加载逻辑，进入对应页面时自动按需拉取并缓存；源语言不产生任何译文请求。
 
-## 配置分包策略
+## 自定义拆包路径（`splitChunk`）
+
+可以通过 `splitChunk` 函数按文件路径、key 或译文自定义输出路径（关闭拆包时传 `splitChunk: false`）：
 
 ```ts title="ai-i18n.config.ts"
-// vite.config.ts
 import { defineConfig } from '@ai-i18n/vite/config';
 
 export default defineConfig({
-  sourceLang: 'zh-CN', // source locale 同步可用，不生成独立语言 chunk
-  // value 是语言标识，label 是界面中的展示名称。
+  sourceLang: 'zh-CN',
   locales: [
     { value: 'zh-CN', label: '中文' },
     { value: 'en-US', label: 'English' },
-    { value: 'ja-JP', label: '日本語' },
-    { value: 'fr-FR', label: 'Français' },
   ],
+  splitChunk({ files }) {
+    if (files.length > 1) return 'common';
+    if (files[0]?.startsWith('src/pages/order/')) return 'pages/order';
+    return 'common';
+  },
   loading: {
-    // 声明语言资源的加载提示
-    preload: ['en-US'], // 通过 modulepreload 尽早准备
-    prefetch: ['ja-JP'], // 通过 prefetch 低优先级缓存
+    preload: ['en-US'],
   },
 });
 ```
 
-| 语言    | 加载方式                                                                   |
-| ------- | -------------------------------------------------------------------------- |
-| `zh-CN` | source locale，不生成语言 chunk                                            |
-| `en-US` | 通过 `modulepreload` 尽早准备；非 source 的 `defaultLang` 也会自动 preload |
-| `ja-JP` | 通过 `prefetch` 提示浏览器低优先级缓存                                     |
-| `fr-FR` | 首次调用 `setLang('fr-FR')` 时加载                                         |
+上述配置会输出 `dist/locales/en-US/common.json` 与 `dist/locales/en-US/pages/order.json`。`loading` 用于配置 `preload` / `prefetch` 资源提示。
 
-`modulepreload` 与 `prefetch` 都是浏览器调度提示，不保证资源在某个时刻已经完成下载。
+## 显示加载状态（`LangLoadState`）
 
-如果 `defaultLang` 保持 source，省略 `loading` 即可让目标语言在切换时加载：
+无论是调用 `setLang()` 切换语言，还是在目标语言下首次进入异步页面加载对应分包，Runtime 都会通过 `LangLoadState` 暴露 `idle` / `loading` / `error` 状态，方便界面展示加载动画或骨架屏：
 
-```ts title="ai-i18n.config.ts"
-import { defineConfig } from '@ai-i18n/vite/config';
-
-export default defineConfig({
-  sourceLang: 'zh-CN', // 默认语言保持 source
-  locales, // 复用上方完整语言列表
-});
-```
-
-省略 `loading`、`false`、`true` 或空对象都使用默认按需策略。
-需要提示浏览器提前准备某些语言时，传入包含 `preload` / `prefetch` 的配置对象。
-
-## 显示切换中的加载状态
-
-`setLang()` 返回 Promise。目标语言 chunk 尚未加载时，它会等待资源完成；成功后才切换语言
-并通知订阅者更新。Runtime 同时维护共享状态。Vue adapter 统一维护响应式 revision；
-Composition 组件通过 `useI18n()` 读取共享 Ref，纯 Options 组件通过 `i18nComputed()`
-读取已解包状态。React 组件通过 `useI18n()` 订阅，Vanilla JS 通过 `subscribe()` 订阅。
-
-所有框架都使用相同的流程：切换时禁用入口，显示 `loading` 的目标语言；失败时显示 `error`，并保留
-当前语言。仅在需要记录、重试或跳转等业务动作时处理 `setLang()` 的 rejected Promise：
+| 框架                | 读取状态与更新界面的方式                                                   |
+| ------------------- | -------------------------------------------------------------------------- |
+| Vue Composition API | 从 `useI18n()` 读取 `isLangLoading`、`langLoadState` 与 `setLang`。        |
+| Vue Options API     | 将 `i18nComputed()` 展开到根 `computed`，并在 `methods` 中调用 `setLang`。 |
+| React               | 从 `useI18n()` 读取相同字段并在组件中渲染。                                |
+| Vanilla JS          | 通过 `getLangLoadState()` 读取快照，并配合 `subscribe()` 订阅变化。        |
 
 ```ts
 async function switchLanguage(value: string) {
   try {
     await setLang(value);
   } catch {
-    // 通用错误状态由界面读取 langLoadState.status。
+    // 通用错误状态可由界面直接读取 langLoadState.status
   }
 }
 ```
 
-| 框架                | 读取状态与更新界面的方式                                                              |
-| ------------------- | ------------------------------------------------------------------------------------- |
-| Vue Composition API | 从 `useI18n()` 读取 `isLangLoading`、`langLoadState` 与 `setLang`。                   |
-| Vue Options API     | 将 `i18nComputed()` 展开到根 `computed`，并在 `methods` 中调用 `setLang`。            |
-| React               | 从 `useI18n()` 读取相同字段并在组件中渲染。                                           |
-| Vanilla JS          | 通过 `getLangLoadState()` 读取快照，并使用 `subscribe()` 在页面或视图销毁时取消订阅。 |
-
-各 API 的签名与完整示例见 [Runtime API](/api/runtime/overview)。
-
-加载失败时，Runtime 会保留当前语言并让 Promise reject。应用可以像上例一样捕获错误，
-执行日志、重试计数等业务动作；只需要通用 UI 时可以直接使用内置状态。
-
-普通 JavaScript / TypeScript 模块如果只需要当前值，可以读取一次快照：
-
-```ts
-import { getLangLoadState } from 'virtual:ai-i18n';
-
-const state = getLangLoadState();
-```
-
-需要持续响应变化时，应像 Vanilla 示例一样配合 `subscribe()` 重新读取。状态的完整类型与
-并发语义见 [`getLangLoadState()`](/api/runtime/functions/get-lang-load-state)。
-
-## 配置规则
-
-- `preload` 与 `prefetch` 只能填写 `locales` 中的目标 locale，不能填写 `sourceLang`。
-- 同一 locale 不能同时出现在两个列表中；同一列表内的重复值会自动去重。
-- 非 source 的 `defaultLang` 会自动按 preload 处理。不要再把它填入 `prefetch`，否则配置会在启动时
-  报错。资源就绪前先渲染 source fallback，加载完成后再通知订阅者更新。
-- 相同 locale 的并发调用会复用同一次底层语言包加载请求，不保证各次 `setLang()` 返回的
-  Promise 引用相等。不同 locale 的并发切换以最后一次调用为准。
-- 缺失或值为 `null` 的译文始终回退到 source 文案。
-
-完整字段类型与边界见
-[`AiI18nLocaleLoadingOptions`](/api/vite/interfaces/ai-i18n-locale-loading-options)。
+- 相同分包的并发请求会自动复用，已加载分包常驻内存缓存，再次切换不再重复请求。
+- 不同语言的并发切换以最后一次调用为准；加载失败时保留原语言。
+- 完整 API 签名见 [Runtime API](/api/runtime/overview)。

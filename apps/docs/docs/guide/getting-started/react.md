@@ -109,7 +109,7 @@ i18n/locales/en-US.json
 i18n/locales/files/
 ```
 
-应提交声明和人工 `*.manual.json`；最终 `locales/` 也可以提交。仓库本地 SQLite 提取索引位于 `node_modules/.cache/ai-i18n/`，不属于项目译文。
+应提交声明、`i18n/locales/*.json` 与人工校准 `*.manual.json`。本地 JSON 提取索引位于 `node_modules/.cache/ai-i18n/`，无需提交 Git。
 完整规则见 [生成文件与 Git](/guide/basic/directory)。
 
 ## 接入 UI 组件库

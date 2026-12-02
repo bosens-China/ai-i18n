@@ -1,12 +1,19 @@
 ---
-title: 异步翻译适配器
-description: 在完整构建或显式扫描时接入自己的翻译服务
+title: 异步翻译适配器（接入 OpenAI 等服务）
+description: 在构建或扫描时通过 adapter 接入 OpenAI 或任意翻译服务，并将结果保存到基础语言 JSON
 ---
 
-在 `ai-i18n.config.ts` 配置可选的 `adapter`。插件把本轮完整活动文案目录交给它；你可以请求翻译 API、读取外部资源，或者返回 `null` 不处理。
+如果不使用 CLI + AI Agent，而是希望在 `vite build` 或 `ai-i18n scan` 时自动调用大模型或翻译接口，只需在 `ai-i18n.config.ts` 中配置 `adapter`。
 
-```ts
+插件会先过滤掉 `<locale>.json` 和 `<locale>.manual.json` 中已有的译文，**只把缺失的词交给 `adapter`**，避免重复花钱翻译。
+
+## 示例：接入 OpenAI 自动补译
+
+```ts title="ai-i18n.config.ts"
+import OpenAI from 'openai';
 import { defineConfig } from '@ai-i18n/vite/config';
+
+const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 export default defineConfig({
   sourceLang: 'zh-CN',
@@ -15,16 +22,40 @@ export default defineConfig({
     { value: 'en-US', label: 'English' },
   ],
   async adapter(catalog) {
-    const translated = await yourTranslationService(catalog.messages);
-    return {
-      'en-US': Object.fromEntries(
-        catalog.messages.map(({ key }) => [key, translated[key] ?? null]),
-      ),
-    };
+    const targetLocale = catalog.locales[0]!;
+    if (catalog.messages.length === 0) return null;
+
+    const input = Object.fromEntries(
+      catalog.messages.map((m) => [
+        m.key,
+        m.comment ? `${m.source}（语境：${m.comment}）` : m.source,
+      ]),
+    );
+
+    const response = await client.chat.completions.create({
+      model: 'gpt-4.1-mini',
+      response_format: { type: 'json_object' },
+      messages: [
+        {
+          role: 'system',
+          content: `Translate JSON values from ${catalog.sourceLang} to ${targetLocale}. Keep keys and placeholders like {{0}} unchanged. Return JSON only.`,
+        },
+        { role: 'user', content: JSON.stringify(input) },
+      ],
+    });
+
+    const translated = JSON.parse(
+      response.choices[0]?.message.content ?? '{}',
+    ) as Record<string, string>;
+
+    return { [targetLocale]: translated };
   },
 });
 ```
 
-目录项包含 `key`、`source`、可选 `comment`、`scope`，文件范围还包含短标识与路径。返回值按目标语言与目录 key 索引，值为字符串或 `null`。省略的 key 或 `null` 表示缺译；空字符串是有效译文。未知语言、未知 key、非法值或模板占位符不一致会使本轮失败。
+## 工作方式
 
-适配器只在 Build 和显式 MCP 扫描中调用，不在 Dev 自动运行。返回值不会被插件持久化为下一轮输入；如需复用外部结果，请自行存入你的服务。人工 `*.manual.json` 值始终优先。线上修改外部资源后需重新构建和部署；浏览器运行时不会自动从服务端覆盖资源。
+- 每个存在缺译的目标语言调用一次 `adapter(catalog)`，`catalog.locales` 仅含当前目标语言，`catalog.messages` 包含 `key`、`source`、可选 `comment` 和引用文件列表 `files`。
+- 返回值按语言与 key 索引，值为字符串或 `null`；空字符串是有效译文。插件会校验 key、语言与模板占位符（如 `{{0}}`）。
+- 新译文会自动写回 `i18n/locales/<locale>.json` 供后续复用，**绝不会覆盖**人工校准文件 `<locale>.manual.json`。
+- 如果你想在生产构建输出前从服务器拉取最新译文覆盖最终产物，见[接入外部翻译服务](/guide/advanced/remote-translations)。

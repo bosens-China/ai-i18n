@@ -1,0 +1,4 @@
+interface:
+  display_name: "使用 ai-i18n CLI"
+  short_description: "通过内置 CLI 扫描、查询、补全与校验指定 Vite 应用的翻译"
+  default_prompt: "使用 $use-ai-i18n-cli 扫描并补齐指定 Vite 应用的缺失翻译；应用或目标语言不明确时先询问我。"

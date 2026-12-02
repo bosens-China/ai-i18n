@@ -7,11 +7,11 @@
   {
     "type": "file",
     "name": "ai-tools",
-    "label": "AI Agent 接入"
+    "label": "CLI 与 AI Agent"
   },
   {
     "type": "file",
     "name": "extraction-index",
-    "label": "仓库提取索引"
+    "label": "本地提取索引"
   }
 ]

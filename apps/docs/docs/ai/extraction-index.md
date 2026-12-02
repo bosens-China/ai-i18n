@@ -1,8 +1,8 @@
 ---
-title: 仓库提取索引
-description: 了解内置 SQLite 的用途和可重建边界
+title: 本地提取索引
+description: 了解纯 JSON 提取缓存的用途与可重建边界
 ---
 
-ai-i18n 使用 Node.js 22.13+ 的 `node:sqlite` 保存当前工作树的提取索引，默认位置为仓库根的 `node_modules/.cache/ai-i18n/extracted.sqlite`。它只记录源码中活动的文案身份，不保存翻译结果。完整 Build 或显式 MCP 扫描会重建它；数据库丢失后再次扫描即可恢复。
+ai-i18n 在仓库根的 `node_modules/.cache/ai-i18n/<app-hash>.json` 中保存当前工作树的提取索引，每个 Vite 应用各自一个独立 JSON 文件，不需要数据库或额外运行依赖。
 
-翻译结果分为可提交的人工输入 `i18n/locales/*.manual.json` 和本轮生成的最终 `i18n/locales/*.json`。适配器结果只在本轮生效。不要编辑或提交 SQLite 文件；团队和 CI 通过源码、人工文件以及构建过程协作。
+索引只记录源码中活动的文案位置映射（`key -> ["relativePath:line:column"]`），用于 CLI 定位、缺译追踪和构建拆包，不保存译文内容。执行 `vite build` 或 `ai-i18n scan` 会自动重建该文件；无需提交到 Git，删除后再次扫描即可恢复。

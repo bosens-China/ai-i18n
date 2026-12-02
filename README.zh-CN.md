@@ -2,9 +2,11 @@
 
 <h1 align="center">ai-i18n</h1>
 
+<p align="center">面向 Vite 8 浏览器应用的轻量原文国际化插件。</p>
+
 <p align="center"><a href="./README.md">English</a> · <a href="https://bosens-china.github.io/ai-i18n/">文档</a> · <a href="./LICENSE">MIT License</a></p>
 
-ai-i18n 为 Vite 8 浏览器应用提供基于原文的翻译。完整构建或显式 MCP 扫描提取 `t()` 文案并生成精简语言 JSON，支持 Vanilla、Vue 和 React。最低 Node.js 版本为 **22.13.0**；本地提取索引使用内置 `node:sqlite`。
+ai-i18n 在 Build 或 `ai-i18n scan` 阶段提取源码中的 `t()` 文案，以极简 `key -> value` JSON 管理基础译文与人工校准，并在生产构建时自动或按 `splitChunk` 按需拆包。支持 Vanilla、Vue 3 和 React 18+（要求 Vite 8+、Node.js **22.12.0+**）。
 
 ```ts
 // ai-i18n.config.ts
@@ -30,11 +32,13 @@ export default defineConfig({ plugins: [aiI18n()] });
 ```ts
 import { t } from 'virtual:ai-i18n';
 
-t('保存'); // 默认全局
-t('保存', { comment: '按钮' }); // 独立的全局身份
-t('保存', { scope: 'file' }); // 当前文件，缺译回退全局
+t('保存'); // 全局 key
+t('保存', { comment: '按钮' }); // 带语境注解的独立 key：保存#按钮
 ```
 
-人工译文写入 `i18n/locales/*.manual.json`；生成的 `i18n/locales/*.json` 只有 key→value，可按需提交 Git。可选异步 `adapter` 在每次完整构建或显式扫描时取得全量文案，自行调用翻译服务，结果不会被插件缓存。Dev 只加载已有资源，不调用适配器。
+- **两份极简 JSON**：`i18n/locales/<locale>.json`（基础译文与过滤基线）+ `i18n/locales/<locale>.manual.json`（人工校准，优先级最高）。
+- **轻量 Dev**：内存中实时合并两份 JSON，修改即热更新；Dev 不扫全盘、不调适配器、不拆包。
+- **生产拆包**：Build 合并为唯一产物输出到 `dist/locales/`，支持默认拆包与自定义 `splitChunk`，业务代码零侵入按需加载。
+- **内置 CLI**：提供 `ai-i18n scan | list | set | remove | check | prune`（支持 `--json`），开发者、CI 与 AI Agent Skill 共用。
 
-`@ai-i18n/mcp` 可扫描、查看缺译并写入人工值。接入步骤见[快速上手](https://bosens-china.github.io/ai-i18n/guide/getting-started/vanilla)，文件规则见[生成文件与 Git](https://bosens-china.github.io/ai-i18n/guide/basic/directory)。
+接入步骤见[快速上手](https://bosens-china.github.io/ai-i18n/guide/getting-started/vanilla)，文件说明见[生成文件与 Git](https://bosens-china.github.io/ai-i18n/guide/basic/directory)。

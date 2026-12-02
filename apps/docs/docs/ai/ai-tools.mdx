@@ -1,18 +1,41 @@
 ---
-title: AI Agent 接入
-description: 让 Agent 显式扫描、补齐并确认人工译文
+title: CLI 与 AI Agent
+description: 使用内置 ai-i18n CLI 扫描、补译、校验和清理语言文件，并搭配 Agent Skill 使用
 ---
 
-ai-i18n 提供 `@ai-i18n/mcp` 和两份 Agent Skill：`integrate-ai-i18n` 用于项目接入，`use-ai-i18n-mcp` 用于扫描与补译。Codex 可通过项目插件安装它们；其他 Agent 可单独配置 MCP 和 Skill。
+`@ai-i18n/vite` 内置了 `ai-i18n` 命令行工具，无需额外安装独立服务器，既适合开发者本地执行和 CI 门禁，也可以直接配合 Agent Skill（`integrate-ai-i18n`、`use-ai-i18n-cli`）让 AI 完成补译。
 
-在目标 Vite 应用安装 `@ai-i18n/vite` 和 `@ai-i18n/mcp` 后，给 Agent 一个明确任务，例如：
+## 常用命令
 
-> 扫描这个 Vite 应用，列出缺少的英文译文；给出建议后把我确认的译文写入人工文件。不要覆盖已有人工译文。
+在应用根目录执行（所有命令均支持 `--config <file>` 与 `--json`）：
 
-Agent 会找到目标应用，执行完整扫描、列出缺译，再按你的要求写入人工译文。写入 `*.manual.json` 后，需要重新扫描或构建才能更新最终 `locales/` 资源。
+```sh
+# 1. 全量扫描源码入口，更新本地提取索引并运行可选 adapter
+pnpm exec ai-i18n scan
 
-文件范围的 key 包含短文件标识，不用完整路径做资源 key。Agent 应编辑人工译文输入，不直接修改生成的 `locales/*.json`。适配器只在完整扫描和构建时调用；Agent 也可以把你确认的译文保存为人工值。
+# 2. 列出英文缺失的文案及源码位置
+pnpm exec ai-i18n list --locale en-US --missing
 
-在 monorepo 中，先指定一个目标应用；不同应用各自拥有资源目录。Agent 可以分批列出缺译。未知 key、语言、占位符不匹配，以及未经允许覆盖已有人工值，都会被拒绝。
+# 3. 写入单条或批量基础译文（写入 i18n/locales/en-US.json）
+pnpm exec ai-i18n set --locale en-US --key "保存" --value "Save"
+pnpm exec ai-i18n set --locale en-US --input translations.json
 
-Codex 插件安装与版本选择以仓库当前插件清单为准；安装插件不会升级应用的 npm 依赖。应用集成方式见[快速上手](/guide/getting-started/vanilla)与[生成文件与 Git](/guide/basic/directory)。
+# 4. 仅在需要人工校准覆盖时显式加 --manual（写入 en-US.manual.json）
+pnpm exec ai-i18n set --locale en-US --key "保存" --value "Save now" --manual
+
+# 5. 移除指定 key
+pnpm exec ai-i18n remove --locale en-US --key "旧文案"
+
+# 6. CI 门禁：检查缺译与占位符一致性
+pnpm exec ai-i18n check
+
+# 7. 显式清理源码中已不再使用的旧 key（可先 --dry-run 预览）
+pnpm exec ai-i18n prune --dry-run
+```
+
+## 写入与安全规则
+
+- `set` 和 `remove` 默认操作基础译文文件 `i18n/locales/<locale>.json`；只有显式传入 `--manual` 时才会修改人工校准文件 `<locale>.manual.json`。
+- 修改目标层中已有的不同译文需要显式传入 `--overwrite`。
+- `set` 会校验整个批次的占位符一致性；存在未知 key、非法语言或占位符不匹配时会拒绝整个写入。
+- 保存 JSON 后，正在运行的 Vite Dev 服务器会自动热更新页面，无需重新构建。
