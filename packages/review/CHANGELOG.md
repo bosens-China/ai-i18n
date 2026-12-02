@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.1](https://github.com/bosens-China/ai-i18n/compare/review-v1.0.0...review-v1.0.1) (2026-12-02)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-i18n/vite bumped to 4.0.0
+
 ## 1.0.0 (2026-12-02)
 
 
