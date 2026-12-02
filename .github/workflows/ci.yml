@@ -36,7 +36,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm test
-      # Release Please PR 中会出现 npm 尚未发布的新版本；仅验证这些候选 tarball。
+      # 首发包升版前验证本地 workspace，升版后验证 npm 发布候选。
       - run: pnpm release:verify
       - name: Detect standalone Pages changes
         id: pages_changes

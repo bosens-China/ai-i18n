@@ -26,13 +26,14 @@
 
 - 自身修复或功能按 `fix` / `feat` 生成版本；不兼容变更必须使用 `!` 或 `BREAKING CHANGE`
   明确表达，并说明迁移影响。
-- 本次去锁移除了 Core 的公开 `withFileLock` 导出，替换为仅进程内排序的 `withFileQueue`；发布提交必须标记不兼容变更，调用方不能再依赖跨进程互斥。
+- Core 移除了公开的 `withFileLock`，属于不兼容变更。CLI、Review 和适配器在 Vite 内部共用译文写入锁。
 - `node-workspace` 维护内部依赖联动；底层版本变化时，为受影响消费包生成依赖更新与版本。
   消费包的公开 API 若也不兼容，必须单独标记 breaking change，不能用自动依赖更新的 patch
   代替其 major 升版。独立发布的包可能版本不同，不能以版本号相同代替兼容性验证。
 - 保留 `workspace:*`，打包后为精确内部依赖；用户只管理直接依赖，不手工对齐整套版本。
 - 稳定版发布到 `latest`，显式预发布才使用 `alpha` 等标签。旧 alpha 记录保留，首次正式版
   发布后由新稳定版本更新 `latest`。
+- 待首发的包在 `release-please-config.json` 登记，`package.json` 使用占位版本 `0.0.0`。Release Please 在首次版本 PR 中写入正式版本和 manifest 记录。
 
 本次 Vite 接入也属于不兼容变更：业务配置移入 `ai-i18n.config.ts`，`aiI18n()` 仅接受 `configFile`；相对目录基准改为独立配置所在目录。发布时明确要求迁移并保留原翻译路径，不能仅以 patch 发布。
 
@@ -44,12 +45,12 @@
    某个包的 Release PR。
 2. Linux runner 执行 `pnpm check` / `pnpm test`。Turbo 依据 workspace 依赖图安排发布包构建与
    检查；它不负责版本号和发布决策。
-3. Linux 门禁随后只选择 npm 上尚不存在的当前版本：普通功能提交尚未经过 Release Please
-   版本提升时不会误报；Release PR 与其合并提交则会打包全部候选版本，在空 pnpm workspace
+3. `pnpm release:verify` 在存在待升版首发包时，从同一工作区打包并验证各公开包。正式发布候选
+   只包含 npm 尚无的非占位版本。Release PR 与其合并提交验证候选包时，在空 pnpm workspace
    中用本批 tarball 覆盖候选依赖，其余内部依赖从真实 npm registry 解析，并实际导入公开入口。
    验证后的 tarball、包路径和依赖优先顺序上传为保留一天的 workflow artifact。
-4. Release Please 等待发布候选门禁；通过后才创建或更新 Release PR、tag 和 GitHub
-   Release，禁止先打 tag 再测。没有待发布版本时 Linux 门禁不上传空 artifact。
+4. Release Please 等待发布候选门禁，通过后创建或更新 Release PR、tag 和 GitHub
+   Release。待首发包在升版前由普通 CI 的工作区打包验证覆盖，升版后进入候选门禁。没有待发布版本时不上传 artifact。
 5. 仅当本次确实创建 Release（或手动补发）时，最终发布 job 才下载已验证 artifact，并按
    Release Please 返回的 `paths_released` 选择包。它不重新构建或打包，不 checkout 仓库、
    不安装项目依赖，也不使用 `NODE_AUTH_TOKEN`，只由 npm CLI 按依赖拓扑通过 OIDC Trusted
@@ -98,6 +99,8 @@ PAT 或 GitHub App，也不向版本提交添加 `[skip ci]`；若将来需要�
 单独评估最小权限 GitHub App。
 
 ## 手动补发
+
+新包进入自动发布前，需要在 npm 有包记录，并为 `release.yml` 配置 Trusted Publisher。维护者可先通过 [npm staged publishing](https://docs.npmjs.com/creating-and-publishing-scoped-public-packages/#staged-publishing) 为首次发布的包建立记录。
 
 若 GitHub Release / tag 已创建但 npm 未上传（历史事故或发布步骤中断），在 Actions 里对
 `Release` 使用 `workflow_dispatch`，选择 `main` 并填写 `publish_paths`，例如：

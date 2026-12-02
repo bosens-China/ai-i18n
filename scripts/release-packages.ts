@@ -45,6 +45,7 @@ interface RootManifest {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RELEASE_CONFIG = path.join(ROOT, 'release-please-config.json');
+const UNRELEASED_VERSION = '0.0.0';
 const SMOKE_IMPORTS: Readonly<Record<string, readonly string[]>> = {
   '@ai-i18n/analyzer': ['@ai-i18n/analyzer', '@ai-i18n/analyzer/vue'],
   '@ai-i18n/core': [
@@ -250,7 +251,9 @@ function verifyEntries(entries: readonly PackageEntry[]): void {
 }
 
 function selectPackages(publishPaths?: string): WorkspacePackage[] {
-  const packages = releasePackages();
+  const packages = releasePackages().filter(
+    ({ manifest }) => manifest.version !== UNRELEASED_VERSION,
+  );
   if (publishPaths === undefined) {
     return packages.filter(({ manifest }) => !isPublished(manifest));
   }
@@ -307,11 +310,20 @@ function preparePackages(directory: string, publishPaths?: string): void {
   writePublishManifest(entries, packages, directory);
 }
 
-function verifyUnpublished(): void {
+function verifyReleasePackages(): void {
   const temporary = mkdtempSync(path.join(os.tmpdir(), 'ai-i18n-pack-'));
   try {
     const packDirectory = path.join(temporary, 'tarballs');
-    preparePackages(packDirectory);
+    const packages = releasePackages();
+    // 首发包等待 Release Please 升版；在此之前也要安装实物包验证当前 workspace。
+    if (
+      packages.some(({ manifest }) => manifest.version === UNRELEASED_VERSION)
+    ) {
+      mkdirSync(packDirectory);
+      verifyEntries(packPackages(packages, packDirectory));
+    } else {
+      preparePackages(packDirectory);
+    }
   } finally {
     rmSync(temporary, { force: true, recursive: true });
   }
@@ -320,14 +332,11 @@ function verifyUnpublished(): void {
 function main(): void {
   const [command, argument, publishPaths] = process.argv.slice(2);
   if (command === 'verify') {
-    verifyUnpublished();
+    verifyReleasePackages();
     return;
   }
   if (command === 'validate-paths' && argument) {
-    parsePublishPaths(
-      argument,
-      releasePackages().map(({ relativePath }) => relativePath),
-    );
+    selectPackages(argument);
     return;
   }
   if (command === 'prepare-dir' && argument) {
