@@ -1,6 +1,18 @@
 import { expect, it } from 'vitest';
 import { normalizeOptions } from '../src/plugin-utils';
 
+it.each([
+  ['en-US', 'en-us'],
+  ['en-US', 'en-us.MANUAL'],
+  ['en-us.Manual', 'en-US'],
+])('rejects overlapping locale files for %s and %s', (a, b) => {
+  expect(() =>
+    normalizeOptions({
+      locales: ['zh-CN', a, b].map((value) => ({ value, label: value })),
+    }),
+  ).toThrow(/file paths/u);
+});
+
 it('provides default languages, persistence and loading hints', () => {
   const options = normalizeOptions({});
   expect(options).toMatchObject({

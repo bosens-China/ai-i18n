@@ -5,6 +5,7 @@ import {
   type TranslationAutoImports,
 } from '@ai-i18n/analyzer';
 import { normalizePath } from 'vite';
+import { localePath } from './file-store-paths.js';
 import type { AiI18nLocaleLoadingOptions } from './options.js';
 import type { NormalizedAiI18nOptions } from './project-state.js';
 import type { SourceExtraction, TranslationHookBinding } from './extractor.js';
@@ -66,13 +67,14 @@ export function normalizeOptions(options: {
       ),
     );
   }
+  // 按实际编码后的文件名比较，两层在大小写不敏感的文件系统上也必须唯一。
+  const paths = [...values].flatMap((locale) =>
+    [false, true].map((manual) => localePath('', locale, manual).toLowerCase()),
+  );
   if (
+    new Set(paths).size !== paths.length ||
     [...values].some(
-      (value) =>
-        !value.trim() ||
-        value === '.' ||
-        value === '..' ||
-        values.has(`${value}.manual`),
+      (value) => !value.trim() || value === '.' || value === '..',
     )
   ) {
     throw new Error(
