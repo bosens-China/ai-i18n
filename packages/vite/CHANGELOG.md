@@ -1,5 +1,34 @@
 # @ai-i18n/vite
 
+## [4.1.0](https://github.com/bosens-China/ai-i18n/compare/vite-v4.0.0...vite-v4.1.0) (2026-12-14)
+
+
+### Features
+
+* **analyzer:** migrate from deprecated yuku-analyzer to unified yuku ([9306acc](https://github.com/bosens-China/ai-i18n/commit/9306accf79ec1676bfdf0c22f7b30cbec7accbbd))
+* **cli,skills:** add list --unused, gitignore warning, and sync docs ([48f8fac](https://github.com/bosens-China/ai-i18n/commit/48f8fac2b3cb0a1b0d1a7f4795fd0b1faf8d5f3f))
+* **vite,eslint,review:** improve onboarding DX, dev dts generation, vitest config loading, and diagnostics ([9ac1a75](https://github.com/bosens-China/ai-i18n/commit/9ac1a758db6a3c7016d3d2edb4eaad8362a4d621))
+* **vite:** content-hash built locale packets ([a54ded2](https://github.com/bosens-China/ai-i18n/commit/a54ded2511940a6e40e2d4442c5dd0fcb9e3f0e7))
+* **vite:** defer locale activation past code-splitting, auto-detect vitest framework, and default HTML content attr ([e332f17](https://github.com/bosens-China/ai-i18n/commit/e332f17de8485794127a9a7b8c58a075c8083c65))
+
+
+### Bug Fixes
+
+* **vite:** fix P0 AST/HTML/SSR bugs and optimize Vite 8 plugin & build pipeline ([aceeebf](https://github.com/bosens-China/ai-i18n/commit/aceeebfb56be345cf85ad780071ec9f02ab6092c))
+
+
+### Performance Improvements
+
+* **vite,cli:** fix scan @vite-ignore/symlink bugs and parallelize scan & adapters ([ab241cb](https://github.com/bosens-China/ai-i18n/commit/ab241cb073e85067ff8db8439828cf3a8711d666))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-i18n/analyzer bumped to 2.1.0
+    * @ai-i18n/core bumped to 3.0.1
+
 ## [4.0.0](https://github.com/bosens-China/ai-i18n/compare/vite-v3.0.0...vite-v4.0.0) (2026-12-02)
 
 

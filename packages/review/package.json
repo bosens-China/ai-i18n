@@ -1,6 +1,6 @@
 {
   "name": "@ai-i18n/review",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Standalone translation review page for the ai-i18n Vite dev server.",
   "keywords": [
     "ai-i18n",
