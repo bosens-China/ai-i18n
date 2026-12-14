@@ -1,45 +1,47 @@
-<p align="center"><img src="./apps/docs/docs/public/logo.svg" alt="ai-i18n logo" height="160" /></p>
+# ai-i18n
 
-<h1 align="center">ai-i18n</h1>
+[English](./README.md) · [MIT License](./LICENSE)
 
-<p align="center">面向 Vite 8 浏览器应用的轻量原文国际化插件。</p>
+面向 Vite 8+ 浏览器应用的 AI-Agent-first 国际化工具集（支持 Vanilla、Vue 3、React 18+，要求 Node.js `20.19+` 或 `22.12+`）。
 
-<p align="center"><a href="./README.md">English</a> · <a href="https://bosens-china.github.io/ai-i18n/">文档</a> · <a href="./LICENSE">MIT License</a></p>
+提取源码中显式的 `t()` 文案，用两份扁平 JSON 管理基础译文与人工校准（`i18n/locales/<locale>.json` + `<locale>.manual.json`），生产构建自动按需拆包；接入、扫描、补译与质检均可通过内置 Agent Skill 交给 AI Agent 完成。
 
-ai-i18n 在 Build 或 Agent Skill 扫描阶段提取源码中的 `t()` 文案，以极简 `key -> value` JSON 管理基础译文与人工校准，并在生产构建时自动或按 `splitChunk` 按需拆包。支持 Vanilla、Vue 3 和 React 18+（要求 Vite 8+、Node.js **20.19+（20.x）或 22.12+**）。
+## 安装
 
-```ts
-// ai-i18n.config.ts
-import { defineConfig } from '@ai-i18n/vite/config';
+```bash
+# 1. 安装 Vite 插件（以及可选的 ESLint / Dev 审校包）
+pnpm add @ai-i18n/vite
+pnpm add -D @ai-i18n/eslint-plugin @ai-i18n/review
 
-export default defineConfig({
-  sourceLang: 'zh-CN',
-  locales: [
-    { value: 'zh-CN', label: '中文' },
-    { value: 'en-US', label: 'English' },
-  ],
-});
+# 2. 安装官方 Agent Skill（支持 Codex、Claude Code、Cursor 等）
+npx skills add bosens-China/ai-i18n
 ```
 
-```ts
-// vite.config.ts
-import { defineConfig } from 'vite';
-import { aiI18n } from '@ai-i18n/vite';
+## 直接交给 AI Agent
 
-export default defineConfig({ plugins: [aiI18n()] });
+**接入现有 Vite 应用**（使用 [`integrate-ai-i18n`](./.agents/skills/integrate-ai-i18n/SKILL.md)）：
+
+```text
+使用 integrate-ai-i18n 为当前 Vite 应用接入 ai-i18n。
+源码语言是 zh-CN，需要支持 en-US；保留现有框架插件和配置，完成后验证构建。
 ```
 
-```ts
-import { t } from 'virtual:ai-i18n';
+**扫描并补齐缺译**（使用 [`use-ai-i18n-cli`](./.agents/skills/use-ai-i18n-cli/SKILL.md)）：
 
-t('保存'); // 全局 key
-t('保存', { comment: '按钮' }); // 带语境注解的独立 key：保存#按钮
+```text
+使用 use-ai-i18n-cli 扫描当前应用，补齐缺失的 en-US 基础译文。
+保留已有译文、人工校准和占位符，完成后运行 check 并告诉我修改了哪些文件。
 ```
 
-- **两份极简 JSON**：`i18n/locales/<locale>.json`（基础译文与过滤基线）+ `i18n/locales/<locale>.manual.json`（人工校准，优先级最高）。
-- **轻量 Dev**：内存中实时合并两份 JSON，修改即热更新；Dev 不扫全盘、不调适配器、不拆包。
-- **生产拆包**：Build 合并为唯一产物输出到 `dist/locales/`，支持默认拆包与自定义 `splitChunk`，业务代码零侵入按需加载。
-- **Agent Skill**：让 Agent 查找缺译、补齐文案并检查结果。
-- **可选审校页**：安装 `@ai-i18n/review`，在 Dev 中按源码文件浏览文案并编辑基础译文或人工校准。
+**按需启用 ESLint 或本地审校页**：
 
-接入步骤见[快速上手](https://bosens-china.github.io/ai-i18n/guide/getting-started/vanilla)，文件说明见[生成文件与 Git](https://bosens-china.github.io/ai-i18n/guide/basic/directory)。
+```text
+为当前应用接入 @ai-i18n/eslint-plugin 做静态检查，并配置 @ai-i18n/review 在 Dev 中审校译文。
+```
+
+## 入口索引
+
+- **Agent Skill（权威操作规范）**：[`integrate-ai-i18n`](./.agents/skills/integrate-ai-i18n/SKILL.md)（接入、配置、框架差异、审校） · [`use-ai-i18n-cli`](./.agents/skills/use-ai-i18n-cli/SKILL.md)（扫描、查询、写入、删除、校验）
+- **发布包**：[`@ai-i18n/vite`](./packages/vite/README.md) · [`@ai-i18n/core`](./packages/core/README.md) · [`@ai-i18n/analyzer`](./packages/analyzer/README.md) · [`@ai-i18n/eslint-plugin`](./packages/eslint/README.md) · [`@ai-i18n/review`](./packages/review/README.md)
+- **集成验证示例**：[`examples/`](./examples/README.md)（Vanilla、Vue 3、React 18+）
+- **维护者决策**：[`docs/index.md`](./docs/index.md)

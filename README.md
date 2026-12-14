@@ -1,45 +1,47 @@
-<p align="center"><img src="./apps/docs/docs/public/logo.svg" alt="ai-i18n logo" height="160" /></p>
+# ai-i18n
 
-<h1 align="center">ai-i18n</h1>
+[简体中文](./README.zh-CN.md) · [MIT License](./LICENSE)
 
-<p align="center">Lightweight source-text localization for Vite 8 browser applications.</p>
+AI-Agent-first internationalization toolkit for Vite 8+ browser applications (Vanilla, Vue 3, React 18+; Node.js `20.19+` or `22.12+`).
 
-<p align="center"><a href="./README.zh-CN.md">简体中文</a> · <a href="https://bosens-china.github.io/ai-i18n/">Documentation</a> · <a href="./LICENSE">MIT License</a></p>
+Extract explicit `t()` calls, manage translations in two flat JSON layers (`i18n/locales/<locale>.json` + `<locale>.manual.json`), split production locale chunks automatically, and delegate setup, scanning, translation, and quality checks to your AI Agent via bundled Skills.
 
-ai-i18n extracts explicit `t()` calls during build or an Agent Skill scan, stores flat `key -> value` JSON files, and splits production locale chunks automatically or via `splitChunk`. It supports Vanilla, Vue 3, and React 18+ on Vite 8+ and Node.js **20.19+（20.x）或 22.12+**.
+## Install
 
-```ts
-// ai-i18n.config.ts
-import { defineConfig } from '@ai-i18n/vite/config';
+```bash
+# 1. Install the Vite plugin (and optional ESLint / Dev Review packages)
+pnpm add @ai-i18n/vite
+pnpm add -D @ai-i18n/eslint-plugin @ai-i18n/review
 
-export default defineConfig({
-  sourceLang: 'zh-CN',
-  locales: [
-    { value: 'zh-CN', label: '中文' },
-    { value: 'en-US', label: 'English' },
-  ],
-});
+# 2. Install the official Agent Skills (Codex, Claude Code, Cursor, etc.)
+npx skills add bosens-China/ai-i18n
 ```
 
-```ts
-// vite.config.ts
-import { defineConfig } from 'vite';
-import { aiI18n } from '@ai-i18n/vite';
+## Hand It to Your AI Agent
 
-export default defineConfig({ plugins: [aiI18n()] });
+**Integrate into a Vite app** (uses [`integrate-ai-i18n`](./.agents/skills/integrate-ai-i18n/SKILL.md)):
+
+```text
+Use integrate-ai-i18n to set up ai-i18n in this Vite app.
+Source language is zh-CN and target locale is en-US. Preserve existing framework plugins and verify build.
 ```
 
-```ts
-import { t } from 'virtual:ai-i18n';
+**Scan and translate missing messages** (uses [`use-ai-i18n-cli`](./.agents/skills/use-ai-i18n-cli/SKILL.md)):
 
-t('保存'); // global key
-t('保存', { comment: 'button' }); // disambiguated key: 保存#button
+```text
+Use use-ai-i18n-cli to scan this app, fill in missing en-US base translations,
+preserve manual overrides and placeholders, then run check and report changed files.
 ```
 
-- **Two flat JSON files**: `i18n/locales/<locale>.json` (base translations / filter baseline) and `i18n/locales/<locale>.manual.json` (highest-priority manual calibration).
-- **Fast Dev**: merges both JSON files in memory with instant HMR on edits; no full scans, adapter calls, or chunk splitting in Dev.
-- **Production splitting**: merges manual over base into `dist/locales/` with automatic or custom `splitChunk` and zero-boilerplate lazy loading.
-- **Agent Skills**: ask an Agent to find missing messages, translate them, and verify the result.
-- **Optional review page**: add `@ai-i18n/review` to browse messages by source file and edit base or manual translations in Dev.
+**Add optional static lint or Dev review**:
 
-See the [getting started guide](https://bosens-china.github.io/ai-i18n/guide/getting-started/vanilla) and [file layout](https://bosens-china.github.io/ai-i18n/guide/basic/directory).
+```text
+Add @ai-i18n/eslint-plugin for static i18n checks and @ai-i18n/review for local Dev translation review.
+```
+
+## Where Everything Lives
+
+- **Agent Skills (authoritative guide)**: [`integrate-ai-i18n`](./.agents/skills/integrate-ai-i18n/SKILL.md) (setup, config, frameworks, Review) · [`use-ai-i18n-cli`](./.agents/skills/use-ai-i18n-cli/SKILL.md) (scan, list, set, remove, check)
+- **Packages**: [`@ai-i18n/vite`](./packages/vite/README.md) · [`@ai-i18n/core`](./packages/core/README.md) · [`@ai-i18n/analyzer`](./packages/analyzer/README.md) · [`@ai-i18n/eslint-plugin`](./packages/eslint/README.md) · [`@ai-i18n/review`](./packages/review/README.md)
+- **Integration fixtures**: [`examples/`](./examples/README.md) (Vanilla, Vue 3, React 18+)
+- **Maintainer decisions**: [`docs/index.md`](./docs/index.md)

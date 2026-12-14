@@ -4,13 +4,13 @@
 
 ## 权威顺序
 
-1. [用户文档](../apps/docs/docs/index.md)：公开 API、配置、接入流程与产品行为。
-2. 各 packages/*/README.md：包级安装、运行和开发者配置；Agent 脚本契约以
-   [use-ai-i18n-cli](../.agents/skills/use-ai-i18n-cli/SKILL.md) 与源码为准。
-3. [现行产品决策](./PRD.md)：跨模块的设计原因、边界与内部工作规则。
-4. [发布与 CI](./release.md)：维护者发布流程。
+1. 源码、公开类型与测试：最终行为与导出契约的最高权威。
+2. Agent Skill：[integrate-ai-i18n](../.agents/skills/integrate-ai-i18n/SKILL.md)（接入、配置、框架与审校规范）与 [use-ai-i18n-cli](../.agents/skills/use-ai-i18n-cli/SKILL.md)（Agent 扫描、补译与质检脚本契约）。
+3. 根 [README.md](../README.md) / [README.zh-CN.md](../README.zh-CN.md) 与各 `packages/*/README.md`：人类入口说明与包级简介；[examples/](../examples/README.md) 作为 Vanilla / Vue / React 集成验证夹具保留。
+4. [现行产品决策](./PRD.md)：跨模块的设计原因、边界与内部工作规则。
+5. [发布与 CI](./release.md)：维护者发布流程。
 
-代码、类型、测试和可执行工作流始终优先于说明性文档。
+代码、类型、测试和可执行工作流始终优先于说明性文档。本仓库不再维护独立的人类文档站。
 
 ## 未来计划
 

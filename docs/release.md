@@ -6,17 +6,14 @@
 
 | 工作流        | 触发                                       | 职责                                                                            |
 | ------------- | ------------------------------------------ | ------------------------------------------------------------------------------- |
-| `ci.yml`      | PR、`main` push                            | 日常质量门禁、候选 tarball 验证，以及站点部署调度                               |
+| `ci.yml`      | PR、`main` push                            | 日常质量门禁、最低 Node 版本示例构建与候选 tarball 验证                         |
 | `release.yml` | `packages/**` 等路径的 `main` push；可手动 | 发布候选验证、Release Please 版本 / GitHub Release，以及 npm Trusted Publishing |
-| `pages.yml`   | `main` 的 CI check 通过后                  | 构建并部署调用方同一提交的 GitHub Pages                                         |
 
 最低 Node 版本任务先在 Node 24 构建发布包，再分别切换到 Node 20.19.0 和 22.12.0，
 导入各包构建产物并构建 Vanilla、Vue 和 React 示例。tsdown 仅是构建工具，
 其 Node 要求不改变发布包的运行时兼容承诺。
 
-每次 `main` push（包括 Release Please 的版本提交）都执行 `ci.yml` 的检查，
-检查通过后由 CI 调用 Pages 部署同一提交。发版与站点部署保留各自的权限与工作流文件；
-CI 通过[复用工作流](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)调度站点部署。
+每次 `main` push（包括 Release Please 的版本提交）都执行 `ci.yml` 的检查。本仓库已移除独立文档站与 GitHub Pages 部署工作流。
 
 ## 版本策略
 
@@ -41,7 +38,7 @@ Vite 包移除 `ai-i18n` 命令入口属于不兼容变更；发布时必须使�
 ## 发版流程
 
 1. 影响 `packages/**` 或发布相关配置的提交合并到 `main` 后，`release.yml` 运行。纯文档、
-   Agent Skill 和示例站点提交本身不会触发该 workflow。后续相关路径 push 触发工作流时，
+   Agent Skill 和示例夹具提交本身不会触发该 workflow。后续相关路径 push 触发工作流时，
    Release Please 只处理组件范围内符合发布规则的提交；不要假设先前的纯文档提交会自动进入
    某个包的 Release PR。
 2. Linux runner 执行 `pnpm check` / `pnpm test`。Turbo 依据 workspace 依赖图安排发布包构建与
@@ -58,13 +55,6 @@ Vite 包移除 `ai-i18n` 命令入口属于不兼容变更；发布时必须使�
    不安装项目依赖，也不使用 `NODE_AUTH_TOKEN`，只由 npm CLI 按依赖拓扑通过 OIDC Trusted
    Publishing 上传。
 6. `release-pr` 单独创建或更新下一版 PR。npm 发布只依赖本次 tag 与包验证，下一版 PR 的扫描失败时可单独重跑该任务。
-7. Pages 由 CI 的 `check` 任务独立调度，不等待 npm 发布。
-
-## 站点部署
-
-每次推送到 `main` 后，只要 CI 的 `check` 任务通过，就构建并部署该提交的文档和示例；
-不再按改动文件或 npm 发布结果筛选。PR 不部署，`check` 失败或被取消时也不部署。
-最低 Node 版本任务独立运行，其结果不影响 Pages 调度。Pages 构建或部署失败时可重跑相应任务。
 
 ## Release PR 的 CI 审批
 
@@ -97,9 +87,6 @@ PAT 或 GitHub App，也不向版本提交添加 `[skip ci]`；若将来需要�
 会跳过 Release Please，在验证通过后按当前 `package.json` 版本直接 publish。工作流会拒绝
 非 `main` 分支、空数组、重复路径以及未在 `release-please-config.json` 中登记的包路径；
 不需要新增 Secret 或 GitHub Environment。
-
-手动 npm 补发不会触发 Pages；站点由 main push 的 CI 部署。若站点部署失败，在对应的 CI
-运行中选择 **Re-run failed jobs**，重跑失败的站点任务。
 
 ## 约定
 

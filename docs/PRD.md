@@ -1,6 +1,6 @@
 # ai-i18n 现行产品决策
 
-> 本文记录已确认的跨模块行为与原因。公开接入方式以 `apps/docs` 为准，Skill 脚本契约以 `.agents/skills/use-ai-i18n-cli` 为准。
+> 本文记录已确认的跨模块行为与原因。本仓库采用 AI-Agent-first 定位（不再维护独立人类文档站），接入与配置规范以 `.agents/skills/integrate-ai-i18n` 为准，Skill 脚本契约以 `.agents/skills/use-ai-i18n-cli` 为准，最终行为以源码、公开类型与测试为准。
 
 ## 平台与范围
 
@@ -28,10 +28,10 @@
 - 生产 Build 将 `manual` 覆盖合并到基础层形成唯一最终译文，经可选 `transformLocale({ locale, messages })` 改写后，只将当前构建使用的文案和全局兜底译文输出到 `dist/locales/<locale>/<chunk>.json`。默认自动区分共享 `common` 与异步模块包，支持 `splitChunk: false` 或自定义 `splitChunk({ key, files, value }) => string`；业务代码零侵入按需加载并复用内存缓存。
 - `failOnMissingTranslations` 仅在 Build 检查最终活动译文；Build 默认输出一行简洁覆盖率汇总，详细阶段耗时通过 `DEBUG=ai-i18n` 环境变量在终端输出，不暴露 `diagnostics.performance` / `diagnostics.timing` 配置。
 
-## 配置默认值、CLI、Review 与文档
+## 配置默认值、CLI、Review 与 Skill
 
 - `vite.config.ts` 中 `aiI18n()` 仅接受 `{ configFile? }`，业务配置集中在应用的 `ai-i18n.config.*`。默认值：`sourceLang: 'zh-CN'`、`locales: [{ value: 'zh-CN', label: '中文' }, { value: 'en-US', label: 'English' }]`（自定义 `sourceLang` 且省略 `locales` 时回退为仅含该 `sourceLang`）、`persist: true`（键名 `'ai-i18n:lang'`）、`loading` 仅接受 `{ preload?, prefetch? }`。
 - Agent CLI 脚本随 `use-ai-i18n-cli` Skill 分发，使用目标应用安装的 `@ai-i18n/vite` 的版本化内部 Agent 接口；Vite npm 包不再发布命令入口。只保证最新 Skill 与配套的最新 Vite 版本协同工作，不提供旧版本兼容或回退。用户通常通过自然语言交给 Agent 操作。脚本提供 `scan`、`list`、`set`、`remove`、`check` 子命令并支持 `--config` 与 `--json`；`prune` 因无法确定全部生产入口而停用。`set` / `remove` 默认操作基础层，仅显式传 `--manual` 时才操作人工校准层。
 - Review 是独立的可选 Dev 包（`@ai-i18n/review`），提供按文件浏览与编辑基础译文和人工校准的页面，保存后通过 Dev 监听更新。Vite 通过 `@ai-i18n/vite/review-protocol` 提供可供自定义界面使用的服务与 HTTP 中间件；不再向业务页面注入悬浮入口或使用 DOM 文本反推定位。协议与取舍见[审校包与审校协议](prd/review.md)。
-- `.agents/skills/integrate-ai-i18n` 面向 Agent 接入应用，`.agents/skills/use-ai-i18n-cli` 面向 Agent 扫描、补译与校验。Skill 和 CLI 面向 Agent，开发者文档说明如何接入以及如何让 Agent 操作。Skill 主文件保持短小，详细契约放一层 `references/*.md`。
-- 配置文件发现见[配置决策](prd/configuration.md)；示例边界见[演示示例](prd/examples.md)。
+- `.agents/skills/integrate-ai-i18n` 面向 Agent 接入应用，`.agents/skills/use-ai-i18n-cli` 面向 Agent 扫描、补译与校验。已移除独立人类文档站，根 `README.md` / `README.zh-CN.md` 保持约一屏的简洁人类入口，Skill 主文件保持短小，详细契约放一层 `references/*.md` 且完全自包含。
+- 配置文件发现见[配置决策](prd/configuration.md)；示例验证夹具边界见[集成验证示例](prd/examples.md)。

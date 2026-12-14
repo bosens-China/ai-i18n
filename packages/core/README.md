@@ -6,4 +6,4 @@ Runtime。
 一般项目通过 `@ai-i18n/vite` 或框架 binding 间接使用；本包不依赖 Vite、Vue、React 或
 具体 AI SDK。
 
-完整用法见[用户文档](https://bosens-china.github.io/ai-i18n/)。
+完整接入与 Agent Skill 使用说明见 [ai-i18n 仓库](https://github.com/bosens-China/ai-i18n)。

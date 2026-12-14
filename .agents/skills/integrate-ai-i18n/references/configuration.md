@@ -1,6 +1,6 @@
 # Configuration and Migration
 
-Read the target app's installed `@ai-i18n/vite` types and the public [configuration guide](https://bosens-china.github.io/ai-i18n/guide/basic/configuration) before editing. Keep `aiI18n()` once in `vite.config.*` (accepts only `{ configFile? }`) and place business options in a single `ai-i18n.config.*` in the app root. Use `.ts` for a new TypeScript config and preserve the existing supported extension when editing. During Agent translation work, use the target selection documented by `use-ai-i18n-cli`.
+Read the target app's installed `@ai-i18n/vite` types before editing. Keep `aiI18n()` once in `vite.config.*` (accepts only `{ configFile? }`) and place business options in a single `ai-i18n.config.*` in the app root using `defineConfig` from `@ai-i18n/vite/config`. Discovery order in a directory is `ts → mts → cts → js → mjs → cjs`. Use `.ts` for a new TypeScript config and preserve the existing supported extension when editing. `directory`, `dts`, and plugin log paths resolve relative to the config file's directory; `root` defaults to the config directory and must match Vite's resolved root; source locations remain relative to Vite root. During Agent translation work, use the target selection documented by `use-ai-i18n-cli`.
 
 ## Key Options & Defaults
 

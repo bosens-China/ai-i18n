@@ -5,13 +5,13 @@ description: Integrate ai-i18n into a Vite 8 browser app using Vue 3, React 18+,
 
 # Integrate ai-i18n
 
-Read the public [documentation index](https://bosens-china.github.io/ai-i18n/llms.txt), then the relevant framework and configuration pages. Prefer installed types and behavior when published docs lag.
+Read the target app's installed `@ai-i18n/vite` (and `@ai-i18n/core`, if present) TypeScript declarations and the reference files linked below before editing; prefer installed types and runtime behavior as the source of truth.
 
 Inspect the app's `package.json`, `vite.config.*`, `ai-i18n.config.*`, entries, and current imports. Preserve its package manager, framework plugin order, and existing choices. Target Vite 8+. Select one Vite app and its config; ask only if several targets are equally plausible.
 
 Register one `aiI18n()` plugin in `vite.config.*` and keep one `ai-i18n.config.*` in the app root. Default `t('原文')` is global; use `t('原文', { comment: '语境' })` for disambiguation. Do not use file-scoped keys. At runtime, an untranslated commented key may fall back to the matching global translation before source, while Agent checks and build gates still report it as missing.
 
-`i18n/locales/` stores two flat `key -> string` JSON files per target locale: `<locale>.json` (base translations and filter baseline) and `<locale>.manual.json` (highest-priority manual calibration). Build merges `manual` over base into a single production output under `dist/locales/` and splits chunks automatically or via `splitChunk`. Read [configuration and migration](references/configuration.md) before changing storage, hooks, or defaults.
+`i18n/locales/` stores two flat `key -> string` JSON files per target locale: `<locale>.json` (base translations and filter baseline) and `<locale>.manual.json` (highest-priority manual calibration). Build merges `manual` over base into a single production output under `dist/locales/` and splits chunks automatically or via `splitChunk`. Read [configuration and migration](references/configuration.md) before changing storage, hooks, or defaults, and [framework, ESLint, and Vitest setup](references/frameworks.md) for Vanilla, Vue 3, React 18+, `autoImport`, or test wiring.
 
 Dev transforms runtime calls and merges `<locale>.json` + `<locale>.manual.json` in memory with instant HMR on JSON edits. Dev does not run full scans, call `adapter`, or split chunks. Use `use-ai-i18n-cli` and its bundled script for Agent translation work.
 

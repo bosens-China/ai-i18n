@@ -6,9 +6,9 @@
 
 - 内部需求与产品决策：**先读 [`docs/index.md`](./docs/index.md)**，再按索引打开对应文件；现行跨模块决策维护在 [`docs/PRD.md`](./docs/PRD.md)。进行中需求仅在 `docs/work/<feature-name>/` 创建 PRD/TODO；完成后将长期决策回填总 PRD 并删除工作目录。有变化需同步更新索引与正文
 - PRD 文档行数：总 PRD 与进行中需求 PRD 均不得超过 400 个物理行。达到 400 行时使用 `file-line-audit` Skill 审查；超过 400 行必须按主题拆分，不得创建按序号切分的 part 文件。总 PRD 的主题文件放在 `docs/prd/<topic>.md`，根 `docs/PRD.md` 保持索引与跨主题决策；进行中需求使用各自的 `prd/` 子目录
-- `apps/docs`（Rspress）面向应用开发者，以用户如何接入、配置、使用和排障为中心。只介绍用户理解产品行为所需的概念，不暴露 Agent 专用工具字段、执行协议和内部实现细节。
-- `.agents/skills` 面向 AI Agent，以 Agent 如何完成任务为中心。应明确目标选择、默认决策、工具契约、操作与写入边界、用户授权要求、验证步骤和错误恢复，不按面向用户的教程方式铺陈背景知识。
-- 产品行为、接入流程或 CLI 契约变化时，必须同时检查 `apps/docs` 与相关 Skill。两者同步同一事实，但按各自受众重新组织内容，不互相复制：用户文档说明“如何使用”，Skill 说明“Agent 如何执行”。
+- 本仓库采用 AI-Agent-first 定位，不再维护独立的人类文档站。公开接入、配置、运行行为与 CLI 契约以 `.agents/skills/integrate-ai-i18n`、`.agents/skills/use-ai-i18n-cli` 及源码、类型与测试为准；根 `README.md` / `README.zh-CN.md` 仅保持简洁的人类入口说明，`examples/` 作为集成与验证夹具保留。
+- `.agents/skills` 面向 AI Agent，以 Agent 如何完成任务为中心。应明确目标选择、默认决策、工具契约、操作与写入边界、用户授权要求、验证步骤和错误恢复，并保持自包含，不依赖外部文档站。
+- 产品行为、接入流程或 CLI 契约变化时，必须同步检查并更新相关 Skill（`.agents/skills/integrate-ai-i18n`、`.agents/skills/use-ai-i18n-cli`），并在必要时更新根 README 或对应 `packages/*/README.md`。
 - 对外 Skill 的 `SKILL.md` 只保留触发条件、默认决策、核心流程和引用路由；详细契约、框架差异与错误恢复放在由 `SKILL.md` 直接链接的一级 `references/*.md` 中。每条规则只保留一个权威位置，不创建多层引用。
 - 重要模块涵盖测试，但是无关紧要的不需要书写避免测试膨胀，例如文案之类的，测试框架用vitest
 - 测试文件放到当前目录下的test文件夹下

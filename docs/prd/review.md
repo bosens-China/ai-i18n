@@ -1,7 +1,7 @@
 # 审校包与审校协议
 
-面向维护者：为什么翻译审校从 `@ai-i18n/vite` 内置 UI 拆成公开包与协议层。用户接入方式与页面能力见
-[翻译校对](../../apps/docs/docs/guide/basic/translation-review.md)，包级说明见
+面向维护者：为什么翻译审校从 `@ai-i18n/vite` 内置 UI 拆成公开包与协议层。Agent 接入规范与协议细节见
+[Review 参考](../../.agents/skills/integrate-ai-i18n/references/review.md)，包级说明见
 [packages/review/README.md](../../packages/review/README.md)。
 
 ## 分层

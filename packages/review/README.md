@@ -13,7 +13,7 @@ pnpm add -D @ai-i18n/review
 ```
 
 本包依赖 `@ai-i18n/vite`，安装时会一并装上匹配版本。两者按各自 SemVer 独立发版，
-安装前请查看[版本选择与升级](https://bosens-china.github.io/ai-i18n/guide/getting-started/versions)，确认 npm 已上架。
+升级前请查看对应包的 Release Notes。
 
 ## 注册
 
@@ -72,4 +72,5 @@ export const customReview = {
 
 协议默认挂在 `/__ai-i18n/api`，提供 `snapshot`、`scan`、`set`、`remove` 四个接口，
 写请求必须是同源 `application/json`。接口参数、错误码与失败恢复见
-[翻译校对](https://bosens-china.github.io/ai-i18n/guide/basic/translation-review#用自定义界面替代)。
+[Review 协议参考](https://github.com/bosens-China/ai-i18n/blob/main/.agents/skills/integrate-ai-i18n/references/review.md)
+与 `@ai-i18n/core` 导出的类型定义。
