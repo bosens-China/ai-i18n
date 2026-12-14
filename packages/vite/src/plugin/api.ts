@@ -6,12 +6,16 @@ import type {
   ProjectState,
 } from '../state/project-state.js';
 import type { AiI18nOptions } from '../config/options.js';
+import type { LoadedAiI18nConfig } from '../config/loader.js';
 import type { TranslationAdapter } from '../store/translation-adapter.js';
 
 export const AI_I18N_PLUGIN_API = Symbol.for('ai-i18n.vite.plugin-api');
 
-/** 扫描把选定的配置传给使用默认发现规则的 Vite 插件。 */
-export type AiI18nScanConfig = { __aiI18nScanConfigFile?: string };
+/** 扫描把选定的配置（及已预加载结果）传给使用默认发现规则的 Vite 插件。 */
+export type AiI18nScanConfig = {
+  __aiI18nScanConfigFile?: string;
+  __aiI18nScanLoadedConfig?: LoadedAiI18nConfig;
+};
 
 export interface AiI18nPluginApi {
   adapter?: TranslationAdapter;

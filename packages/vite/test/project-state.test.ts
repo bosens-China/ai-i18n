@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ProjectState } from '../src/state/project-state';
 
 const options = {
@@ -101,5 +101,40 @@ describe('ProjectState incremental analysis', () => {
     expect(() => state.snapshot()).toThrow(
       'Message ID "action.submit" is used by both "提交" and "保存"',
     );
+  });
+
+  it('caches extraction by fingerprint and avoids eager Analyzer.link() on leaf updates and batch retain', () => {
+    const state = new ProjectState('/workspace', options);
+    const linkSpy = vi.spyOn(state.analyzer, 'link');
+    const code =
+      "import { t } from 'virtual:ai-i18n'; export function Leaf() { return t('叶子') }";
+    const extraction = {
+      analysisCode: code,
+      mapLocation: (location: { line: number; column: number }) => location,
+    };
+
+    state.update(code, '/workspace/src/Leaf.ts', {
+      sourceCode: code,
+      extraction,
+    });
+    expect(linkSpy).not.toHaveBeenCalled();
+
+    const cached = state.getCachedSource('/workspace/src/Leaf.ts', code);
+    expect(cached?.extraction).toBe(extraction);
+    expect(cached?.result.messages.map((m) => m.id)).toEqual(['叶子']);
+
+    // 批量移除多个无值导出的过期模块时不应触发 O(K) 次 Analyzer.link()。
+    state.update(
+      "import { t } from 'virtual:ai-i18n'; t('A')",
+      '/workspace/src/a.ts',
+    );
+    state.update(
+      "import { t } from 'virtual:ai-i18n'; t('B')",
+      '/workspace/src/b.ts',
+    );
+    state.retain(['/workspace/src/Leaf.ts']);
+    expect(linkSpy).not.toHaveBeenCalled();
+    expect(state.modules.has('src/a.ts')).toBe(false);
+    expect(state.modules.has('src/b.ts')).toBe(false);
   });
 });

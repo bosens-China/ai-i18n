@@ -10,7 +10,6 @@ interface BuildWatchDependencies {
 
 export function createBuildWatchState(dependencies: BuildWatchDependencies) {
   const deletedSources = new Set<string>();
-  const managedChanges = new Set<string>();
   let fullyReconciled = false;
 
   return {
@@ -19,11 +18,7 @@ export function createBuildWatchState(dependencies: BuildWatchDependencies) {
       event: 'create' | 'update' | 'delete',
     ): Promise<void> {
       await dependencies.ready();
-      const store = dependencies.store();
-      if (store.manages(file)) {
-        managedChanges.add(file);
-        return;
-      }
+      if (dependencies.store().manages(file)) return;
       if (event === 'delete' && dependencies.sourcePattern.test(file)) {
         deletedSources.add(file);
       }
@@ -39,10 +34,8 @@ export function createBuildWatchState(dependencies: BuildWatchDependencies) {
       }
 
       const deleted = [...deletedSources];
-      const changed = [...managedChanges];
       deletedSources.clear();
-      managedChanges.clear();
-      if (!deleted.length && !changed.length) return;
+      if (!deleted.length) return;
 
       for (const file of deleted) project.remove(file);
     },

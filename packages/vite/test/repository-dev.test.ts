@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createServer } from 'vite';
 import { expect, test, vi } from 'vitest';
 import { aiI18n } from '../src/plugin/plugin.js';
+import { aiI18nPluginApi } from '../src/plugin/api.js';
 import { aiI18n as aiI18nFromConfig } from '../src/plugin/config-plugin.js';
 import { scanProject } from '../src/scan.js';
 import { ExtractionIndex } from '../src/store/extraction-index.js';
@@ -50,7 +51,13 @@ test('Dev transforms annotated calls without writing extraction data', async () 
     });
     try {
       const transformed = await server.transformRequest('/src/main.ts');
-      expect(transformed?.code).toContain('保存#按钮');
+      expect(transformed?.code).not.toContain('__registerModule');
+      const extracted = aiI18nPluginApi(plugin)!.state().snapshot().extracted[
+        'src/main.ts'
+      ];
+      expect(extracted?.messages.map((message) => message.id)).toEqual([
+        '保存#按钮',
+      ]);
       await expect(
         fs.access(path.join(root, 'i18n', 'extracted')),
       ).rejects.toMatchObject({ code: 'ENOENT' });

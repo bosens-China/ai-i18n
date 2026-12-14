@@ -67,16 +67,24 @@ export function mapResultLocations(
   };
 }
 
-export function fingerprint(
-  code: string,
-  options: NormalizedAiI18nOptions,
-): string {
-  // fingerprint 同时覆盖源码、schema/extractor 版本和语言配置。
-  const config = JSON.stringify({
+export function fingerprintPrefix(options: NormalizedAiI18nOptions): string {
+  // 预计算静态配置前缀，避免每次文件转换重复序列化。
+  return JSON.stringify({
     version: 1,
-    extractor: 'yuku-0.7.3',
+    extractor: 'yuku-analyzer',
     sourceLang: options.sourceLang,
     locales: options.locales.map((locale) => locale.value),
   });
+}
+
+export function fingerprint(
+  code: string,
+  optionsOrPrefix: NormalizedAiI18nOptions | string,
+): string {
+  // fingerprint 同时覆盖源码、schema/extractor 版本和语言配置。
+  const config =
+    typeof optionsOrPrefix === 'string'
+      ? optionsOrPrefix
+      : fingerprintPrefix(optionsOrPrefix);
   return `sha256:${createHash('sha256').update(config).update('\0').update(code).digest('hex')}`;
 }

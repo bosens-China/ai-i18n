@@ -1,7 +1,5 @@
-import type { ModuleMessages } from '@ai-i18n/core';
 import type { AiI18nFramework } from '../framework/framework.js';
 import type { NormalizedAiI18nOptions } from '../state/project-state.js';
-import { AI_I18N_VIRTUAL_MODULE_ID } from '../shared/yuku-analyzer.js';
 import { repositoryRuntimeCode } from '../locale/runtime-code.js';
 
 export function runtimeCode(
@@ -43,25 +41,9 @@ export const getLangs = () => [];
 const idleLangLoadState = Object.freeze({ status: 'idle', targetLang: null, error: null });
 export const getLangLoadState = () => idleLangLoadState;
 export const subscribe = () => () => {};
-export const __translate = (messageId, source) =>
+export const __translate = (_moduleId, _id, source) =>
   formatTemplateMessage(source, []);
-export const __registerModule = () => {};
-export const __unregisterModule = () => {};
+export const __activateModule = () => {};
 ${hook}
-`;
-}
-
-export function registerCode(
-  moduleId: string,
-  messages: ModuleMessages | string,
-): string {
-  return `
-import { __registerModule, __unregisterModule } from ${JSON.stringify(AI_I18N_VIRTUAL_MODULE_ID)};
-const moduleId = ${JSON.stringify(moduleId)};
-__registerModule(moduleId, ${JSON.stringify(messages)});
-if (import.meta.hot) {
-  import.meta.hot.accept();
-  import.meta.hot.dispose(() => __unregisterModule(moduleId));
-}
 `;
 }

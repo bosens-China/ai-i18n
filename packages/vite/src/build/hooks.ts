@@ -18,7 +18,7 @@ import {
   type LocalePlan,
 } from '../locale/output.js';
 import { summarizeRepository } from '../store/repository-coverage.js';
-import { fillRuntimePlan } from '../locale/runtime-code.js';
+import { fillRuntimePlan, RUNTIME_PLAN_RE } from '../locale/runtime-code.js';
 import type { AiI18nOptions } from '../config/options.js';
 
 interface BuildDependencies extends Pick<
@@ -147,8 +147,12 @@ export function createPluginBuildHooks(options: BuildDependencies) {
       if (options.config()?.command === 'build' && this.meta.watchMode)
         await watch.watchChange(id, change.event);
     },
-    renderChunk(code, chunk) {
-      if (plan) return fillRuntimePlan(code, chunk.fileName, plan);
+    renderChunk: {
+      filter: { code: RUNTIME_PLAN_RE },
+      handler(code, chunk) {
+        if (!plan || this.environment.name !== 'client') return null;
+        return fillRuntimePlan(code, chunk.fileName, plan);
+      },
     },
     generateBundle: {
       order: 'post',
@@ -168,6 +172,10 @@ export function createPluginBuildHooks(options: BuildDependencies) {
         );
         timing.stage('输出', 'Emit');
         if (options.summary) timing.summary(translated, total);
+        // 非 watch 构建完成后释放 Analyzer AST 缓存，避免长期驻留内存。
+        if (!this.meta.watchMode) {
+          options.state().reset();
+        }
       },
     },
   };

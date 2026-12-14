@@ -95,7 +95,7 @@ export default defineComponent({ name: 'OptionsPanel' })
     expect(extraction.templateAutoImportCandidates).toEqual(['t']);
   });
 
-  it('inlines explicit Options imports without creating a template bridge', async () => {
+  it('leaves explicit Options imports untouched without creating a template bridge', async () => {
     const source = `<script>
 import { t } from 'virtual:ai-i18n'
 export default {}
@@ -105,15 +105,9 @@ export default {}
       { name: 'vite:vue' },
     ]);
 
-    const result = await transform(
-      source,
-      '/workspace/src/ExplicitOptions.vue',
-    );
-
-    expect(result?.code).not.toContain("from 'virtual:ai-i18n'");
-    expect(result?.code).toContain('const t = __aiI18nPrimaryRuntime.t;');
-    expect(result?.code).not.toContain('__aiI18nTemplateT');
-    expect(result?.code).not.toContain('__registerModule');
+    await expect(
+      transform(source, '/workspace/src/ExplicitOptions.vue'),
+    ).resolves.toBeNull();
   });
 
   it.each([
@@ -215,13 +209,10 @@ export default defineComponent({ name: 'OptionsPanel' })
     );
 
     expect(result?.code).toContain(
-      '<script setup>\nimport * as __aiI18nTemplateRuntime from "virtual:ai-i18n/internal";',
-    );
-    expect(result?.code).toContain(
-      'const __aiI18nTemplateT = __aiI18nTemplateRuntime.t;',
+      '<script setup>\nimport { t as __aiI18nTemplateT } from "virtual:ai-i18n";',
     );
     expect(result?.code).toContain('const t = __aiI18nTemplateT;');
-    expect(result?.code).toContain('__registerModule');
+    expect(result?.code).not.toContain('__registerModule');
     expect(result?.code).not.toContain('register?module=');
 
     const descriptor = parse(result!.code, {
@@ -271,9 +262,9 @@ export default defineComponent({
     }).descriptor;
     const compiled = compileScript(descriptor, { id: 'options-panel' });
 
-    expect(result?.code).toContain('from "virtual:ai-i18n/internal";');
-    expect(result?.code).toMatch(
-      /const t = __aiI18n(?:Primary|Template)Runtime\.t;/,
+    expect(result?.code).toContain('import { t } from "virtual:ai-i18n";');
+    expect(result?.code).toContain(
+      'import { t as __aiI18nTemplateT } from "virtual:ai-i18n";',
     );
     expect(compiled.content).toMatch(/const __returned__ = \{[^}]*\bt\b/);
   });

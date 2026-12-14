@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { parse } from 'parse5';
 import { createI18nRuntime } from '@ai-i18n/core';
-import { html, htmlBridgeCode, transformHtml } from '../src/html/html';
+import {
+  html,
+  htmlBridgeCode,
+  isTransformedHtml,
+  transformHtml,
+} from '../src/html/html';
+import { aiI18nPluginApi } from '../src/plugin/api';
+import { callHook, setupPlugin } from './plugin-test-utils';
 
 describe('HTML extractor', () => {
   it('extracts complete text nodes and whitelisted attributes with escaping', () => {
@@ -100,6 +108,73 @@ describe('HTML extractor', () => {
     ]);
   });
 
+  it('escapes apostrophes in single-quoted attributes and quotes unquoted attributes cleanly', () => {
+    const singleQuoted = transformHtml(
+      `<input placeholder='t("别担心")' />`,
+      '/workspace/index.html',
+      html(),
+      { 别担心: "Don't worry" },
+    );
+    expect(singleQuoted.code).toContain("placeholder='Don&#39;t worry'");
+    const singleDoc = parse(singleQuoted.code);
+    const singleInput = (
+      singleDoc.childNodes[0] as {
+        childNodes: Array<{
+          childNodes?: Array<{
+            tagName?: string;
+            attrs?: Array<{ name: string; value: string }>;
+          }>;
+        }>;
+      }
+    ).childNodes[1]?.childNodes?.find((node) => node.tagName === 'input');
+    expect(
+      singleInput?.attrs?.find((attr) => attr.name === 'placeholder')?.value,
+    ).toBe("Don't worry");
+
+    const unquoted = transformHtml(
+      `<input title=t("提示") />`,
+      '/workspace/index.html',
+      html(),
+      { 提示: "Don't worry" },
+    );
+    expect(unquoted.code).toContain('title="Don&#39;t worry"');
+  });
+
+  it('treats attribute-only transformed HTML as already transformed and keeps ProjectState intact', async () => {
+    const source = `<input placeholder="t('搜索')" />`;
+    const first = transformHtml(source, '/workspace/index.html', html());
+    expect(isTransformedHtml(first.code)).toBe(true);
+
+    const { plugin } = setupPlugin();
+    const firstPass = await callHook<
+      Promise<{ html: string; tags?: unknown[] } | void>
+    >(plugin.transformIndexHtml, source, {
+      filename: '/workspace/index.html',
+    });
+    expect(firstPass && 'html' in firstPass).toBe(true);
+    const transformedHtml = (firstPass as { html: string }).html;
+    const api = aiI18nPluginApi(plugin)!;
+    expect(
+      api
+        .state()
+        .snapshot()
+        .extracted['index.html']?.messages.map((m) => m.id),
+    ).toEqual(['搜索']);
+
+    // 第二轮 transformIndexHtml 不应清空仅有属性翻译的 HTML 提取结果。
+    await callHook<Promise<unknown>>(
+      plugin.transformIndexHtml,
+      transformedHtml,
+      { filename: '/workspace/index.html' },
+    );
+    expect(
+      api
+        .state()
+        .snapshot()
+        .extracted['index.html']?.messages.map((m) => m.id),
+    ).toEqual(['搜索']);
+  });
+
   it('applies the Build language and updates HTML bindings after setLang', async () => {
     const extracted = transformHtml(
       `<title>t('标题')</title><input placeholder="t('提示')"><div><b></b>t('正文')</div>`,
@@ -107,23 +182,9 @@ describe('HTML extractor', () => {
       html(),
       { 标题: 'Title', 提示: 'Hint', 正文: 'Body' },
     );
-    const bridge = htmlBridgeCode(
-      'index.html',
-      {
-        'zh-CN': {
-          标题: '标题',
-          提示: '提示',
-          正文: '正文',
-        },
-        'en-US': {
-          标题: 'Title',
-          提示: 'Hint',
-          正文: 'Body',
-        },
-      },
-      extracted.bindings,
-    );
-    expect(bridge).toContain('__unregisterModule(moduleId)');
+    const bridge = htmlBridgeCode('index.html', extracted.bindings);
+    expect(bridge).not.toContain('__registerModule');
+    expect(bridge).not.toContain('__unregisterModule');
     expect(bridge).not.toContain('ai-i18n.review');
     const runtime = createI18nRuntime({
       sourceLang: 'zh-CN',
@@ -132,7 +193,13 @@ describe('HTML extractor', () => {
         { value: 'zh-CN', label: '中文' },
         { value: 'en-US', label: 'English' },
       ],
+      loadActiveLocale: () => ({
+        标题: 'Title',
+        提示: 'Hint',
+        正文: 'Body',
+      }),
     });
+    await runtime.ready;
     const text = { textContent: '' };
     const attribute = {
       value: '',
@@ -165,7 +232,7 @@ describe('HTML extractor', () => {
     const executable = bridge
       .replace(
         /^import \{[^}]+\} from "virtual:ai-i18n\/internal";/m,
-        'const { subscribe, __registerModule, __unregisterModule, __translate } = runtime;',
+        'const { subscribe, __translate } = runtime;',
       )
       .replace(/if \(import\.meta\.hot\) \{[\s\S]*\}\s*$/, '');
     const execute = new Function(
@@ -178,8 +245,6 @@ describe('HTML extractor', () => {
     execute(
       {
         subscribe: runtime.subscribe,
-        __registerModule: runtime.registerModule,
-        __unregisterModule: runtime.unregisterModule,
         __translate: (_moduleId: string, messageId: string, source: string) =>
           runtime.translate(messageId, source),
       },

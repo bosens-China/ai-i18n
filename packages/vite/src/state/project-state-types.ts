@@ -2,6 +2,7 @@ import type { LangOption } from '@ai-i18n/core';
 import type { TranslationAutoImports } from '@ai-i18n/analyzer';
 import type {
   AnalysisLanguage,
+  SourceExtraction,
   TranslationHookBinding,
 } from '../shared/extractor.js';
 import type { ExtractResult } from '../shared/yuku-analyzer.js';
@@ -25,6 +26,7 @@ export interface ProjectUpdate {
 
 export interface ProjectStateUpdateOptions {
   sourceCode?: string;
+  extraction?: SourceExtraction | undefined;
   analysisLang?: AnalysisLanguage;
   mapLocation?: (
     location: import('../shared/extractor.js').SourceLocation,

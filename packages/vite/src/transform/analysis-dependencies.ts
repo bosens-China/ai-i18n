@@ -1,6 +1,12 @@
 import { normalizePath, type Environment } from 'vite';
+import { SOURCE_RE } from '../framework/framework.js';
+import { AI_I18N_VIRTUAL_MODULE_ID } from '../shared/yuku-analyzer.js';
 import type { DevStateTaskRunner } from '../state/dev-state-queue.js';
-import type { ProjectState } from '../state/project-state.js';
+import { hasValueExports, type ProjectState } from '../state/project-state.js';
+import { shouldIgnoreSource } from './source-utils.js';
+
+const STATIC_ASSET_RE =
+  /\.(?:css|less|sass|scss|styl|stylus|pcss|postcss|sss|png|jpe?g|gif|webp|avif|svg|ico|bmp|woff2?|eot|ttf|otf|mp4|webm|ogg|mp3|wav|flac|aac|pdf|wasm)(?:[?#].*)?$/i;
 
 interface AnalysisPluginContext {
   environment: Environment;
@@ -9,7 +15,7 @@ interface AnalysisPluginContext {
     importer: string,
     options: { skipSelf: true },
   ): Promise<{ id: string; external?: boolean | string } | null>;
-  addWatchFile(id: string): void;
+  addWatchFile?(id: string): void;
   load(options: { id: string }): Promise<unknown>;
 }
 
@@ -22,13 +28,43 @@ export async function resolveAnalysisDependencies(
   runStateTask: DevStateTaskRunner,
 ): Promise<boolean> {
   let changed = false;
-  const analyzed = await runStateTask(() => project.analyzer.module(moduleId));
-  if (!analyzed) return changed;
+  const specifiers = await runStateTask(() => {
+    const analyzed = project.analyzer.module(moduleId);
+    if (!analyzed) return null;
+    const current = project.modules.get(moduleId);
+    // 非延迟分析模式下，仅在存在待解析参数、已记录跨文件依赖或值导出时才需要调用 Vite resolve。
+    const needsResolution =
+      project.deferAnalysis ||
+      pending ||
+      Boolean(current?.pending) ||
+      Boolean(current?.dependencies.length) ||
+      hasValueExports(analyzed);
+    if (!needsResolution) return null;
 
-  // re-export 也需要 Vite 的解析结果，不能依赖 Analyzer 猜测别名路径。
-  for (const imported of [...analyzed.imports, ...analyzed.exports]) {
-    const specifier = imported.specifier;
-    if (specifier === null) continue;
+    const list: string[] = [];
+    const seen = new Set<string>();
+    // re-export 也需要 Vite 的解析结果，不能依赖 Analyzer 猜测别名路径；跳过 typeOnly、副作用与静态资源。
+    for (const imported of [...analyzed.imports, ...analyzed.exports]) {
+      if (imported.typeOnly) continue;
+      if ('isSideEffect' in imported && imported.isSideEffect) continue;
+      const specifier = imported.specifier;
+      if (
+        specifier === null ||
+        seen.has(specifier) ||
+        specifier === AI_I18N_VIRTUAL_MODULE_ID ||
+        specifier.startsWith(`${AI_I18N_VIRTUAL_MODULE_ID}/`) ||
+        STATIC_ASSET_RE.test(specifier)
+      ) {
+        continue;
+      }
+      seen.add(specifier);
+      list.push(specifier);
+    }
+    return list;
+  });
+  if (!specifiers?.length) return changed;
+
+  for (const specifier of specifiers) {
     const resolved = await context.resolve(specifier, importer, {
       skipSelf: true,
     });
@@ -37,14 +73,16 @@ export async function resolveAnalysisDependencies(
     }
     // Vite 的 normalizePath 仅在 win32 会 slash；CI/Linux 上需先替换反斜杠。
     const resolvedId = normalizePath(resolved.id.replaceAll('\\', '/'));
-    context.addWatchFile(resolvedId);
+    if (!SOURCE_RE.test(resolvedId) || shouldIgnoreSource(resolvedId)) {
+      continue;
+    }
     changed =
       (await runStateTask(() => {
         if (project.deferAnalysis) {
           project.setResolution(importer, specifier, resolvedId);
           return false;
         }
-        const previousTarget = imported.resolvedModule;
+        const previousTarget = project.resolvedModule(importer, specifier);
         const resolutionChanged = project.setResolution(
           importer,
           specifier,

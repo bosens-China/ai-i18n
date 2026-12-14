@@ -25,6 +25,14 @@ import {
 } from './shared/yuku-analyzer.js';
 
 const TEST_RUNTIME_ID = '\0virtual:ai-i18n:vitest';
+const VITEST_VIRTUAL_RE = /^virtual:ai-i18n$/;
+const VITEST_RESOLVED_RE = /^\0virtual:ai-i18n:vitest$/;
+const VITEST_TRANSFORM_FILTER = {
+  id: {
+    include: SOURCE_RE,
+    exclude: [/[/\\]node_modules[/\\]/, /[?&]html-proxy(?:&|$)/],
+  },
+};
 
 type VitestRuntimeConfig = Pick<
   AiI18nOptions,
@@ -110,72 +118,88 @@ export function aiI18nVitest(options: AiI18nVitestOptions = {}): Plugin {
       normalized ??= normalizeOptions(effectiveOptions);
       framework = resolveFramework(config.plugins, effectiveOptions.framework);
     },
-    resolveId(id) {
-      if (id === AI_I18N_VIRTUAL_MODULE_ID) return TEST_RUNTIME_ID;
+    resolveId: {
+      filter: { id: VITEST_VIRTUAL_RE },
+      handler(id) {
+        if (id === AI_I18N_VIRTUAL_MODULE_ID) return TEST_RUNTIME_ID;
+      },
     },
-    load(id) {
-      if (id !== TEST_RUNTIME_ID) return;
-      normalized ??= normalizeOptions(effectiveOptions);
-      return vitestRuntimeCode(normalized, framework);
+    load: {
+      filter: { id: VITEST_RESOLVED_RE },
+      handler(id) {
+        if (id !== TEST_RUNTIME_ID) return;
+        normalized ??= normalizeOptions(effectiveOptions);
+        return vitestRuntimeCode(normalized, framework);
+      },
     },
-    async transform(code, id) {
-      if (!SOURCE_RE.test(id) || shouldIgnoreSource(id)) return null;
-      const extraction = await extractFrameworkSource(code, id, framework);
-      if (extraction === null) return null;
-      const autoImport = effectiveOptions.autoImport ?? false;
-      const module = analyzeModule(
-        extraction?.analysisCode ?? code,
-        id.split('?')[0] ?? id,
-        undefined,
-        extraction?.analysisLang,
-      );
-      assertDirectDefineI18nMessagesCalls(module);
-      const calls =
-        extraction?.macroCalls ?? findDefineI18nMessagesCalls(module);
-      const supported = frameworkAutoImports(framework);
-      const autoImportModule =
-        extraction?.autoImportCode === undefined
-          ? module
-          : analyzeModule(
-              extraction.autoImportCode,
-              `${id.split('?')[0] ?? id}?auto-import`,
-              undefined,
-              extraction.autoImportLang,
-            );
-      const unbound = autoImport
-        ? new Set(findUnboundReferences(autoImportModule, new Set(supported)))
-        : new Set<string>();
-      const autoImports = autoImport
-        ? supported.filter((name) => unbound.has(name))
-        : [];
-      const templateImports = [
-        ...(extraction?.templateImports ?? []),
-        ...(autoImport ? (extraction?.templateAutoImportCandidates ?? []) : []),
-      ];
-      if (!autoImport && !templateImports.length) {
-        return transformDefineI18nMessages(code, id, calls);
-      }
-      if (!autoImports.length && !templateImports.length && !calls.length) {
-        return null;
-      }
-      return sourceRegistration({
-        code,
-        id,
-        moduleId: '',
-        registerPrefix: '',
-        module,
-        ...(extraction?.registration
-          ? { registration: extraction.registration }
-          : {}),
-        ...(extraction?.templateRegistration
-          ? { templateRegistration: extraction.templateRegistration }
-          : {}),
-        autoImports,
-        templateImports,
-        needsRegistration: false,
-        dev: false,
-        macroCalls: calls,
-      });
+    transform: {
+      order: 'pre',
+      filter: VITEST_TRANSFORM_FILTER,
+      async handler(code, id) {
+        if (!SOURCE_RE.test(id) || shouldIgnoreSource(id)) return null;
+        const autoImport = effectiveOptions.autoImport ?? false;
+        const extraction = await extractFrameworkSource(
+          code,
+          id,
+          framework,
+          autoImport,
+        );
+        if (extraction === null) return null;
+        const module = analyzeModule(
+          extraction?.analysisCode ?? code,
+          id.split('?')[0] ?? id,
+          undefined,
+          extraction?.analysisLang,
+        );
+        assertDirectDefineI18nMessagesCalls(module);
+        const calls =
+          extraction?.macroCalls ?? findDefineI18nMessagesCalls(module);
+        const supported = frameworkAutoImports(framework);
+        const autoImportModule =
+          !autoImport || extraction?.autoImportCode === undefined
+            ? module
+            : analyzeModule(
+                extraction.autoImportCode,
+                `${id.split('?')[0] ?? id}?auto-import`,
+                undefined,
+                extraction.autoImportLang,
+              );
+        const unbound = autoImport
+          ? new Set(findUnboundReferences(autoImportModule, new Set(supported)))
+          : new Set<string>();
+        const autoImports = autoImport
+          ? supported.filter((name) => unbound.has(name))
+          : [];
+        const templateImports = [
+          ...(extraction?.templateImports ?? []),
+          ...(autoImport
+            ? (extraction?.templateAutoImportCandidates ?? [])
+            : []),
+        ];
+        if (!autoImport && !templateImports.length) {
+          return transformDefineI18nMessages(code, id, calls);
+        }
+        if (!autoImports.length && !templateImports.length && !calls.length) {
+          return null;
+        }
+        return sourceRegistration({
+          code,
+          id,
+          moduleId: '',
+          registerPrefix: '',
+          module,
+          ...(extraction?.registration
+            ? { registration: extraction.registration }
+            : {}),
+          ...(extraction?.templateRegistration
+            ? { templateRegistration: extraction.templateRegistration }
+            : {}),
+          autoImports,
+          templateImports,
+          needsRegistration: false,
+          macroCalls: calls,
+        });
+      },
     },
   };
 }

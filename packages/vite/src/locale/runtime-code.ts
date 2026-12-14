@@ -1,4 +1,5 @@
 import path from 'node:path';
+import MagicString from 'magic-string';
 import type { AiI18nFramework } from '../framework/framework.js';
 import { localeLoadersCode } from './loading.js';
 import type { NormalizedAiI18nOptions } from '../state/project-state.js';
@@ -6,25 +7,39 @@ import type { LocalePlan } from './output.js';
 
 const PLAN = '__AI_I18N_LOCALE_PLAN__';
 const BASE = '__AI_I18N_LOCALE_BASE__';
+export const RUNTIME_PLAN_RE = /__AI_I18N_LOCALE_(?:PLAN|BASE)__/;
+const PLAN_LITERAL_RE = /(["'`])__AI_I18N_LOCALE_PLAN__\1/g;
+const BASE_LITERAL_RE = /(["'`])__AI_I18N_LOCALE_BASE__\1/g;
 
 export function fillRuntimePlan(
   code: string,
   chunkFileName: string,
   plan: Pick<LocalePlan, 'groups' | 'hashes'>,
-): string | null {
+): { code: string; map: ReturnType<MagicString['generateMap']> } | null {
   if (!code.includes(PLAN) && !code.includes(BASE)) return null;
   const relative =
     path.posix.relative(path.posix.dirname(chunkFileName), 'locales') || '.';
   const runtimePlan = { groups: plan.groups, hashes: plan.hashes };
-  // renderChunk 在最终内容哈希生成之前替换标记，同时支持多层相对 base。
-  return code
-    .replace(/(["'`])__AI_I18N_LOCALE_PLAN__\1/g, () =>
-      JSON.stringify(JSON.stringify(runtimePlan)),
-    )
-    .replace(
-      /(["'`])__AI_I18N_LOCALE_BASE__\1/g,
-      () => `new URL(${JSON.stringify(`${relative}/`)}, import.meta.url).href`,
-    );
+  const planReplacement = JSON.stringify(JSON.stringify(runtimePlan));
+  const baseReplacement = `new URL(${JSON.stringify(`${relative}/`)}, import.meta.url).href`;
+  const transformed = new MagicString(code);
+  let changed = false;
+  // renderChunk 在最终内容哈希生成之前替换标记，同时支持多层相对 base 并保留 sourcemap。
+  for (const match of code.matchAll(PLAN_LITERAL_RE)) {
+    const start = match.index;
+    transformed.overwrite(start, start + match[0].length, planReplacement);
+    changed = true;
+  }
+  for (const match of code.matchAll(BASE_LITERAL_RE)) {
+    const start = match.index;
+    transformed.overwrite(start, start + match[0].length, baseReplacement);
+    changed = true;
+  }
+  if (!changed) return null;
+  return {
+    code: transformed.toString(),
+    map: transformed.generateMap({ hires: true }),
+  };
 }
 
 export function repositoryRuntimeCode(
@@ -56,7 +71,5 @@ await runtime.ready;
 ${exports}
 export const {setLang,getLang,getLangs,getLangLoadState,subscribe} = runtime;
 export const __translate = (_moduleId, id, source) => formatTemplateMessage(runtime.translate(id,source), []);
-export const __registerModule = () => {};
-export const __unregisterModule = () => {};
 `;
 }

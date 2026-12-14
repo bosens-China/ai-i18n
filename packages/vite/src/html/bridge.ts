@@ -1,4 +1,3 @@
-import type { ModuleMessages } from '@ai-i18n/core';
 import {
   ATTRIBUTE_MARKER_PREFIX,
   COMMENT_MARKER_PREFIX,
@@ -9,7 +8,6 @@ import { AI_I18N_VIRTUAL_MODULE_ID } from '../shared/yuku-analyzer.js';
 
 export function htmlBridgeCode(
   moduleId: string,
-  messages: ModuleMessages | string,
   bindings: readonly HtmlBinding[],
   build = false,
 ): string {
@@ -17,12 +15,11 @@ export function htmlBridgeCode(
     bindings.map((binding) => [binding.messageId, binding.source]),
   );
   return `
-import { subscribe, __registerModule, __unregisterModule, __translate${build ? ', __activateModule' : ''} } from ${JSON.stringify(`${AI_I18N_VIRTUAL_MODULE_ID}/internal`)};
+import { subscribe, __translate${build ? ', __activateModule' : ''} } from ${JSON.stringify(`${AI_I18N_VIRTUAL_MODULE_ID}/internal`)};
 const moduleId = ${JSON.stringify(moduleId)};
 ${build ? 'await __activateModule(moduleId);' : ''}
 const sources = ${JSON.stringify(sources)};
 const bindings = ${JSON.stringify(bindings)};
-__registerModule(moduleId, ${JSON.stringify(messages)});
 const apply = () => {
   for (const binding of bindings) {
     const value = __translate(moduleId, binding.messageId, sources[binding.messageId]);
@@ -46,7 +43,7 @@ apply();
 const unsubscribe = subscribe(apply);
 if (import.meta.hot) {
   import.meta.hot.accept();
-  import.meta.hot.dispose(() => { unsubscribe(); __unregisterModule(moduleId); });
+  import.meta.hot.dispose(() => { unsubscribe(); });
 }
 `;
 }

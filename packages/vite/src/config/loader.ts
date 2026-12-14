@@ -215,3 +215,5 @@ export async function loadAiI18nConfig(
     dependencies: [...new Set([file, ...(loaded?.dependencies ?? [])])],
   };
 }
+
+export type LoadedAiI18nConfig = Awaited<ReturnType<typeof loadAiI18nConfig>>;

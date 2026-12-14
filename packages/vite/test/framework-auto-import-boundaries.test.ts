@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  callHook,
-  objectHandler,
-  options,
-  setupPlugin,
-} from './plugin-test-utils';
+import { aiI18nPluginApi } from '../src/plugin/api';
+import { objectHandler, options, setupPlugin } from './plugin-test-utils';
 
 describe('framework auto-import boundaries', () => {
   it.each([
@@ -57,10 +53,7 @@ describe('framework auto-import boundaries', () => {
       );
 
       expect(result?.code).toContain(
-        'import * as __aiI18nPrimaryRuntime from "virtual:ai-i18n/internal";',
-      );
-      expect(result?.code).toContain(
-        `const ${api} = __aiI18nPrimaryRuntime.${api};`,
+        `import { ${api} } from "virtual:ai-i18n";`,
       );
       expect(result?.code).not.toContain('register?module=');
     },
@@ -76,8 +69,6 @@ describe('framework auto-import boundaries', () => {
     const filename = '/workspace/src/hot.tsx';
     await transform("export const label = t('before')", filename);
 
-    const registerId = '\0virtual:ai-i18n/register?module=src%2Fhot.tsx';
-    const register = { id: registerId };
     const hotUpdate = objectHandler<
       (
         this: unknown,
@@ -95,8 +86,7 @@ describe('framework auto-import boundaries', () => {
         environment: {
           name: 'client',
           moduleGraph: {
-            getModuleById: (id: string) =>
-              id === registerId ? register : undefined,
+            getModuleById: () => undefined,
             invalidateModule: vi.fn(),
           },
         },
@@ -111,11 +101,9 @@ describe('framework auto-import boundaries', () => {
       },
     );
 
-    const registration = await callHook<Promise<string>>(
-      plugin.load,
-      registerId,
-    );
-    expect(registration).not.toContain('before');
-    expect(registration).not.toContain('不应在 React HMR 中提取');
+    const messages =
+      aiI18nPluginApi(plugin)!.state().modules.get('src/hot.tsx')?.messages ??
+      [];
+    expect(messages).toEqual([]);
   });
 });

@@ -56,11 +56,9 @@ export function sourceUpdateOptions(
   translationHooks: readonly TranslationHookBinding[] = [],
   autoImportRuntime: TranslationAutoImports = false,
 ) {
-  if (!extraction && !translationHooks.length && !autoImportRuntime) {
-    return undefined;
-  }
   return {
     sourceCode,
+    extraction,
     analysisLang: extraction?.analysisLang,
     mapLocation: extraction?.mapLocation,
     translationHooks,

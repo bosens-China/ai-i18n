@@ -61,6 +61,7 @@ export function setupPlugin(
     ) => Promise<{ code: string; map: unknown } | null>
   >(plugin.transform);
   const hotSend = vi.fn<(event: string, payload: unknown) => void>();
+  const addWatchFile = vi.fn<(id: string) => void>();
   const dependencyLoad = vi.fn<(...args: unknown[]) => Promise<null>>(
     async () => null,
   );
@@ -68,13 +69,14 @@ export function setupPlugin(
     environment: { name: 'client', hot: { send: hotSend } },
     warn: (warning: unknown) => warnings.push(warning),
     resolve,
-    addWatchFile: () => {},
+    addWatchFile,
     load: dependencyLoad,
   };
   return {
     plugin,
     directory,
     hotSend,
+    addWatchFile,
     timingInfo,
     dependencyLoad,
     transform: (code: string, id: string, options?: { ssr?: boolean }) =>

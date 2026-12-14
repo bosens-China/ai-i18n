@@ -178,3 +178,34 @@ it('reports exact invalid field names/indices while accepting export default {}'
     await expect(loadAiI18nConfig(file)).rejects.toThrow(pattern);
   }
 });
+
+it('declares static hooks upfront and reuses preloaded scan config without reloading', async () => {
+  const root = await fixture();
+  const plugin = aiI18n();
+  // 静态 Plugin 对象在 config 钩子执行前即声明好核心钩子与 filter。
+  expect(plugin.transform).toMatchObject({ order: 'pre' });
+  expect(plugin.renderChunk).toHaveProperty('filter');
+  expect(plugin.resolveId).toHaveProperty('filter');
+  expect(plugin.load).toHaveProperty('filter');
+
+  const configFile = path.join(root, 'ai-i18n.config.ts');
+  const preloaded = await loadAiI18nConfig(configFile);
+  // 破坏磁盘上的配置文件以证明插件确实复用了 __aiI18nScanLoadedConfig 而非重新加载。
+  await fs.writeFile(configFile, 'export default { sourceLang: 999 };');
+
+  const server = await createServer({
+    ...options(root),
+    plugins: [plugin],
+    server: { middlewareMode: true, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] },
+    __aiI18nScanConfigFile: configFile,
+    __aiI18nScanLoadedConfig: preloaded,
+  } as Parameters<typeof createServer>[0]);
+  try {
+    const api = server.config.plugins.map(aiI18nPluginApi).find(Boolean);
+    expect(api?.configFile).toBe(preloaded.configFile);
+    expect(api?.options.locales[1]?.value).toBe('en');
+  } finally {
+    await server.close();
+  }
+});

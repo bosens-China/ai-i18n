@@ -29,6 +29,12 @@ import { normalizeOptions, rejectRemovedOptions } from '../config/normalize.js';
 import { createSourceTransformHandler } from '../transform/source-transform.js';
 import { resolvedLocaleModuleId } from '../locale/loading.js';
 const LOCALE_UPDATE_EVENT = 'ai-i18n:locale-update';
+export const SOURCE_TRANSFORM_FILTER = {
+  id: {
+    include: SOURCE_RE,
+    exclude: [/[/\\]node_modules[/\\]/, /[?&]html-proxy(?:&|$)/],
+  },
+};
 
 export function aiI18n(options: AiI18nOptions): Plugin {
   rejectRemovedOptions(options);
@@ -101,9 +107,7 @@ export function aiI18n(options: AiI18nOptions): Plugin {
 
   const handleTransformSource = createSourceTransformHandler({
     registerPrefix: REGISTER_PREFIX,
-    ...(normalized.loading
-      ? { registrationLocale: normalized.sourceLang }
-      : {}),
+    splitChunk: options.splitChunk,
     config: () => config,
     ready: () => ready,
     state: currentState,
@@ -120,7 +124,6 @@ export function aiI18n(options: AiI18nOptions): Plugin {
     config: () => config,
     ready: () => ready,
     state: currentState,
-    store: currentStore,
     runStateTask,
   });
 
@@ -131,8 +134,6 @@ export function aiI18n(options: AiI18nOptions): Plugin {
     framework: () => framework,
     ready: () => ready,
     state: currentState,
-    store: currentStore,
-    runStateTask,
     warnSsrOnce,
   });
 
@@ -170,7 +171,8 @@ export function aiI18n(options: AiI18nOptions): Plugin {
     ...buildHooks,
     ...virtualModuleHooks,
     transform: {
-      filter: { id: SOURCE_RE },
+      order: 'pre',
+      filter: SOURCE_TRANSFORM_FILTER,
       handler(...args) {
         return transforms.track(handleTransformSource.apply(this, args));
       },

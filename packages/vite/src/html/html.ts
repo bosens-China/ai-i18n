@@ -66,7 +66,11 @@ export function html(options: HtmlExtractorOptions = {}): HtmlExtractor {
 }
 
 export function isTransformedHtml(source: string): boolean {
-  return source.includes(TEXT_MARKER) || source.includes(COMMENT_MARKER_PREFIX);
+  return (
+    source.includes(TEXT_MARKER) ||
+    source.includes(COMMENT_MARKER_PREFIX) ||
+    source.includes(ATTRIBUTE_MARKER_PREFIX)
+  );
 }
 
 export function transformHtml(
@@ -81,7 +85,12 @@ export function transformHtml(
   const warnings: HtmlTransformResult['warnings'] = [];
   const bindings: HtmlBinding[] = [];
   const seenBindings = new Set<string>();
+  let lineStarts: number[] | undefined;
   let commentMarker = 0;
+  const locate = (offset: number) => {
+    lineStarts ??= buildLineStarts(source);
+    return sourcePosition(lineStarts, offset);
+  };
 
   walk(document, (node) => {
     if (isTextNode(node)) {
@@ -91,10 +100,7 @@ export function transformHtml(
       const expression = node.value.trim();
       if (!looksLikeTranslation(expression)) return;
       const message = extractExpression(expression, filename);
-      const position = sourcePosition(
-        source,
-        location.startOffset + leading(node.value),
-      );
+      const position = locate(location.startOffset + leading(node.value));
       if (!message) {
         warnings.push({
           ...position,
@@ -170,7 +176,7 @@ export function transformHtml(
         location.startOffset,
         location.endOffset,
       );
-      const position = sourcePosition(source, valueRange.start);
+      const position = locate(valueRange.start);
       const message = extractExpression(expression, filename);
       if (!message) {
         warnings.push({
@@ -190,15 +196,17 @@ export function transformHtml(
         node,
         `${ATTRIBUTE_MARKER_PREFIX}${attribute.name}="${marker}"`,
       );
+      const escapedValue = escapeAttribute(
+        formatTemplateMessage(
+          initialValues?.[message.id] ?? message.source,
+          [],
+        ),
+      );
       transformed.overwrite(
         valueRange.start,
         valueRange.end,
-        escapeAttribute(
-          formatTemplateMessage(
-            initialValues?.[message.id] ?? message.source,
-            [],
-          ),
-        ),
+        // 无引号属性统一补双引号，避免译文含空格或特殊字符破坏 HTML 结构。
+        valueRange.quoted ? escapedValue : `"${escapedValue}"`,
       );
       const bindingKey = `attribute\0${attribute.name}\0${marker}`;
       if (!seenBindings.has(bindingKey)) {
@@ -305,7 +313,7 @@ function insertAttribute(
 function attributeValueRange(source: string, start: number, end: number) {
   const raw = source.slice(start, end);
   const equals = raw.indexOf('=');
-  if (equals < 0) return { start: end, end };
+  if (equals < 0) return { start: end, end, quoted: false };
   let valueStart = equals + 1;
   while (/\s/.test(raw[valueStart] ?? '')) valueStart += 1;
   const quote = raw[valueStart];
@@ -313,11 +321,16 @@ function attributeValueRange(source: string, start: number, end: number) {
     return {
       start: start + valueStart + 1,
       end: start + raw.lastIndexOf(quote),
+      quoted: true,
     };
   }
   let valueEnd = valueStart;
   while (valueEnd < raw.length && !/\s/.test(raw[valueEnd]!)) valueEnd += 1;
-  return { start: start + valueStart, end: start + valueEnd };
+  return {
+    start: start + valueStart,
+    end: start + valueEnd,
+    quoted: false,
+  };
 }
 
 function addMessage(
@@ -331,10 +344,23 @@ function addMessage(
   else messages.set(key, { ...message, locations: [location] });
 }
 
-function sourcePosition(source: string, offset: number) {
-  const before = source.slice(0, offset);
-  const lines = before.split('\n');
-  return { line: lines.length, column: lines.at(-1)!.length };
+function buildLineStarts(source: string): number[] {
+  const starts = [0];
+  for (let index = 0; index < source.length; index += 1) {
+    if (source.charCodeAt(index) === 10) starts.push(index + 1);
+  }
+  return starts;
+}
+
+function sourcePosition(lineStarts: readonly number[], offset: number) {
+  let low = 0;
+  let high = lineStarts.length - 1;
+  while (low < high) {
+    const mid = (low + high + 1) >> 1;
+    if (lineStarts[mid]! <= offset) low = mid;
+    else high = mid - 1;
+  }
+  return { line: low + 1, column: offset - lineStarts[low]! };
 }
 
 function leading(value: string): number {
@@ -357,5 +383,5 @@ function escapeText(value: string): string {
 }
 
 function escapeAttribute(value: string): string {
-  return escapeText(value).replace(/"/g, '&quot;');
+  return escapeText(value).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }

@@ -80,10 +80,13 @@ describe('locale packet content hashing', () => {
       'assets/nested/runtime.js',
       expectedPlan,
     );
-    expect(filled).toContain(
+    expect(filled?.code).toContain(
       `JSON.parse(${JSON.stringify(JSON.stringify(expectedPlan))})`,
     );
-    expect(filled).toContain('new URL("../../locales/", import.meta.url).href');
+    expect(filled?.code).toContain(
+      'new URL("../../locales/", import.meta.url).href',
+    );
+    expect(filled?.map).toMatchObject({ version: 3 });
   });
 
   it.each([

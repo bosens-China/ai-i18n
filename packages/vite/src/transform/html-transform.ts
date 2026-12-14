@@ -6,7 +6,6 @@ import type {
   ResolvedConfig,
 } from 'vite';
 import type { DevStateTaskRunner } from '../state/dev-state-queue.js';
-import type { FileStore } from '../store/file-store.js';
 import {
   htmlBridgeCode,
   isTransformedHtml,
@@ -25,7 +24,6 @@ interface HtmlTransformDependencies {
   config(): ResolvedConfig | undefined;
   ready(): Promise<void>;
   state(): ProjectState;
-  store(): FileStore;
   runStateTask: DevStateTaskRunner;
 }
 
@@ -38,8 +36,7 @@ export function createHtmlTransformHandler(
     context: IndexHtmlTransformContext,
   ): Promise<IndexHtmlTransformResult | void> {
     const config = dependencies.config();
-    const hintTags = config ? localeHintTags(config, dependencies.options) : [];
-    const pageTags = hintTags;
+    const pageTags = config ? localeHintTags(config, dependencies.options) : [];
     const extractor = dependencies.extractor;
     // Vite Build 会对同一份 HTML 再跑一次钩子；第二轮只补最终 hash 资源提示。
     if (!extractor || isTransformedHtml(source)) {
@@ -47,7 +44,7 @@ export function createHtmlTransformHandler(
     }
 
     await dependencies.ready();
-    let result = transformHtml(source, context.filename, extractor);
+    const result = transformHtml(source, context.filename, extractor);
     for (const warning of result.warnings) {
       this.warn({
         message: warning.message,
@@ -63,29 +60,10 @@ export function createHtmlTransformHandler(
         context.filename,
         result.messages,
       );
-      if (!update) return null;
-      const registrationLocale = dependencies.options.loading
-        ? dependencies.options.sourceLang
-        : undefined;
-      return {
-        moduleId: update.moduleId,
-        messages: project.registration(update.moduleId, registrationLocale),
-      };
+      if (!update || !result.messages.length) return null;
+      return { moduleId: update.moduleId };
     });
     if (!committed) return withTags(result.code, pageTags);
-    const { messages, moduleId } = committed;
-    if (!messages) return withTags(result.code, pageTags);
-    if (config?.command === 'build') {
-      const initialLocale = dependencies.options.loading
-        ? dependencies.options.sourceLang
-        : dependencies.options.defaultLang;
-      result = transformHtml(
-        source,
-        context.filename,
-        extractor,
-        messages[initialLocale],
-      );
-    }
 
     return {
       html: result.code,
@@ -95,8 +73,7 @@ export function createHtmlTransformHandler(
           tag: 'script',
           attrs: { type: 'module' },
           children: htmlBridgeCode(
-            moduleId,
-            messages,
+            committed.moduleId,
             result.bindings,
             config?.command === 'build',
           ),

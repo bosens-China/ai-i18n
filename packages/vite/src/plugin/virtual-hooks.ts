@@ -2,16 +2,13 @@ import type { Plugin, ResolvedConfig } from 'vite';
 import type { AiI18nOptions } from '../config/options.js';
 import type { NormalizedAiI18nOptions } from '../state/project-state.js';
 import type { ProjectState } from '../state/project-state.js';
-import type { FileStore } from '../store/file-store.js';
 import type { AiI18nFramework } from '../framework/framework.js';
-import type { DevStateTaskRunner } from '../state/dev-state-queue.js';
 import {
   localeFromRequest,
   RESOLVED_LOCALE_PREFIX,
   resolvedLocaleRequestId,
 } from '../locale/loading.js';
 import { loadLocaleModule } from '../locale/module-loader.js';
-import { loadRegistration } from '../transform/registration-loader.js';
 import { ssrWarningMessage } from '../shared/ssr-warning.js';
 import { runtimeCode, runtimeStubCode } from '../transform/virtual-modules.js';
 import { AI_I18N_VIRTUAL_MODULE_ID } from '../shared/yuku-analyzer.js';
@@ -20,9 +17,9 @@ const RESOLVED_RUNTIME_ID = `\0${AI_I18N_VIRTUAL_MODULE_ID}`;
 const INTERNAL_RUNTIME_ID = `${AI_I18N_VIRTUAL_MODULE_ID}/internal`;
 export const REGISTER_PREFIX = `${AI_I18N_VIRTUAL_MODULE_ID}/register?module=`;
 export const RESOLVED_REGISTER_PREFIX = `\0${REGISTER_PREFIX}`;
-const VIRTUAL_RE =
+export const VIRTUAL_RE =
   /^(?:virtual:ai-i18n(?:\/internal|\/register\?module=.+|\/locale\/[^?]+)?|.*\/@ai-i18n\/locale\/[^?]+\.js(?:\?.*)?)$/;
-const RESOLVED_VIRTUAL_RE =
+export const RESOLVED_VIRTUAL_RE =
   /^\0virtual:ai-i18n(?:\/register\?module=.+|\/locale\/[^?]+)?$/;
 
 interface CreateVirtualModuleHooksOptions {
@@ -32,8 +29,6 @@ interface CreateVirtualModuleHooksOptions {
   framework(): AiI18nFramework;
   ready(): Promise<void>;
   state(): ProjectState;
-  store(): FileStore;
-  runStateTask: DevStateTaskRunner;
   warnSsrOnce(warn: () => void): void;
 }
 
@@ -92,16 +87,7 @@ export function createVirtualModuleHooks(
           if (options.splitChunk === false) return 'export {};';
           return `import { __activateModule } from "virtual:ai-i18n/internal"; await __activateModule(${JSON.stringify(moduleId)});`;
         }
-        return loadRegistration(this, {
-          moduleId,
-          build: false,
-          project: options.state(),
-          store: options.store(),
-          ...(options.normalized.loading
-            ? { locale: options.normalized.sourceLang }
-            : {}),
-          runStateTask: options.runStateTask,
-        });
+        return 'export {};';
       },
     },
   };

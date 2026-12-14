@@ -1,8 +1,11 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import babel from '@rolldown/plugin-babel';
 import reactPlugin, { reactCompilerPreset } from '@vitejs/plugin-react';
 import { expect, test } from 'vitest';
 import { build, type Plugin } from 'vite';
+import { aiI18n } from '../src/plugin/plugin';
 import { buildOutputItems } from './build-output';
 
 const RUNNER_ENTRY = 'virtual:react-compiler-runner';
@@ -176,4 +179,86 @@ export function getCompilerCalls() {
     after: 'Title',
     compilerCalls: 2,
   });
+});
+
+test('extracts component-local message trees before React Compiler even when aiI18n is placed after babel', async () => {
+  const root = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-react-compiler-order-')),
+  );
+  try {
+    await fs.writeFile(
+      path.join(root, 'index.html'),
+      '<script type="module" src="/App.tsx"></script>',
+    );
+    await fs.writeFile(
+      path.join(root, 'App.tsx'),
+      `import { useI18n } from 'virtual:ai-i18n';
+
+function Child({ data }: { data: { title: string } }) {
+  return <span>{data.title}</span>;
+}
+
+export function App() {
+  const { t } = useI18n();
+  const localObj = defineI18nMessages({ title: '局部树' });
+  return (
+    <div>
+      <Child data={localObj} />
+      <p>{t(localObj).title}</p>
+    </div>
+  );
+}
+`,
+    );
+    const warnings: string[] = [];
+    const extractedKeys: string[] = [];
+    await build({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      resolve: {
+        alias: {
+          '@ai-i18n/vite/runtime': path.resolve('packages/vite/src/runtime.ts'),
+          '@ai-i18n/vite/react': path.resolve('packages/vite/src/react.ts'),
+        },
+      },
+      plugins: [
+        reactPlugin(),
+        babel({
+          cwd: path.resolve('packages/vite'),
+          presets: [reactCompilerPreset()],
+        }),
+        aiI18n({
+          dts: false,
+          sourceLang: 'zh-CN',
+          locales: [
+            { value: 'zh-CN', label: '中文' },
+            { value: 'en-US', label: 'English' },
+          ],
+          adapter: async (catalog) => {
+            extractedKeys.push(...catalog.messages.map((item) => item.key));
+            return {
+              'en-US': Object.fromEntries(
+                catalog.messages.map((item) => [item.key, `EN:${item.source}`]),
+              ),
+            };
+          },
+        }),
+      ],
+      build: {
+        write: false,
+        minify: false,
+        rollupOptions: {
+          onwarn(warning) {
+            warnings.push(warning.message);
+          },
+        },
+      },
+    });
+
+    expect(extractedKeys).toContain('局部树');
+    expect(warnings.some((message) => message.includes('dynamic'))).toBe(false);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
 });

@@ -44,22 +44,16 @@ withDefaults(defineProps<Props>(), { searchText: translate('查询') })
       source,
       '/workspace/src/ExplicitSearchButtons.vue',
     );
-    const descriptor = parse(result!.code, {
+    expect(result).toBeNull();
+    const descriptor = parse(source, {
       filename: 'ExplicitSearchButtons.vue',
     }).descriptor;
-
-    expect(descriptor.scriptSetup?.content).toContain(
-      "import { t as translate } from 'virtual:ai-i18n'",
-    );
-    expect(descriptor.scriptSetup?.content).not.toContain(
-      'const translate = __aiI18nPrimaryRuntime.t;',
-    );
     expect(() =>
       compileScript(descriptor, { id: 'explicit-macro-defaults' }),
     ).not.toThrow();
   });
 
-  it('keeps an inlined explicit import inside dual-script setup scope', async () => {
+  it('keeps an explicit import inside dual-script setup scope untouched', async () => {
     const source = `<script lang="ts">
 export default { name: 'DualExplicit' }
 </script>
@@ -73,7 +67,8 @@ const label = t('脚本文案')
     ]);
 
     const result = await transform(source, '/workspace/src/DualExplicit.vue');
-    const descriptor = parse(result!.code, {
+    expect(result).toBeNull();
+    const descriptor = parse(source, {
       filename: 'DualExplicit.vue',
     }).descriptor;
     const compiled = compileScript(descriptor, {
@@ -81,11 +76,8 @@ const label = t('脚本文案')
       inlineTemplate: true,
     });
 
-    expect(descriptor.script?.content).not.toContain(
-      'const t = __aiI18nPrimaryRuntime.t;',
-    );
     expect(descriptor.scriptSetup?.content).toContain(
-      'const t = __aiI18nTemplateRuntime.t;',
+      "import { t } from 'virtual:ai-i18n'",
     );
     expect(compiled.content).toContain("_unref(t)('模板文案')");
   });
@@ -109,10 +101,7 @@ const ready = true
     const compiled = compileScript(descriptor, { id: 'setup' });
 
     expect(descriptor.scriptSetup?.content).toContain(
-      'import * as __aiI18nPrimaryRuntime from "virtual:ai-i18n/internal";',
-    );
-    expect(descriptor.scriptSetup?.content).toContain(
-      'const __aiI18nTemplateT = __aiI18nPrimaryRuntime.t;',
+      'import { t as __aiI18nTemplateT } from "virtual:ai-i18n";',
     );
     expect(descriptor.scriptSetup?.content).toContain(
       'const t = __aiI18nTemplateT;',
@@ -144,19 +133,10 @@ const setupResult = setLang('en-US')
     const compiled = compileScript(descriptor, { id: 'dual' });
 
     expect(descriptor.script?.content).toContain(
-      'import * as __aiI18nPrimaryRuntime from "virtual:ai-i18n/internal";',
-    );
-    expect(descriptor.script?.content).toContain(
-      'const setLang = __aiI18nPrimaryRuntime.setLang;',
-    );
-    expect(descriptor.script?.content).toContain(
-      'const getLang = __aiI18nPrimaryRuntime.getLang;',
+      'import { setLang, getLang } from "virtual:ai-i18n";',
     );
     expect(descriptor.scriptSetup?.content).toContain(
-      'import * as __aiI18nTemplateRuntime from "virtual:ai-i18n/internal";',
-    );
-    expect(descriptor.scriptSetup?.content).toContain(
-      'const __aiI18nTemplateT = __aiI18nTemplateRuntime.t;',
+      'import { t as __aiI18nTemplateT } from "virtual:ai-i18n";',
     );
     expect(descriptor.scriptSetup?.content).toContain(
       'const t = __aiI18nTemplateT;',
@@ -190,10 +170,10 @@ const setLang = (value) => value
     const compiled = compileScript(descriptor, { id: 'dual-shadow' });
 
     expect(descriptor.script?.content).toContain(
-      'const setLang = __aiI18nPrimaryRuntime.setLang;',
+      'import { setLang } from "virtual:ai-i18n";',
     );
     expect(descriptor.scriptSetup?.content).not.toContain(
-      'const setLang = __aiI18nTemplateRuntime.setLang;',
+      'import { setLang } from "virtual:ai-i18n";',
     );
     expect(compiled.content).toContain("const result = setLang('en-US')");
     expect(compiled.content).toContain('const setLang = (value) => value');
