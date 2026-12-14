@@ -1,5 +1,24 @@
 # @ai-i18n/analyzer
 
+## [2.1.0](https://github.com/bosens-China/ai-i18n/compare/analyzer-v2.0.0...analyzer-v2.1.0) (2026-12-14)
+
+
+### Features
+
+* **analyzer:** migrate from deprecated yuku-analyzer to unified yuku ([9306acc](https://github.com/bosens-China/ai-i18n/commit/9306accf79ec1676bfdf0c22f7b30cbec7accbbd))
+
+
+### Performance Improvements
+
+* **analyzer,eslint,core:** fix Vue script-src extraction and optimize AST/ESLint analysis ([6c7fe77](https://github.com/bosens-China/ai-i18n/commit/6c7fe77d9df9c9cd667c683127db178734873085))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-i18n/core bumped to 3.0.1
+
 ## [2.0.0](https://github.com/bosens-China/ai-i18n/compare/analyzer-v1.0.1...analyzer-v2.0.0) (2026-12-02)
 
 

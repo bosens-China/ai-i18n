@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.1.0](https://github.com/bosens-China/ai-i18n/compare/review-v1.0.1...review-v1.1.0) (2026-12-14)
+
+
+### Features
+
+* **vite,eslint,review:** improve onboarding DX, dev dts generation, vitest config loading, and diagnostics ([9ac1a75](https://github.com/bosens-China/ai-i18n/commit/9ac1a758db6a3c7016d3d2edb4eaad8362a4d621))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-i18n/vite bumped to 4.1.0
+
 ## [1.0.1](https://github.com/bosens-China/ai-i18n/compare/review-v1.0.0...review-v1.0.1) (2026-12-02)
 
 

@@ -1,5 +1,12 @@
 # @ai-i18n/core
 
+## [3.0.1](https://github.com/bosens-China/ai-i18n/compare/core-v3.0.0...core-v3.0.1) (2026-12-14)
+
+
+### Performance Improvements
+
+* **analyzer,eslint,core:** fix Vue script-src extraction and optimize AST/ESLint analysis ([6c7fe77](https://github.com/bosens-China/ai-i18n/commit/6c7fe77d9df9c9cd667c683127db178734873085))
+
 ## [3.0.0](https://github.com/bosens-China/ai-i18n/compare/core-v2.0.0...core-v3.0.0) (2026-12-02)
 
 

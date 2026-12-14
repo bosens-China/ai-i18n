@@ -1,5 +1,25 @@
 # @ai-i18n/eslint-plugin
 
+## [3.1.0](https://github.com/bosens-China/ai-i18n/compare/eslint-plugin-v3.0.0...eslint-plugin-v3.1.0) (2026-12-14)
+
+
+### Features
+
+* **analyzer:** migrate from deprecated yuku-analyzer to unified yuku ([9306acc](https://github.com/bosens-China/ai-i18n/commit/9306accf79ec1676bfdf0c22f7b30cbec7accbbd))
+* **vite,eslint,review:** improve onboarding DX, dev dts generation, vitest config loading, and diagnostics ([9ac1a75](https://github.com/bosens-China/ai-i18n/commit/9ac1a758db6a3c7016d3d2edb4eaad8362a4d621))
+
+
+### Performance Improvements
+
+* **analyzer,eslint,core:** fix Vue script-src extraction and optimize AST/ESLint analysis ([6c7fe77](https://github.com/bosens-China/ai-i18n/commit/6c7fe77d9df9c9cd667c683127db178734873085))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-i18n/analyzer bumped to 2.1.0
+
 ## [3.0.0](https://github.com/bosens-China/ai-i18n/compare/eslint-plugin-v2.0.0...eslint-plugin-v3.0.0) (2026-12-02)
 
 
