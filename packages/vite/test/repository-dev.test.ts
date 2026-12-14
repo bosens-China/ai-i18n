@@ -29,7 +29,7 @@ test('Dev transforms annotated calls without writing extraction data', async () 
     await fs.writeFile(base, JSON.stringify({ 保存: 'Save' }));
     await fs.writeFile(manual, JSON.stringify({ 保存: 'Review' }));
     const adapter = vi.fn(async () => null);
-    const plugin = aiI18n({
+    const plugins = aiI18n({
       sourceLang: 'zh-CN',
       locales: [
         { value: 'zh-CN', label: '中文' },
@@ -47,14 +47,13 @@ test('Dev transforms annotated calls without writing extraction data', async () 
           '@ai-i18n/vite/runtime': path.resolve('packages/vite/src/runtime.ts'),
         },
       },
-      plugins: [plugin],
+      plugins: [plugins],
     });
     try {
       const transformed = await server.transformRequest('/src/main.ts');
       expect(transformed?.code).not.toContain('__registerModule');
-      const extracted = aiI18nPluginApi(plugin)!.state().snapshot().extracted[
-        'src/main.ts'
-      ];
+      const extracted = aiI18nPluginApi(plugins[0])!.state().snapshot()
+        .extracted['src/main.ts'];
       expect(extracted?.messages.map((message) => message.id)).toEqual([
         '保存#按钮',
       ]);

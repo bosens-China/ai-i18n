@@ -72,6 +72,7 @@ export function aiI18nVitest(options: AiI18nVitestOptions = {}): Plugin {
   let framework: AiI18nFramework = effectiveOptions.framework ?? 'vanilla';
   let loadedDependencies: string[] = [];
   let configLoaded = false;
+  let configRoot: string | undefined;
 
   // 若显式传入 configFile 则必须存在；否则按默认优先级自动发现，找不到时静默回退默认配置。
   async function loadExternalConfig(root: string, env: ConfigEnv) {
@@ -100,6 +101,7 @@ export function aiI18nVitest(options: AiI18nVitestOptions = {}): Plugin {
     enforce: 'pre',
     async config(userConfig, env) {
       const root = path.resolve(userConfig.root ?? process.cwd());
+      configRoot = userConfig.root ? root : undefined;
       await loadExternalConfig(root, env);
     },
     async configResolved(config) {
@@ -116,7 +118,12 @@ export function aiI18nVitest(options: AiI18nVitestOptions = {}): Plugin {
         );
       }
       normalized ??= normalizeOptions(effectiveOptions);
-      framework = resolveFramework(config.plugins, effectiveOptions.framework);
+      // Vitest 4 原生使用 Oxc 编译 JSX，可能没有 @vitejs/plugin-react；无插件时回退最近 package.json 识别框架。
+      framework = resolveFramework(
+        config.plugins,
+        effectiveOptions.framework,
+        config.root ?? configRoot,
+      );
     },
     resolveId: {
       filter: { id: VITEST_VIRTUAL_RE },

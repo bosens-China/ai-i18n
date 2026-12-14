@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { normalizeProjectId } from '../state/project-paths.js';
+import { AI_I18N_VIRTUAL_MODULE_ID } from '../shared/yuku-analyzer.js';
 
 type Info = {
   isEntry: boolean;
@@ -7,7 +8,24 @@ type Info = {
   dynamicallyImportedIds: readonly string[];
 };
 
-/** 入口静态依赖与跨异步入口共享的模块进入 common；只遍历一次每个入口的静态闭包。 */
+const RESOLVED_RUNTIME_ID = `\0${AI_I18N_VIRTUAL_MODULE_ID}`;
+const RESOLVED_INTERNAL_ID = `\0${AI_I18N_VIRTUAL_MODULE_ID}/internal`;
+const RESOLVED_REGISTER_PREFIX = `\0${AI_I18N_VIRTUAL_MODULE_ID}/register?module=`;
+
+function hasTranslationUsage(module: Info | null): boolean {
+  if (!module) return false;
+  return module.importedIds.some(
+    (imported) =>
+      imported === RESOLVED_RUNTIME_ID ||
+      imported === RESOLVED_INTERNAL_ID ||
+      imported.startsWith(RESOLVED_REGISTER_PREFIX) ||
+      imported === AI_I18N_VIRTUAL_MODULE_ID ||
+      imported === `${AI_I18N_VIRTUAL_MODULE_ID}/internal` ||
+      imported.startsWith(`${AI_I18N_VIRTUAL_MODULE_ID}/register?module=`),
+  );
+}
+
+/** 入口静态依赖与跨异步入口共享的模块进入 common；仅在图节点实际使用或激活译文时记录归属，避免被拆分的静态壳污染懒加载分组。 */
 export function buildFileGroups(
   root: string,
   ids: Iterable<string>,
@@ -29,13 +47,14 @@ export function buildFileGroups(
       const id = queue.pop()!;
       if (seen.has(id)) continue;
       seen.add(id);
+      const module = info(id);
       const file = normalizeProjectId(root, id);
-      if (file)
+      if (file && hasTranslationUsage(module))
         groups.set(
           file,
           groups.has(file) && groups.get(file) !== group ? 'common' : group,
         );
-      queue.push(...(info(id)?.importedIds ?? []));
+      queue.push(...(module?.importedIds ?? []));
     }
   }
   for (const id of entries) visit(id, 'common');

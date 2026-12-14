@@ -1,10 +1,5 @@
 import path from 'node:path';
-import {
-  normalizePath,
-  type HookHandler,
-  type Plugin,
-  type ResolvedConfig,
-} from 'vite';
+import { normalizePath, type HookHandler, type Plugin } from 'vite';
 import { resolveAnalysisDependencies } from './analysis-dependencies.js';
 import type { DevStateTaskRunner } from '../state/dev-state-queue.js';
 import type {
@@ -33,12 +28,8 @@ import {
 } from '../shared/yuku-analyzer.js';
 
 interface SourceTransformDependencies {
-  registerPrefix: string;
-  splitChunk?: false | unknown;
-  config(): ResolvedConfig | undefined;
   ready(): Promise<void>;
   state(): ProjectState;
-  scanning(): boolean;
   framework(): AiI18nFramework;
   autoImport(): boolean;
   translationHooks(): readonly TranslationHookBinding[];
@@ -139,10 +130,8 @@ export function createSourceTransformHandler(
       });
     }
 
-    const config = dependencies.config();
     await dependencies.ready();
     const project = dependencies.state();
-    const scanning = dependencies.scanning();
     const translationAutoImports = autoImport
       ? frameworkTranslationAutoImports(framework)
       : false;
@@ -222,17 +211,10 @@ export function createSourceTransformHandler(
         framework,
         autoImport,
       );
-      // 仅生产分包构建需要按模块激活译文包；Dev 模式由 locale 虚拟模块统一加载，无需注入空操作注册。
-      const needsRegistration = Boolean(
-        config?.command === 'build' &&
-        dependencies.splitChunk !== false &&
-        !scanning &&
-        (result.messages.length || result.pending),
-      );
+      // Pre 阶段只做源码提取、宏擦除与自动导入，build 按模块激活延后到路由拆分完成后的 post 阶段注入。
       const macroCalls =
         extraction?.macroCalls ?? findDefineI18nMessagesCalls(currentModule);
       if (
-        !needsRegistration &&
         !autoImports.length &&
         !templateImports.length &&
         !macroCalls.length
@@ -244,7 +226,7 @@ export function createSourceTransformHandler(
         code,
         id,
         moduleId,
-        registerPrefix: dependencies.registerPrefix,
+        registerPrefix: '',
         module: currentModule,
         ...(extraction?.registration
           ? { registration: extraction.registration }
@@ -254,7 +236,7 @@ export function createSourceTransformHandler(
           : {}),
         autoImports,
         templateImports,
-        needsRegistration,
+        needsRegistration: false,
         macroCalls,
       });
     });

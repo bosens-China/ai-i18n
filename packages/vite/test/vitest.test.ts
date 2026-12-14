@@ -414,6 +414,69 @@ test('aiI18nVitest({ configFile }) loads explicit config and throws if missing, 
   ).resolves.toBeNull();
 });
 
+test('aiI18nVitest() detects framework from nearest package.json when no Vite framework plugin is present', async () => {
+  const resolveWithManifest = async (
+    manifest: Record<string, unknown>,
+    vitestOptions: Parameters<typeof aiI18nVitest>[0] = {},
+    subDir = '',
+  ) => {
+    const base = await fs.realpath(
+      await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-vitest-pkg-')),
+    );
+    tempDirs.push(base);
+    await fs.writeFile(
+      path.join(base, 'package.json'),
+      JSON.stringify(manifest),
+    );
+    const root = subDir ? path.join(base, subDir) : base;
+    if (subDir) await fs.mkdir(root, { recursive: true });
+    const plugin = aiI18nVitest(vitestOptions);
+    await callHook<Promise<void>>(
+      plugin.config,
+      { root } as UserConfig,
+      { command: 'serve', mode: 'test' } as ConfigEnv,
+    );
+    await callHook<Promise<void>>(plugin.configResolved, {
+      root,
+      plugins: [plugin],
+      configFileDependencies: [],
+    } as unknown as ResolvedConfig);
+    const id = callHook<string>(plugin.resolveId, 'virtual:ai-i18n');
+    return callHook<string>(plugin.load, id);
+  };
+
+  const reactCode = await resolveWithManifest(
+    { dependencies: { react: '^19.0.0' } },
+    {},
+    'packages/web',
+  );
+  expect(reactCode).toContain("from '@ai-i18n/vite/react'");
+  expect(reactCode).toContain(
+    'export const useI18n = createReactI18n(runtime)',
+  );
+
+  const vueCode = await resolveWithManifest({
+    peerDependencies: { vue: '^3.5.0' },
+  });
+  expect(vueCode).toContain("from '@ai-i18n/vite/vue'");
+  expect(vueCode).toContain('createVueI18nAdapter(runtime)');
+
+  const bothCode = await resolveWithManifest({
+    dependencies: { react: '^19.0.0' },
+    devDependencies: { vue: '^3.5.0' },
+  });
+  expect(bothCode).not.toContain('@ai-i18n/vite/react');
+  expect(bothCode).not.toContain('@ai-i18n/vite/vue');
+  expect(bothCode).toContain('export const t = runtime.t;');
+
+  const overrideCode = await resolveWithManifest(
+    { dependencies: { react: '^19.0.0' } },
+    { framework: 'vanilla' },
+  );
+  expect(overrideCode).not.toContain('@ai-i18n/vite/react');
+  expect(overrideCode).toContain('export const t = runtime.t;');
+});
+
 function callHook<T>(hook: Plugin[keyof Plugin], ...args: unknown[]): T {
   const handler =
     typeof hook === 'function'

@@ -50,6 +50,23 @@ export function shouldIgnoreSource(id: string): boolean {
   );
 }
 
+/** 激活注入阶段仅跳过虚拟模块、依赖目录和静态资源/HTML 代理，保留拆分模块与 Vue 编译子模块。 */
+export function shouldIgnoreActivationSource(id: string): boolean {
+  if (
+    id.startsWith('\0') ||
+    id.includes('/node_modules/') ||
+    id.includes('\\node_modules\\')
+  ) {
+    return true;
+  }
+  const query = id.includes('?')
+    ? new URLSearchParams(id.slice(id.indexOf('?') + 1))
+    : null;
+  return Boolean(
+    query?.has('html-proxy') || query?.has('raw') || query?.has('url'),
+  );
+}
+
 export function sourceUpdateOptions(
   extraction: SourceExtraction | undefined,
   sourceCode: string,

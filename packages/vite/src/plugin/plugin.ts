@@ -27,6 +27,10 @@ import { createPluginStateAccessors } from './state-accessors.js';
 import { createVirtualModuleHooks, REGISTER_PREFIX } from './virtual-hooks.js';
 import { normalizeOptions, rejectRemovedOptions } from '../config/normalize.js';
 import { createSourceTransformHandler } from '../transform/source-transform.js';
+import {
+  ACTIVATION_TRANSFORM_FILTER,
+  createActivationTransformHandler,
+} from '../transform/activation-transform.js';
 import { resolvedLocaleModuleId } from '../locale/loading.js';
 const LOCALE_UPDATE_EVENT = 'ai-i18n:locale-update';
 export const SOURCE_TRANSFORM_FILTER = {
@@ -36,7 +40,7 @@ export const SOURCE_TRANSFORM_FILTER = {
   },
 };
 
-export function aiI18n(options: AiI18nOptions): Plugin {
+export function aiI18n(options: AiI18nOptions): [AiI18nPlugin, Plugin] {
   rejectRemovedOptions(options);
   const normalized = normalizeOptions(options);
   const htmlExtractor =
@@ -106,16 +110,21 @@ export function aiI18n(options: AiI18nOptions): Plugin {
   });
 
   const handleTransformSource = createSourceTransformHandler({
+    ready: () => ready,
+    state: currentState,
+    framework: () => framework,
+    autoImport: () => autoImport,
+    translationHooks: () => translationHooks,
+    warnSsrOnce,
+    runStateTask,
+  });
+  const handleActivationTransform = createActivationTransformHandler({
     registerPrefix: REGISTER_PREFIX,
     splitChunk: options.splitChunk,
     config: () => config,
     ready: () => ready,
     state: currentState,
     scanning: () => api.scanMode && Boolean(api.scanning),
-    framework: () => framework,
-    autoImport: () => autoImport,
-    translationHooks: () => translationHooks,
-    warnSsrOnce,
     runStateTask,
   });
   const transformIndexHtml = createHtmlTransformHandler({
@@ -191,5 +200,16 @@ export function aiI18n(options: AiI18nOptions): Plugin {
     }),
     [AI_I18N_PLUGIN_API]: api,
   };
-  return plugin;
+  const activationPlugin: Plugin = {
+    name: 'ai-i18n:activation',
+    enforce: 'post',
+    transform: {
+      order: 'post',
+      filter: ACTIVATION_TRANSFORM_FILTER,
+      handler(...args) {
+        return transforms.track(handleActivationTransform.apply(this, args));
+      },
+    },
+  };
+  return [plugin, activationPlugin];
 }

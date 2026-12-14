@@ -20,6 +20,7 @@ const DEFAULT_ATTRIBUTES = [
   'aria-label',
   'placeholder',
   'title',
+  'content',
 ] as const;
 export { htmlBridgeCode } from './bridge.js';
 
@@ -31,7 +32,7 @@ export interface HtmlExtractorOptions {
   /**
    * 允许提取 `t()` 调用的小写 HTML 属性名列表（除文本节点外）。
    * Lowercase HTML attribute names inspected for `t()` calls in addition to text nodes.
-   * @default ['alt', 'aria-label', 'placeholder', 'title']
+   * @default ['alt', 'aria-label', 'placeholder', 'title', 'content']
    */
   attributes?: readonly string[];
 }

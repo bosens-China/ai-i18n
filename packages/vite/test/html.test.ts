@@ -108,6 +108,25 @@ describe('HTML extractor', () => {
     ]);
   });
 
+  it('extracts meta content attributes with t() by default while leaving ordinary meta content untouched', () => {
+    const source = `<!doctype html>
+<html><head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="t('页面简介')">
+</head><body></body></html>`;
+    const result = transformHtml(source, '/workspace/index.html', html(), {
+      页面简介: 'Page summary',
+    });
+
+    expect(result.messages.map((message) => message.id)).toEqual(['页面简介']);
+    expect(result.code).toContain(
+      '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
+    );
+    expect(result.code).toContain('content="Page summary"');
+    expect(result.code).toContain('data-ai-i18n-attr-content="');
+    expect(result.warnings).toEqual([]);
+  });
+
   it('escapes apostrophes in single-quoted attributes and quotes unquoted attributes cleanly', () => {
     const singleQuoted = transformHtml(
       `<input placeholder='t("别担心")' />`,

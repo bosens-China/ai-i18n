@@ -9,9 +9,11 @@ import {
 } from '../config/loader.js';
 import { RUNTIME_PLAN_RE } from '../locale/runtime-code.js';
 import { aiI18n as createPlugin, SOURCE_TRANSFORM_FILTER } from './plugin.js';
+import { ACTIVATION_TRANSFORM_FILTER } from '../transform/activation-transform.js';
 import {
   AI_I18N_PLUGIN_API,
   aiI18nPluginApi,
+  type AiI18nPlugin,
   type AiI18nScanConfig,
 } from './api.js';
 import { RESOLVED_VIRTUAL_RE, VIRTUAL_RE } from './virtual-hooks.js';
@@ -56,7 +58,7 @@ export interface AiI18nPluginOptions {
   configFile?: string;
 }
 
-export function aiI18n(input: AiI18nPluginOptions = {}): Plugin {
+export function aiI18n(input: AiI18nPluginOptions = {}): Plugin[] {
   if (Object.keys(input).some((key) => key !== 'configFile'))
     throw new Error(
       diagnosticMessage(
@@ -65,8 +67,8 @@ export function aiI18n(input: AiI18nPluginOptions = {}): Plugin {
       ),
     );
 
-  // 保持单个静态 Plugin 对象，所有钩子与 filter 在创建时声明，仅在内部切换配置实例，避免 Object.assign 自修改破坏 Vite 8 filter 缓存语义。
-  let current: Plugin | undefined;
+  // 保持静态 Plugin 对象数组，所有钩子与 filter 在创建时声明，仅在内部切换配置实例，避免破坏 Vite 8 filter 缓存语义。
+  let current: [AiI18nPlugin, Plugin] | undefined;
   let loadedConfig: LoadedAiI18nConfig | undefined;
 
   const plugin: Plugin = {
@@ -87,9 +89,9 @@ export function aiI18n(input: AiI18nPluginOptions = {}): Plugin {
           preloaded && (await canReusePreloadedConfig(preloaded, targetFile))
             ? preloaded
             : await loadAiI18nConfig(targetFile, env);
-        const inner = createPlugin(loaded.options);
+        const [inner, activation] = createPlugin(loaded.options);
         aiI18nPluginApi(inner)!.configFile = loaded.configFile;
-        current = inner;
+        current = [inner, activation];
         loadedConfig = loaded;
         return unwrapHook(inner.config)?.call(this, config, env);
       },
@@ -106,28 +108,28 @@ export function aiI18n(input: AiI18nPluginOptions = {}): Plugin {
       resolved.configFileDependencies.push(
         ...loadedConfig.dependencies.map(normalizePath),
       );
-      await unwrapHook(current.configResolved)?.call(this, resolved);
+      await unwrapHook(current[0].configResolved)?.call(this, resolved);
     },
     configureServer(server) {
-      return unwrapHook(current?.configureServer)?.call(this, server);
+      return unwrapHook(current?.[0].configureServer)?.call(this, server);
     },
     buildStart(options) {
-      return unwrapHook(current?.buildStart)?.call(this, options);
+      return unwrapHook(current?.[0].buildStart)?.call(this, options);
     },
     buildEnd: {
       order: 'post',
       sequential: true,
       handler(error) {
-        return unwrapHook(current?.buildEnd)?.call(this, error);
+        return unwrapHook(current?.[0].buildEnd)?.call(this, error);
       },
     },
     watchChange(id, change) {
-      return unwrapHook(current?.watchChange)?.call(this, id, change);
+      return unwrapHook(current?.[0].watchChange)?.call(this, id, change);
     },
     renderChunk: {
       filter: { code: RUNTIME_PLAN_RE },
       handler(code, chunk, options, meta) {
-        return unwrapHook(current?.renderChunk)?.call(
+        return unwrapHook(current?.[0].renderChunk)?.call(
           this,
           code,
           chunk,
@@ -139,7 +141,7 @@ export function aiI18n(input: AiI18nPluginOptions = {}): Plugin {
     generateBundle: {
       order: 'post',
       handler(options, bundle, isWrite) {
-        return unwrapHook(current?.generateBundle)?.call(
+        return unwrapHook(current?.[0].generateBundle)?.call(
           this,
           options,
           bundle,
@@ -150,7 +152,7 @@ export function aiI18n(input: AiI18nPluginOptions = {}): Plugin {
     resolveId: {
       filter: { id: VIRTUAL_RE },
       handler(source, importer, options) {
-        return unwrapHook(current?.resolveId)?.call(
+        return unwrapHook(current?.[0].resolveId)?.call(
           this,
           source,
           importer,
@@ -161,20 +163,25 @@ export function aiI18n(input: AiI18nPluginOptions = {}): Plugin {
     load: {
       filter: { id: RESOLVED_VIRTUAL_RE },
       handler(id, options) {
-        return unwrapHook(current?.load)?.call(this, id, options);
+        return unwrapHook(current?.[0].load)?.call(this, id, options);
       },
     },
     transform: {
       order: 'pre',
       filter: SOURCE_TRANSFORM_FILTER,
       handler(code, id, options) {
-        return unwrapHook(current?.transform)?.call(this, code, id, options);
+        return unwrapHook(current?.[0].transform)?.call(
+          this,
+          code,
+          id,
+          options,
+        );
       },
     },
     transformIndexHtml: {
       order: 'pre',
       handler(html, context) {
-        return unwrapHook(current?.transformIndexHtml)?.call(
+        return unwrapHook(current?.[0].transformIndexHtml)?.call(
           this,
           html,
           context,
@@ -182,15 +189,31 @@ export function aiI18n(input: AiI18nPluginOptions = {}): Plugin {
       },
     },
     hotUpdate(context) {
-      return unwrapHook(current?.hotUpdate)?.call(this, context);
+      return unwrapHook(current?.[0].hotUpdate)?.call(this, context);
+    },
+  };
+  const activationPlugin: Plugin = {
+    name: 'ai-i18n:activation',
+    enforce: 'post',
+    transform: {
+      order: 'post',
+      filter: ACTIVATION_TRANSFORM_FILTER,
+      handler(code, id, options) {
+        return unwrapHook(current?.[1].transform)?.call(
+          this,
+          code,
+          id,
+          options,
+        );
+      },
     },
   };
   Object.defineProperty(plugin, AI_I18N_PLUGIN_API, {
     enumerable: false,
     configurable: false,
     get() {
-      return current ? aiI18nPluginApi(current) : undefined;
+      return current ? aiI18nPluginApi(current[0]) : undefined;
     },
   });
-  return plugin;
+  return [plugin, activationPlugin];
 }

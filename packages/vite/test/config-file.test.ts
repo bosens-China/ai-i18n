@@ -181,12 +181,15 @@ it('reports exact invalid field names/indices while accepting export default {}'
 
 it('declares static hooks upfront and reuses preloaded scan config without reloading', async () => {
   const root = await fixture();
-  const plugin = aiI18n();
+  const plugins = aiI18n();
+  const [plugin, activationPlugin] = plugins;
   // 静态 Plugin 对象在 config 钩子执行前即声明好核心钩子与 filter。
   expect(plugin.transform).toMatchObject({ order: 'pre' });
   expect(plugin.renderChunk).toHaveProperty('filter');
   expect(plugin.resolveId).toHaveProperty('filter');
   expect(plugin.load).toHaveProperty('filter');
+  expect(activationPlugin.transform).toMatchObject({ order: 'post' });
+  expect(activationPlugin.transform).toHaveProperty('filter');
 
   const configFile = path.join(root, 'ai-i18n.config.ts');
   const preloaded = await loadAiI18nConfig(configFile);
@@ -195,7 +198,7 @@ it('declares static hooks upfront and reuses preloaded scan config without reloa
 
   const server = await createServer({
     ...options(root),
-    plugins: [plugin],
+    plugins,
     server: { middlewareMode: true, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] },
     __aiI18nScanConfigFile: configFile,

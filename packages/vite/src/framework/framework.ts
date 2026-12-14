@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   diagnosticMessage,
   type TranslationRuntimeApi,
@@ -23,9 +25,54 @@ const TRANSLATION_AUTO_IMPORTS = {
   react: new Set<TranslationRuntimeApi>(['t']),
 } satisfies Record<AiI18nFramework, ReadonlySet<TranslationRuntimeApi>>;
 
+const DEPENDENCY_SECTIONS = [
+  'dependencies',
+  'devDependencies',
+  'peerDependencies',
+] as const;
+
+function hasDependency(pkg: Record<string, unknown>, name: string): boolean {
+  return DEPENDENCY_SECTIONS.some((section) => {
+    const record = pkg[section];
+    return Boolean(
+      record && typeof record === 'object' && Object.hasOwn(record, name),
+    );
+  });
+}
+
+/** 从 Vite root 向上查找最近的 package.json，在无框架插件时兜底识别 React 或 Vue。 */
+export function detectFrameworkFromPackageJson(root: string): AiI18nFramework {
+  let current = path.resolve(root);
+  while (true) {
+    const manifestPath = path.join(current, 'package.json');
+    if (fs.existsSync(manifestPath)) {
+      try {
+        const parsed = JSON.parse(
+          fs.readFileSync(manifestPath, 'utf8'),
+        ) as unknown;
+        if (parsed && typeof parsed === 'object') {
+          const pkg = parsed as Record<string, unknown>;
+          const hasReact = hasDependency(pkg, 'react');
+          const hasVue = hasDependency(pkg, 'vue');
+          if (hasReact && !hasVue) return 'react';
+          if (hasVue && !hasReact) return 'vue';
+        }
+      } catch {
+        // 忽略损坏的 package.json，安全回退 vanilla。
+      }
+      return 'vanilla';
+    }
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return 'vanilla';
+}
+
 export function resolveFramework(
   plugins: readonly Plugin[],
   configured?: AiI18nFramework,
+  packageJsonRoot?: string,
 ): AiI18nFramework {
   if (
     configured !== undefined &&
@@ -60,7 +107,9 @@ export function resolveFramework(
     ? 'vue'
     : hasReact
       ? 'react'
-      : 'vanilla';
+      : packageJsonRoot
+        ? detectFrameworkFromPackageJson(packageJsonRoot)
+        : 'vanilla';
   return configured ?? detected;
 }
 

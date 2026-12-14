@@ -40,7 +40,7 @@ export function setupPlugin(
   const directory = mkdtempSync(path.join(os.tmpdir(), 'ai-i18n-vite-unit-'));
   tempDirs.push(directory);
   const timingInfo = vi.fn<(message: string) => void>();
-  const plugin = aiI18n({
+  const [plugin] = aiI18n({
     ...pluginOptions,
     dts: false,
     directory,
