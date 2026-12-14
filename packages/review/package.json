@@ -2,12 +2,26 @@
   "name": "@ai-i18n/review",
   "version": "1.0.1",
   "description": "Standalone translation review page for the ai-i18n Vite dev server.",
+  "keywords": [
+    "ai-i18n",
+    "ai-agent",
+    "i18n",
+    "localization",
+    "translation",
+    "review",
+    "vite",
+    "vite-plugin"
+  ],
   "license": "MIT",
   "author": "yliu",
+  "homepage": "https://github.com/bosens-China/ai-i18n#readme",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/bosens-China/ai-i18n.git",
     "directory": "packages/review"
+  },
+  "bugs": {
+    "url": "https://github.com/bosens-China/ai-i18n/issues"
   },
   "type": "module",
   "sideEffects": false,

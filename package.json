@@ -2,9 +2,11 @@
   "name": "@ai-i18n/ai-i18n",
   "private": true,
   "version": "0.0.0",
-  "description": "AI-powered internationalization toolkit for Vite applications.",
+  "description": "AI-Agent-first internationalization toolkit for Vite 8+ apps (Vanilla, Vue 3, React 18+).",
   "keywords": [
     "ai-i18n",
+    "ai-agent",
+    "agent-skills",
     "i18n",
     "internationalization",
     "localization",
