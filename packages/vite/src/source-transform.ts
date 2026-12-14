@@ -210,9 +210,6 @@ export function createSourceTransformHandler(
           hoistedAutoImportCandidates.has(name),
         ),
         macroCalls,
-        occurrenceLocations: (scanning ? [] : result.messages).flatMap(
-          (message) => message.locations,
-        ),
       });
     });
   };

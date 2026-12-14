@@ -36,7 +36,6 @@ const runtimeT = (source, ...values) =>
   typeof source === 'string'
     ? source
     : source.reduce((message, part, index) => message + part + (index < values.length ? String(values[index]) : ''), '');
-runtimeT.__aiI18nAt = () => runtimeT;
 ${exportedT}
 export const setLang = async () => {};
 export const getLang = () => '';

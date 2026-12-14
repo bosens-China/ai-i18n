@@ -128,7 +128,7 @@ export default {}
       'methods: { t: translate }',
     ],
   ])(
-    'keeps occurrence binding in Options templates with %s',
+    'keeps template binding in Options templates with %s',
     async (_, runtimeImport, methods) => {
       const source = `<script lang="ts">
 ${runtimeImport}
@@ -145,15 +145,15 @@ export default defineComponent({ ${methods} })
         filename: 'Options.vue',
       }).descriptor;
       const compiled = compileScript(descriptor, {
-        id: 'options-occurrence',
+        id: 'options-template-binding',
         inlineTemplate: true,
       });
 
       expect(descriptor.scriptSetup?.content).toContain(
         'const t = __aiI18nTemplateT;',
       );
-      expect(compiled.content).toContain('_unref(t).__aiI18nAt(');
-      expect(compiled.content).not.toContain('_ctx.t.__aiI18nAt(');
+      expect(compiled.content).toContain("_unref(t)('保留模板位置')");
+      expect(compiled.content).not.toContain('_ctx.t(');
     },
   );
 

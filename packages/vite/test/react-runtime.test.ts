@@ -55,9 +55,7 @@ describe('React runtime adapter', () => {
     });
     const useI18n = createReactI18n(runtime, runtime.t);
 
-    expect(useI18n().t.__aiI18nAt('1:8')('保存', { comment: '按钮' })).toBe(
-      'Save this button',
-    );
+    expect(useI18n().t('保存', { comment: '按钮' })).toBe('Save this button');
   });
 
   it('subscribes to Core updates and invalidates cached translations', async () => {

@@ -1,7 +1,7 @@
 import MagicString from 'magic-string';
 import { parse, type DefaultTreeAdapterTypes } from 'parse5';
 import { diagnosticMessage } from '@ai-i18n/analyzer';
-import { formatTemplateMessage, translationOccurrenceKey } from '@ai-i18n/core';
+import { formatTemplateMessage } from '@ai-i18n/core';
 import {
   ATTRIBUTE_MARKER_PREFIX,
   COMMENT_MARKER_PREFIX,
@@ -43,7 +43,6 @@ export interface HtmlBinding {
   messageId: string;
   source: string;
   comment?: string;
-  occurrence: string;
   marker: string;
   attribute?: string;
 }
@@ -78,6 +77,7 @@ export function transformHtml(
   const messages = new Map<string, ExtractedMessage>();
   const warnings: HtmlTransformResult['warnings'] = [];
   const bindings: HtmlBinding[] = [];
+  const seenBindings = new Set<string>();
   let commentMarker = 0;
 
   walk(document, (node) => {
@@ -103,11 +103,8 @@ export function transformHtml(
         return;
       }
       addMessage(messages, message, position);
-      const occurrence = translationOccurrenceKey(position);
       const initialValue = formatTemplateMessage(
-        initialValues?.[htmlBindingKey(message.id, occurrence)] ??
-          initialValues?.[message.id] ??
-          message.source,
+        initialValues?.[message.id] ?? message.source,
         [],
       );
       const before = node.value.slice(0, leading(node.value));
@@ -117,23 +114,24 @@ export function transformHtml(
         parent.childNodes.length === 1 &&
         parent.sourceCodeLocation?.startTag
       ) {
-        const marker = encodeURIComponent(
-          htmlBindingKey(message.id, occurrence),
-        );
+        const marker = encodeURIComponent(message.id);
         insertAttribute(
           transformed,
           source,
           parent,
           `${TEXT_MARKER}="${marker}"`,
         );
-        bindings.push({
-          kind: 'text',
-          messageId: message.id,
-          source: message.source,
-          ...(message.comment ? { comment: message.comment } : {}),
-          occurrence,
-          marker,
-        });
+        const bindingKey = `text\0${marker}`;
+        if (!seenBindings.has(bindingKey)) {
+          seenBindings.add(bindingKey);
+          bindings.push({
+            kind: 'text',
+            messageId: message.id,
+            source: message.source,
+            ...(message.comment ? { comment: message.comment } : {}),
+            marker,
+          });
+        }
         transformed.overwrite(
           location.startOffset,
           location.endOffset,
@@ -146,7 +144,6 @@ export function transformHtml(
           messageId: message.id,
           source: message.source,
           ...(message.comment ? { comment: message.comment } : {}),
-          occurrence,
           marker,
         });
         transformed.overwrite(
@@ -183,8 +180,7 @@ export function transformHtml(
         continue;
       }
       addMessage(messages, message, position);
-      const occurrence = translationOccurrenceKey(position);
-      const marker = encodeURIComponent(htmlBindingKey(message.id, occurrence));
+      const marker = encodeURIComponent(message.id);
       insertAttribute(
         transformed,
         source,
@@ -196,22 +192,23 @@ export function transformHtml(
         valueRange.end,
         escapeAttribute(
           formatTemplateMessage(
-            initialValues?.[htmlBindingKey(message.id, occurrence)] ??
-              initialValues?.[message.id] ??
-              message.source,
+            initialValues?.[message.id] ?? message.source,
             [],
           ),
         ),
       );
-      bindings.push({
-        kind: 'attribute',
-        messageId: message.id,
-        source: message.source,
-        ...(message.comment ? { comment: message.comment } : {}),
-        occurrence,
-        marker,
-        attribute: attribute.name,
-      });
+      const bindingKey = `attribute\0${attribute.name}\0${marker}`;
+      if (!seenBindings.has(bindingKey)) {
+        seenBindings.add(bindingKey);
+        bindings.push({
+          kind: 'attribute',
+          messageId: message.id,
+          source: message.source,
+          ...(message.comment ? { comment: message.comment } : {}),
+          marker,
+          attribute: attribute.name,
+        });
+      }
     }
   });
 
@@ -221,10 +218,6 @@ export function transformHtml(
     warnings,
     bindings,
   };
-}
-
-export function htmlBindingKey(messageId: string, occurrence: string): string {
-  return `${messageId}\0${occurrence}`;
 }
 
 function extractExpression(expression: string, filename: string) {

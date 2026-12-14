@@ -58,12 +58,15 @@ describe('HTML extractor', () => {
   it('tracks both locations while sharing their global translation', () => {
     const source = `<p>t('保存')</p><p>t('保存')</p>`;
     const extracted = transformHtml(source, '/workspace/index.html', html());
-    const [left, right] = extracted.bindings;
     const result = transformHtml(source, '/workspace/index.html', html(), {
       保存: 'Save',
     });
 
-    expect(left!.occurrence).not.toBe(right!.occurrence);
+    expect(extracted.messages[0]?.locations).toHaveLength(2);
+    expect(extracted.messages[0]?.locations[0]).not.toEqual(
+      extracted.messages[0]?.locations[1],
+    );
+    expect(extracted.bindings).toHaveLength(1);
     expect(result.code).toContain('>Save</p><p');
     expect(result.code).toContain('>Save</p>');
   });

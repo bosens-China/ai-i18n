@@ -1,6 +1,5 @@
 import type { I18nRuntime, LangLoadState } from '@ai-i18n/core';
 import { useCallback, useSyncExternalStore } from 'react';
-import { attachOccurrenceBinding } from './translation-occurrence.js';
 
 export interface ReactI18n {
   t: I18nRuntime['t'];
@@ -44,13 +43,10 @@ export function createReactI18n(
       source: unknown,
       ...values: unknown[]
     ) => unknown;
-    const callback = useCallback(
+    const t = useCallback(
       ((source: unknown, ...values: unknown[]) =>
         invoke(source, ...values)) as I18nRuntime['t'],
       [revision, translate],
-    );
-    const t = attachOccurrenceBinding(callback, (occurrence) =>
-      translate.__aiI18nAt(occurrence),
     );
     const langLoadState = runtime.getLangLoadState();
     return {

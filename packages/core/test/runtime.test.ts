@@ -49,9 +49,7 @@ describe('@ai-i18n/core runtime', () => {
       'zh-CN': {},
       'en-US': { 保存: 'Save', '保存#空': '' },
     });
-    expect(runtime.t.__aiI18nAt('1:4')('保存', { comment: '按钮' })).toBe(
-      'Save',
-    );
+    expect(runtime.t('保存', { comment: '按钮' })).toBe('Save');
     expect(runtime.t('保存', { comment: '空' })).toBe('');
     expect(runtime.t('返回', { comment: '按钮' })).toBe('返回');
   });

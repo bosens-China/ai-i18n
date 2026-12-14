@@ -16,7 +16,8 @@ withDefaults(defineProps<Props>(), { searchText: t('查询') })
     );
 
     const result = await transform(source, '/workspace/src/SearchButtons.vue');
-    expect(result!.code).toContain('t.__aiI18nAt(`3:49`)');
+    expect(result!.code).toContain("t('查询')");
+    expect(result!.code).not.toContain('__aiI18nAt');
     const descriptor = parse(result!.code, {
       filename: 'SearchButtons.vue',
     }).descriptor;
@@ -86,9 +87,7 @@ const label = t('脚本文案')
     expect(descriptor.scriptSetup?.content).toContain(
       'const t = __aiI18nTemplateRuntime.t;',
     );
-    expect(compiled.content).toContain(
-      "_unref(t).__aiI18nAt(`8:27`)('模板文案')",
-    );
+    expect(compiled.content).toContain("_unref(t)('模板文案')");
   });
 
   it('uses a local setup bridge for an auto-imported template t', async () => {

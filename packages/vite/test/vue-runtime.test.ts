@@ -21,15 +21,13 @@ describe('Vue runtime adapter', () => {
     });
     const adapter = createVueI18nAdapter(runtime, runtime.t);
 
-    expect(adapter.t.__aiI18nAt('2:10')('保存', { comment: '按钮' })).toBe(
+    expect(adapter.t('保存', { comment: '按钮' })).toBe('Save this button');
+    expect(adapter.tRef('保存', { comment: '按钮' }).value).toBe(
       'Save this button',
     );
-    expect(
-      adapter.tRef.__aiI18nAt('2:10')('保存', { comment: '按钮' }).value,
-    ).toBe('Save this button');
-    expect(
-      adapter.tComputed.__aiI18nAt('2:10')('保存', { comment: '按钮' })(),
-    ).toBe('Save this button');
+    expect(adapter.tComputed('保存', { comment: '按钮' })()).toBe(
+      'Save this button',
+    );
   });
 
   it('updates computed language and translated text', async () => {

@@ -9,7 +9,6 @@ import type { DevStateTaskRunner } from './dev-state-queue.js';
 import type { FileStore } from './file-store.js';
 import {
   htmlBridgeCode,
-  htmlBindingKey,
   isTransformedHtml,
   transformHtml,
   type HtmlExtractor,
@@ -77,22 +76,11 @@ export function createHtmlTransformHandler(
       const initialLocale = dependencies.options.loading
         ? dependencies.options.sourceLang
         : dependencies.options.defaultLang;
-      const initialMessages = Object.fromEntries(
-        result.messages.flatMap((message) =>
-          message.locations.map((location) => {
-            const occurrence = `${location.line}:${location.column}`;
-            return [
-              htmlBindingKey(message.id, occurrence),
-              messages[initialLocale]?.[message.id] ?? null,
-            ];
-          }),
-        ),
-      );
       result = transformHtml(
         source,
         context.filename,
         extractor,
-        initialMessages,
+        messages[initialLocale],
       );
     }
 

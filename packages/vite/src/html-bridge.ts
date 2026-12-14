@@ -25,7 +25,7 @@ const bindings = ${JSON.stringify(bindings)};
 __registerModule(moduleId, ${JSON.stringify(messages)});
 const apply = () => {
   for (const binding of bindings) {
-    const value = __translate(moduleId, binding.messageId, sources[binding.messageId], binding.occurrence);
+    const value = __translate(moduleId, binding.messageId, sources[binding.messageId]);
     if (binding.kind === 'text') {
       document.querySelectorAll('[${TEXT_MARKER}="' + binding.marker + '"]').forEach((node) => { node.textContent = value; });
     } else if (binding.kind === 'attribute') {
@@ -38,7 +38,7 @@ const apply = () => {
   while ((comment = walker.nextNode())) {
     const binding = comments.get(comment.data);
     if (binding && comment.nextSibling?.nodeType === Node.TEXT_NODE) {
-      comment.nextSibling.nodeValue = __translate(moduleId, binding.messageId, binding.source, binding.occurrence);
+      comment.nextSibling.nodeValue = __translate(moduleId, binding.messageId, binding.source);
     }
   }
 };
