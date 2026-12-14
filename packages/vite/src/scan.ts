@@ -11,16 +11,22 @@ import {
   findUnboundReferences,
 } from './shared/yuku-analyzer.js';
 
+type LoadedAiI18nConfig = Awaited<ReturnType<typeof loadAiI18nConfig>>;
+
 /** Skill 脚本入口：只转换入口依赖，不调用 Vite Build 或执行页面代码。 */
 export async function scanProject(
   config: InlineConfig = {},
   entries?: readonly string[],
   selectedConfigFile?: string,
   useAdapter = true,
+  preloadedConfig?: LoadedAiI18nConfig,
 ) {
-  const inlineConfig: InlineConfig & AiI18nScanConfig = {
+  const inlineConfig: InlineConfig &
+    AiI18nScanConfig & { __aiI18nScanLoadedConfig?: LoadedAiI18nConfig } = {
     ...config,
     __aiI18nScanConfigFile: selectedConfigFile,
+    // 透传已加载的 ai-i18n 配置，供插件复用来避免扫描阶段二次打包配置文件。
+    ...(preloadedConfig ? { __aiI18nScanLoadedConfig: preloadedConfig } : {}),
     plugins: [
       ...(config.plugins ?? []),
       {
@@ -155,6 +161,7 @@ export async function scanConfiguredProject(
     entries,
     loaded.configFile,
     useAdapter,
+    loaded,
   );
 }
 

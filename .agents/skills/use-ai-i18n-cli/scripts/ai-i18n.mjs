@@ -31,6 +31,43 @@ async function isConfigFile(file) {
   return stat?.isFile();
 }
 
+async function discoverConfigs(rootDirectory) {
+  const candidates = [];
+  let wave = [rootDirectory];
+  // 并行按层扫描目录并限制并发，避免大型工作区串行阻塞或触发文件句柄上限。
+  const concurrency = 32;
+  while (wave.length) {
+    const next = [];
+    let cursor = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(concurrency, wave.length) }, async () => {
+        while (cursor < wave.length) {
+          const directory = wave[cursor++];
+          const entries = await fs.readdir(directory, { withFileTypes: true });
+          const files = new Set(
+            entries
+              .filter((entry) => entry.isFile())
+              .map((entry) => entry.name),
+          );
+          const config = configNames.find((name) => files.has(name));
+          if (config) candidates.push(path.join(directory, config));
+          for (const entry of entries) {
+            if (
+              entry.isDirectory() &&
+              !entry.name.startsWith('.') &&
+              !ignoredDirectories.has(entry.name)
+            ) {
+              next.push(path.join(directory, entry.name));
+            }
+          }
+        }
+      }),
+    );
+    wave = next;
+  }
+  return candidates.sort();
+}
+
 async function selectConfig(input) {
   if (input !== undefined) {
     const file = path.resolve(invocationDirectory, input);
@@ -46,25 +83,7 @@ async function selectConfig(input) {
   }
 
   // 只枚举文件名，选定应用之前不执行任何应用配置。
-  const candidates = [];
-  async function search(directory) {
-    const entries = await fs.readdir(directory, { withFileTypes: true });
-    const files = new Set(
-      entries.filter((entry) => entry.isFile()).map((entry) => entry.name),
-    );
-    const config = configNames.find((name) => files.has(name));
-    if (config) candidates.push(path.join(directory, config));
-    for (const entry of entries) {
-      if (
-        entry.isDirectory() &&
-        !entry.name.startsWith('.') &&
-        !ignoredDirectories.has(entry.name)
-      ) {
-        await search(path.join(directory, entry.name));
-      }
-    }
-  }
-  await search(invocationDirectory);
+  const candidates = await discoverConfigs(invocationDirectory);
   if (candidates.length === 1) return fs.realpath(candidates[0]);
   if (!candidates.length)
     throw cliError(

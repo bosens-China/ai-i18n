@@ -70,7 +70,11 @@ export async function scanReviewLocations(
 ) {
   // 在当前应用的 client 环境遍历入口，仅刷新位置索引，保留运行中的语言与适配器状态。
   server.environments.client!.moduleGraph.invalidateAll();
-  const ids = await walkScanGraph(server, scanEntries(server.config));
+  // 解析真实路径以与 ProjectState.root 对齐，避免符号链接根目录导致入口匹配失败。
+  const entryFiles = await Promise.all(
+    scanEntries(server.config).map((file) => fs.realpath(file)),
+  );
+  const ids = await walkScanGraph(server, entryFiles);
   await api.settleTransforms();
   return api.runStateTask(async () => {
     const state = api.state();

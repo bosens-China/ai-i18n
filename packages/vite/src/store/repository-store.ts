@@ -35,36 +35,46 @@ export class RepositoryStore {
     adapter?: TranslationAdapter,
   ) {
     const catalog = buildTranslationCatalog(sourceLang, locales, files);
-    const translations = new Map<string, Messages>();
-    // 各语言的过滤基线不同，按目标语言调用，避免把已翻译项送入适配器。
-    for (const locale of locales.filter((value) => value !== sourceLang)) {
-      const layers = await readLocaleLayers(this.directory, locale);
-      const missing = catalog.messages.filter(
-        (message) => !Object.hasOwn(layers.merged, message.key),
-      );
-      let merged = layers.merged;
-      if (adapter && missing.length) {
-        const request = { ...catalog, locales: [locale], messages: missing };
-        const result = validateTranslationSnapshot(
-          request,
-          await adapter(request),
+    const targetLocales = [
+      ...new Set(locales.filter((value) => value !== sourceLang)),
+    ];
+    // 各语言的过滤基线与写锁相互独立，并行调用适配器并按目标语言顺序组装结果。
+    const entries = await Promise.all(
+      targetLocales.map(async (locale): Promise<[string, Messages]> => {
+        const layers = await readLocaleLayers(this.directory, locale);
+        const missing = catalog.messages.filter(
+          (message) => !Object.hasOwn(layers.merged, message.key),
         );
-        // 外部请求不占用锁；提交时在锁内重读并保留已经存在的译文。
-        merged = await withLocaleWriteLock(this.directory, locale, async () => {
-          const current = await readLocaleLayers(this.directory, locale);
-          let changed = false;
-          for (const [key, value] of Object.entries(result[locale] ?? {})) {
-            if (value !== null && !Object.hasOwn(current.merged, key)) {
-              current.base[key] = value;
-              changed = true;
-            }
-          }
-          if (changed) await writeLocale(this.directory, locale, current.base);
-          return { ...current.base, ...current.manual };
-        });
-      }
-      translations.set(locale, merged);
-    }
+        let merged = layers.merged;
+        if (adapter && missing.length) {
+          const request = { ...catalog, locales: [locale], messages: missing };
+          const result = validateTranslationSnapshot(
+            request,
+            await adapter(request),
+          );
+          // 外部请求不占用锁；提交时在锁内重读并保留已经存在的译文。
+          merged = await withLocaleWriteLock(
+            this.directory,
+            locale,
+            async () => {
+              const current = await readLocaleLayers(this.directory, locale);
+              let changed = false;
+              for (const [key, value] of Object.entries(result[locale] ?? {})) {
+                if (value !== null && !Object.hasOwn(current.merged, key)) {
+                  current.base[key] = value;
+                  changed = true;
+                }
+              }
+              if (changed)
+                await writeLocale(this.directory, locale, current.base);
+              return { ...current.base, ...current.manual };
+            },
+          );
+        }
+        return [locale, merged];
+      }),
+    );
+    const translations = new Map<string, Messages>(entries);
     return { files, catalog, translations };
   }
 }

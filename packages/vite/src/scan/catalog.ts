@@ -42,7 +42,7 @@ async function scanCatalog(
     );
     graph.invalidateAll();
     const state = api.state();
-    const versions = new Map<string, string>();
+    const versionTasks = new Map<string, Promise<string>>();
     async function version(file: string) {
       const stat = await fs
         .stat(file, { bigint: true })
@@ -52,22 +52,32 @@ async function scanCatalog(
       return stat ? `${stat.ino}:${stat.size}:${stat.mtimeNs}` : '';
     }
     const ids = await walkScanGraph(server, entryFiles, async (file) => {
-      if (!versions.has(file)) versions.set(file, await version(file));
+      // 并发扫描中对同一文件去重，只记录首次访问前的版本快照。
+      let task = versionTasks.get(file);
+      if (!task) {
+        task = version(file);
+        versionTasks.set(file, task);
+      }
+      await task;
     });
     await api.settleTransforms();
     state.finishAnalysis();
     state.retain(ids);
     assertScanDiagnostics(state.modules.values());
-    // 只验证本轮消费的文件，避免扫描无关的工作区目录。
-    for (const [file, before] of versions) {
-      if ((await version(file)) !== before)
-        throw new Error(
-          diagnosticMessage(
-            `[ai-i18n] 扫描时文件已更改，请重试：${file}`,
-            `[ai-i18n] File changed during scan. Retry: ${file}`,
-          ),
-        );
-    }
+    // 并行验证本轮消费的文件版本，避免扫描无关的工作区目录或串行等待 stat。
+    const changedFiles = await Promise.all(
+      [...versionTasks].map(async ([file, beforeTask]) =>
+        (await version(file)) !== (await beforeTask) ? file : null,
+      ),
+    );
+    const changed = changedFiles.find((file) => file !== null);
+    if (changed)
+      throw new Error(
+        diagnosticMessage(
+          `[ai-i18n] 扫描时文件已更改，请重试：${changed}`,
+          `[ai-i18n] File changed during scan. Retry: ${changed}`,
+        ),
+      );
     const files = Object.values(state.snapshot().extracted);
     const store = api.store().repository;
     const prepared = await store.prepare(
