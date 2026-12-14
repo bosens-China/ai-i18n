@@ -1,4 +1,5 @@
-import { type Module, type NodeOfType, type NodeType } from 'yuku-analyzer';
+import type { NodeOfType, NodeType } from 'yuku';
+import type { Module } from './module.js';
 import {
   createStaticEvaluationCache,
   findInvalidDefineI18nMessagesReferences,
@@ -167,7 +168,7 @@ function isUnsupportedNamespaceCall(
   ) {
     return false;
   }
-  const symbol = module.symbolOf(node.callee.object);
+  const symbol = module.bindingOf(node.callee.object);
   return Boolean(
     symbol &&
     module.imports.some(
@@ -201,7 +202,7 @@ function isRuntimeRequire(
     node?.type === 'CallExpression' &&
     node.callee.type === 'Identifier' &&
     node.callee.name === 'require' &&
-    !module.symbolOf(node.callee) &&
+    !module.bindingOf(node.callee) &&
     node.arguments[0]?.type === 'Literal' &&
     node.arguments[0].value === runtimeModuleId,
   );

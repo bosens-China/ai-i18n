@@ -1,5 +1,6 @@
 import type { TranslationOptions } from '@ai-i18n/core';
-import type { Module, NodeOfType, NodeType } from 'yuku-analyzer';
+import type { NodeOfType, NodeType } from 'yuku';
+import type { Module } from './module.js';
 import { diagnosticMessage } from './diagnostics.js';
 import {
   createStaticEvaluationCache,
@@ -226,7 +227,7 @@ export function findInvalidDefineI18nMessagesReferences(module: Module) {
     .filter(
       (reference) =>
         reference.name === 'defineI18nMessages' &&
-        !reference.symbol &&
+        !reference.binding &&
         !reference.inTypePosition,
     )
     .flatMap((reference) => {

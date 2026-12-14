@@ -1,4 +1,4 @@
-import type { Module } from 'yuku-analyzer';
+import type { Module } from './module.js';
 import { AI_I18N_VIRTUAL_MODULE_ID } from './analysis-queries.js';
 
 export interface RuntimeImportSpecifier {

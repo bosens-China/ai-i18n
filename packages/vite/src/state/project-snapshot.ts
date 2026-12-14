@@ -71,7 +71,7 @@ export function fingerprintPrefix(options: NormalizedAiI18nOptions): string {
   // 预计算静态配置前缀，避免每次文件转换重复序列化。
   return JSON.stringify({
     version: 1,
-    extractor: 'yuku-analyzer',
+    extractor: 'yuku-0.30',
     sourceLang: options.sourceLang,
     locales: options.locales.map((locale) => locale.value),
   });

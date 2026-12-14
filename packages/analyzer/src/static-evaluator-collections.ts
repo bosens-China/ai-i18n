@@ -1,4 +1,5 @@
-import type { Module, NodeOfType, NodeType } from 'yuku-analyzer';
+import type { NodeOfType, NodeType } from 'yuku';
+import type { Module } from './module.js';
 import type { StaticResult, StaticValue } from './static-evaluator.js';
 
 type Node = NodeOfType<NodeType>;

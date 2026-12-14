@@ -1,9 +1,5 @@
-import type {
-  Module,
-  NodeOfType,
-  NodeType,
-  Symbol as YukuSymbol,
-} from 'yuku-analyzer';
+import type { Binding, NodeOfType, NodeType } from 'yuku';
+import type { Module } from './module.js';
 
 type Node = NodeOfType<NodeType>;
 
@@ -20,7 +16,7 @@ const RUNTIME_TYPE_MODULES = new Set(['@ai-i18n/core', '@ai-i18n/vite']);
 export function findRuntimeTypedLocalTranslationCalls(
   module: Module,
 ): RuntimeTypedTranslationCall[] {
-  const runtimeTypes = new Set<YukuSymbol>();
+  const runtimeTypes = new Set<Binding>();
   for (const item of module.imports) {
     if (
       item.typeOnly &&
@@ -35,7 +31,7 @@ export function findRuntimeTypedLocalTranslationCalls(
   const calls: RuntimeTypedTranslationCall[] = [];
   const add = (node: Node, callee: Node) => {
     if (callee.type !== 'Identifier') return;
-    const symbol = module.symbolOf(callee);
+    const symbol = module.bindingOf(callee);
     if (
       !symbol?.declarations.some((declaration) =>
         isRuntimeTranslateDeclaration(declaration, module, runtimeTypes),
@@ -60,7 +56,7 @@ export function findRuntimeTypedLocalTranslationCalls(
 function isRuntimeTranslateDeclaration(
   declaration: Node,
   module: Module,
-  runtimeTypes: ReadonlySet<YukuSymbol>,
+  runtimeTypes: ReadonlySet<Binding>,
 ): boolean {
   if (declaration.type !== 'Identifier') return false;
   const type = declaration.typeAnnotation?.typeAnnotation;
@@ -77,7 +73,7 @@ function isRuntimeTranslateDeclaration(
     object.type === 'TSTypeReference' &&
     object.typeName.type === 'Identifier'
   ) {
-    const symbol = module.symbolOf(object.typeName);
+    const symbol = module.bindingOf(object.typeName);
     return Boolean(symbol && runtimeTypes.has(symbol));
   }
   return (

@@ -172,9 +172,9 @@ importers:
       source-map-js:
         specifier: 1.2.1
         version: 1.2.1
-      yuku-analyzer:
-        specifier: 0.9.0
-        version: 0.9.0
+      yuku:
+        specifier: 0.30.2
+        version: 0.30.2
     devDependencies:
       '@vue/compiler-sfc':
         specifier: ^3.5.34
@@ -1925,84 +1925,6 @@ packages:
       vue:
         optional: true
 
-  '@yuku-analyzer/binding-android-arm64@0.9.0':
-    resolution: {integrity: sha512-iM3jCKoVDpcPbEAZTJXWKwQCp7Ju5imr7PnntvnKj7fU7itNW6N29CJwXwln1wYyodof1gTImHesGjAJNfc8vA==}
-    cpu: [arm64]
-    os: [android]
-    deprecated: yuku-analyzer runs on yuku-core since 0.14
-
-  '@yuku-analyzer/binding-darwin-arm64@0.9.0':
-    resolution: {integrity: sha512-0HJMELovYgH7meSQ0SO5MoEpJAFSMKMBYh5AoQNrXiCnzysHbMwut3zH5emljC2GTCzrBdSO2ewWAjwrwUw+8A==}
-    cpu: [arm64]
-    os: [darwin]
-    deprecated: yuku-analyzer runs on yuku-core since 0.14
-
-  '@yuku-analyzer/binding-darwin-x64@0.9.0':
-    resolution: {integrity: sha512-pqm7nEaL3dOUDDExCZCw3sko1NWk/Wucalw5RdzZdxHhA7OFijLaRo6OTAozSkJ8HqEqNfu7N3ob7uCKrrEF1A==}
-    cpu: [x64]
-    os: [darwin]
-    deprecated: yuku-analyzer runs on yuku-core since 0.14
-
-  '@yuku-analyzer/binding-freebsd-x64@0.9.0':
-    resolution: {integrity: sha512-WeK+555J5Jek01DycU0DCQF66+A+HACjOCKzyX3Z145PeUsZzV5WIc0xkWHvUxP58SAs9iruJCRMci38Y5mi6g==}
-    cpu: [x64]
-    os: [freebsd]
-    deprecated: yuku-analyzer runs on yuku-core since 0.14
-
-  '@yuku-analyzer/binding-linux-arm-gnu@0.9.0':
-    resolution: {integrity: sha512-AjbvxS67HNtid/P8GOgRMNSK5QgFY8CvAOKElTnxTn6cnfSKDEnMiLSKKjfyknm3O7pBzTy2Z2qr5oWjJEsV6w==}
-    cpu: [arm]
-    os: [linux]
-    libc: [glibc]
-    deprecated: yuku-analyzer runs on yuku-core since 0.14
-
-  '@yuku-analyzer/binding-linux-arm-musl@0.9.0':
-    resolution: {integrity: sha512-8e6/1nWSfmzzcE/WybjbyqnQKJdXw+Dh+0oHRPH7ASzebImOFaOv6IT/cOw1ExlCH6TvumucrFnwhCiSUVnq3Q==}
-    cpu: [arm]
-    os: [linux]
-    libc: [musl]
-    deprecated: yuku-analyzer runs on yuku-core since 0.14
-
-  '@yuku-analyzer/binding-linux-arm64-gnu@0.9.0':
-    resolution: {integrity: sha512-Yg/xuq1LiplWBQ3E9jgBY+MJiAQwXOkxgr5HZVfICktSdxLtyNnkD4GFrRkE1CDSgGsKa9IOkzjjEvzu1QA+6w==}
-    cpu: [arm64]
-    os: [linux]
-    libc: [glibc]
-    deprecated: yuku-analyzer runs on yuku-core since 0.14
-
-  '@yuku-analyzer/binding-linux-arm64-musl@0.9.0':
-    resolution: {integrity: sha512-JIH1nU9dAVn6GhvlpVSNxmDPY88P7LrRCeY0q5o/EGfOsGOKJuvcgk1wSGb9k5FGasfQYb1YDre245clKsQ/Hg==}
-    cpu: [arm64]
-    os: [linux]
-    libc: [musl]
-    deprecated: yuku-analyzer runs on yuku-core since 0.14
-
-  '@yuku-analyzer/binding-linux-x64-gnu@0.9.0':
-    resolution: {integrity: sha512-LP4Ebhwu9rCCzmNWjcD6aMRtdfd3hsYO79goePvGKNfV5uhAuDS+q4UkYbt+IDNRp4GAw0Xj7Q/9qJmnUJaw1w==}
-    cpu: [x64]
-    os: [linux]
-    libc: [glibc]
-    deprecated: yuku-analyzer runs on yuku-core since 0.14
-
-  '@yuku-analyzer/binding-linux-x64-musl@0.9.0':
-    resolution: {integrity: sha512-9Oe3GRWYVnshSIZa+ixEmIc/fLRtm4JdtPlUpM/cpcQc7Be5Tf9H1shBGKsbFxjoPggO9d00dL+P31oTKNBv5g==}
-    cpu: [x64]
-    os: [linux]
-    libc: [musl]
-    deprecated: yuku-analyzer runs on yuku-core since 0.14
-
-  '@yuku-analyzer/binding-win32-arm64@0.9.0':
-    resolution: {integrity: sha512-i+oa5wQJZ4041MUfIrtR4rSXm/AN2E37L2Ct6FL5pwrGuW/4Jn0a1uGLRIy8IaJi9p7dU8Pu7Gioe6YqwsX11g==}
-    cpu: [arm64]
-    os: [win32]
-    deprecated: yuku-analyzer runs on yuku-core since 0.14
-
-  '@yuku-analyzer/binding-win32-x64@0.9.0':
-    resolution: {integrity: sha512-YD/9so2BcKuIBSWsFJRdaHPkQY4ehB8idBlVemEM+oQ3c6BrtdspoIe7WKv0t6YCDVPEz7KO2tM9WOx12jDzLw==}
-    cpu: [x64]
-    os: [win32]
-    deprecated: yuku-analyzer runs on yuku-core since 0.14
-
   '@yuku-codegen/binding-darwin-arm64@0.7.3':
     resolution: {integrity: sha512-hbssEr7iLNCWWdUbEt8cuOjUQ9loI+U/BVmdhNQ4CV1wAFGvWDO3niK9JD2WwTC9iib7E498qgZ3L/xJnoSb3A==}
     cpu: [arm64]
@@ -2147,11 +2069,38 @@ packages:
     os: [win32]
     deprecated: yuku-parser runs on yuku-core since 0.14
 
+  '@yuku-toolchain/darwin-arm64@0.30.2':
+    resolution: {integrity: sha512-OiAT1wBr+OE73Z4Q95CysZUwMhKPxhdJ5HpdmsUSjtbttTxgjebQb7KJFp6o4Zw0tkSDXkKLjnu8PajmG5aUdg==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@yuku-toolchain/darwin-x64@0.30.2':
+    resolution: {integrity: sha512-9rYAZjbKd0gPAI8nlEme03kKRfj7FcyeZVSpiEhFFipJlYD1vXekeHXvctzhTpAw9Hxz5WshKZrW9e/cwTEmNA==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@yuku-toolchain/linux-arm64@0.30.2':
+    resolution: {integrity: sha512-/IfXZZCM1Uu9+tjMpba1NUqYsOCXg+4C2L5P8ZurcXK5tsIfsVaHhK9dXStc89GFOHVzNjGuLG1so84kwdp7Mw==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@yuku-toolchain/linux-x64@0.30.2':
+    resolution: {integrity: sha512-eBetIcKNwdauAAmTSX7NBvwip1xNHWRmtRUMZLJENYdtN/fTO9rjzcBj32gvgmRGN+H4U9CexafALqsIgLlznw==}
+    cpu: [x64]
+    os: [linux]
+
   '@yuku-toolchain/types@0.7.3':
     resolution: {integrity: sha512-ezarjq3dcl8Nx3iJ9VeAc7vhzvHyRoSvr7bLX76T+ljRq73IbZ11X2RFCblfK6YxW2DsjkzU6MPnr3JWDYqYYQ==}
 
-  '@yuku-toolchain/types@0.9.0':
-    resolution: {integrity: sha512-ta11OgDlY5ESPaO4mer9on6BMYtbQc5itQB+JYxQ7DWVZBgxgJmQkMTUlSDddBg0ueYOpxBrp9vLjkZlhQfClA==}
+  '@yuku-toolchain/win32-arm64@0.30.2':
+    resolution: {integrity: sha512-eGg+ziV9CeHBKuXjfyMQcS6lmvbPiLMXuJ3u6qzqdgMchPWrIlnVFb4N7AZF5LiFLyO651SgL4yrbJ+jXzR+NQ==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@yuku-toolchain/win32-x64@0.30.2':
+    resolution: {integrity: sha512-VFgy7LafoNyz55BG+7CK0fHTaplhimu4my0GZOKmHFO6p/J0t4KXPwh2dxUKgKsobzrUTANxzGCzyXLYyXjw7A==}
+    cpu: [x64]
+    os: [win32]
 
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
@@ -3542,16 +3491,8 @@ packages:
     resolution: {integrity: sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==}
     engines: {node: '>=10'}
 
-  yuku-analyzer@0.9.0:
-    resolution: {integrity: sha512-+cz5HPc4DbyEx2yfd9HN3IEDPfZj4XI+xBTdPbx4vDBOtqcDMdQQXdXjzDZr85edZJGo4i6GGsm30N81/IA+2Q==}
-    deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
-
   yuku-ast@0.7.3:
     resolution: {integrity: sha512-occyAXtcU4hcl5UPEclWwLqz4J1ZAV8Us4LllmTqAe1YjL5aMbh3GCpzHt6O0sOF+dwBI3BZAcFQqbyX1RiaWg==}
-    deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
-
-  yuku-ast@0.9.0:
-    resolution: {integrity: sha512-+cfaDdcTQuOH5EnfxPvcB3ju4fzWYxZVpbYjKUJ/LMkrfBnuajiY9OcZBwfugKtk+mOTsTLIX87+Vth1zm7r/w==}
     deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
 
   yuku-codegen@0.7.3:
@@ -3561,6 +3502,15 @@ packages:
   yuku-parser@0.7.3:
     resolution: {integrity: sha512-5kZ7HR+W+OsNpVtZ9LHruQsgmcoJl4TETrffPq2GbliThsFiy+zHzbMLmSxQJrokzyJqfJ/TPfFkdUDOodJCgA==}
     deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
+
+  yuku@0.30.2:
+    resolution: {integrity: sha512-kKeUUOX5Y8a0Yl21BVoNQKn0peozBH9TNmu2Y/8JR6ZaHwB4oMwhGq2MPbyvXt/ikIs0cSJo6BB8UATceEKW6A==}
+    engines: {node: '>=16.4.0'}
+    peerDependencies:
+      '@yuku-toolchain/wasm': 0.30.2
+    peerDependenciesMeta:
+      '@yuku-toolchain/wasm':
+        optional: true
 
   zod-validation-error@4.0.2:
     resolution: {integrity: sha512-Q6/nZLe6jxuU80qb/4uJ4t5v2VEZ44lzQjPDhYJNztRQ4wyWc6VF3D3Kb/fAuPetZQnhS3hnajCf9CsWesghLQ==}
@@ -5073,42 +5023,6 @@ snapshots:
       typescript: 6.0.3
       vue: 3.5.40(typescript@6.0.3)
 
-  '@yuku-analyzer/binding-android-arm64@0.9.0':
-    optional: true
-
-  '@yuku-analyzer/binding-darwin-arm64@0.9.0':
-    optional: true
-
-  '@yuku-analyzer/binding-darwin-x64@0.9.0':
-    optional: true
-
-  '@yuku-analyzer/binding-freebsd-x64@0.9.0':
-    optional: true
-
-  '@yuku-analyzer/binding-linux-arm-gnu@0.9.0':
-    optional: true
-
-  '@yuku-analyzer/binding-linux-arm-musl@0.9.0':
-    optional: true
-
-  '@yuku-analyzer/binding-linux-arm64-gnu@0.9.0':
-    optional: true
-
-  '@yuku-analyzer/binding-linux-arm64-musl@0.9.0':
-    optional: true
-
-  '@yuku-analyzer/binding-linux-x64-gnu@0.9.0':
-    optional: true
-
-  '@yuku-analyzer/binding-linux-x64-musl@0.9.0':
-    optional: true
-
-  '@yuku-analyzer/binding-win32-arm64@0.9.0':
-    optional: true
-
-  '@yuku-analyzer/binding-win32-x64@0.9.0':
-    optional: true
-
   '@yuku-codegen/binding-darwin-arm64@0.7.3':
     optional: true
 
@@ -5175,9 +5089,25 @@ snapshots:
   '@yuku-parser/binding-win32-x64@0.7.3':
     optional: true
 
+  '@yuku-toolchain/darwin-arm64@0.30.2':
+    optional: true
+
+  '@yuku-toolchain/darwin-x64@0.30.2':
+    optional: true
+
+  '@yuku-toolchain/linux-arm64@0.30.2':
+    optional: true
+
+  '@yuku-toolchain/linux-x64@0.30.2':
+    optional: true
+
   '@yuku-toolchain/types@0.7.3': {}
 
-  '@yuku-toolchain/types@0.9.0': {}
+  '@yuku-toolchain/win32-arm64@0.30.2':
+    optional: true
+
+  '@yuku-toolchain/win32-x64@0.30.2':
+    optional: true
 
   acorn-jsx@5.3.2(acorn@8.17.0):
     dependencies:
@@ -6457,31 +6387,9 @@ snapshots:
 
   yocto-queue@0.1.0: {}
 
-  yuku-analyzer@0.9.0:
-    dependencies:
-      '@yuku-toolchain/types': 0.9.0
-      yuku-ast: 0.9.0
-    optionalDependencies:
-      '@yuku-analyzer/binding-android-arm64': 0.9.0
-      '@yuku-analyzer/binding-darwin-arm64': 0.9.0
-      '@yuku-analyzer/binding-darwin-x64': 0.9.0
-      '@yuku-analyzer/binding-freebsd-x64': 0.9.0
-      '@yuku-analyzer/binding-linux-arm-gnu': 0.9.0
-      '@yuku-analyzer/binding-linux-arm-musl': 0.9.0
-      '@yuku-analyzer/binding-linux-arm64-gnu': 0.9.0
-      '@yuku-analyzer/binding-linux-arm64-musl': 0.9.0
-      '@yuku-analyzer/binding-linux-x64-gnu': 0.9.0
-      '@yuku-analyzer/binding-linux-x64-musl': 0.9.0
-      '@yuku-analyzer/binding-win32-arm64': 0.9.0
-      '@yuku-analyzer/binding-win32-x64': 0.9.0
-
   yuku-ast@0.7.3:
     dependencies:
       '@yuku-toolchain/types': 0.7.3
-
-  yuku-ast@0.9.0:
-    dependencies:
-      '@yuku-toolchain/types': 0.9.0
 
   yuku-codegen@0.7.3:
     dependencies:
@@ -6515,6 +6423,15 @@ snapshots:
       '@yuku-parser/binding-linux-x64-musl': 0.7.3
       '@yuku-parser/binding-win32-arm64': 0.7.3
       '@yuku-parser/binding-win32-x64': 0.7.3
+
+  yuku@0.30.2:
+    optionalDependencies:
+      '@yuku-toolchain/darwin-arm64': 0.30.2
+      '@yuku-toolchain/darwin-x64': 0.30.2
+      '@yuku-toolchain/linux-arm64': 0.30.2
+      '@yuku-toolchain/linux-x64': 0.30.2
+      '@yuku-toolchain/win32-arm64': 0.30.2
+      '@yuku-toolchain/win32-x64': 0.30.2
 
   zod-validation-error@4.0.2(zod@4.4.3):
     dependencies:

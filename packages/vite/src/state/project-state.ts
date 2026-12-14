@@ -259,7 +259,7 @@ export class ProjectState {
   }
 
   reset(): void {
-    for (const moduleId of this.analyzer.modules.keys()) {
+    for (const moduleId of [...this.analyzer.project.files.keys()]) {
       this.analyzer.removeFile(moduleId);
     }
     this.modules.clear();
@@ -300,7 +300,7 @@ export class ProjectState {
   finishAnalysis(): void {
     this.deferAnalysis = false;
     this.syncResolutions();
-    this.refresh(this.analyzer.modules.keys(), false);
+    this.refresh(this.analyzer.project.files.keys(), false);
   }
 
   private removeBatch(moduleIds: readonly string[]): string[] {
@@ -312,7 +312,7 @@ export class ProjectState {
       this.syncResolutions();
       for (const dependent of this.analyzer.module(moduleId)?.dependents ??
         []) {
-        if (!removedSet.has(dependent.path)) {
+        if (dependent.path && !removedSet.has(dependent.path)) {
           dependents.add(dependent.path);
         }
       }
@@ -374,7 +374,7 @@ export class ProjectState {
       if (shouldPropagate) {
         this.syncResolutions();
         for (const dependent of module.dependents) {
-          queue.push(dependent.path);
+          if (dependent.path) queue.push(dependent.path);
         }
       }
     }

@@ -1,9 +1,5 @@
-import type {
-  Module,
-  NodeOfType,
-  NodeType,
-  Symbol as YukuSymbol,
-} from 'yuku-analyzer';
+import type { Binding, NodeOfType, NodeType } from 'yuku';
+import type { Module } from './module.js';
 import { isDefineI18nMessagesCall, sourceLocation } from './static-values.js';
 import {
   validateRecommendedUsage as validateUsage,
@@ -84,7 +80,7 @@ export function findTranslationArgumentImports(
   translationHooks: readonly TranslationHookBinding[] = [],
   autoImportRuntime: TranslationAutoImports = false,
 ): string[] {
-  const importSpecifiers = new Map<YukuSymbol, string>();
+  const importSpecifiers = new Map<Binding, string>();
   for (const item of module.imports) {
     if (!item.typeOnly && item.local && item.specifier !== runtimeModuleId) {
       importSpecifiers.set(item.local, item.specifier);
@@ -108,7 +104,7 @@ export function findTranslationArgumentImports(
   }
 
   const specifiers = new Set<string>();
-  const visitedSymbols = new Set<YukuSymbol>();
+  const visitedSymbols = new Set<Binding>();
   // 仅从翻译调用实参可达的局部变量向下追溯，精确收集可能影响求值/推荐语法校验的导入来源。
   const visit = (value: unknown): void => {
     if (!value || typeof value !== 'object') return;
@@ -120,7 +116,7 @@ export function findTranslationArgumentImports(
     if (typeof current.type !== 'string') return;
     switch (current.type) {
       case 'Identifier': {
-        const symbol = module.symbolOf(current as unknown as Node);
+        const symbol = module.bindingOf(current as unknown as Node);
         if (!symbol) return;
         const specifier = importSpecifiers.get(symbol);
         if (specifier) {
@@ -193,7 +189,7 @@ export function findUnboundCalls(
       if (
         node.callee.type === 'Identifier' &&
         names.has(node.callee.name) &&
-        !module.symbolOf(node.callee)
+        !module.bindingOf(node.callee)
       ) {
         found.add(node.callee.name);
       }
@@ -202,7 +198,7 @@ export function findUnboundCalls(
       if (
         node.tag.type === 'Identifier' &&
         names.has(node.tag.name) &&
-        !module.symbolOf(node.tag)
+        !module.bindingOf(node.tag)
       ) {
         found.add(node.tag.name);
       }
@@ -218,12 +214,12 @@ export function findUnboundReferences(
   const found = new Set<string>();
   // 只接纳运行时读取；声明、属性名、类型引用和赋值目标都不能触发自动导入。
   module.walk({
-    Identifier(node, context) {
-      const reference = context.reference;
+    Identifier(node) {
+      const reference = module.referenceOf(node);
       if (
         names.has(node.name) &&
         reference &&
-        !reference.symbol &&
+        !reference.binding &&
         !reference.inTypePosition &&
         !reference.isWrite
       ) {

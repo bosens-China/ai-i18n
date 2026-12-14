@@ -1,4 +1,5 @@
-import type { Module, NodeOfType } from 'yuku-analyzer';
+import type { NodeOfType } from 'yuku';
+import type { Module } from './module.js';
 
 export function isDefineI18nMessagesCall(
   node: NodeOfType<'CallExpression'>,
@@ -7,7 +8,7 @@ export function isDefineI18nMessagesCall(
   return (
     node.callee.type === 'Identifier' &&
     node.callee.name === 'defineI18nMessages' &&
-    !module.symbolOf(node.callee)
+    !module.bindingOf(node.callee)
   );
 }
 
@@ -16,7 +17,7 @@ export function isVueUnrefCall(
   module: Module,
 ): boolean {
   if (node.callee.type !== 'Identifier') return false;
-  const symbol = module.symbolOf(node.callee);
+  const symbol = module.bindingOf(node.callee);
   return Boolean(
     symbol &&
     module.imports.some(

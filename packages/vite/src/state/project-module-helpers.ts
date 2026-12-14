@@ -26,7 +26,7 @@ export function hasValueExports(module: Module): boolean {
 /** 判断模块是否包含除虚拟运行时外的可解析值导入或重导出。 */
 export function hasResolvableImports(module: Module): boolean {
   for (const imported of module.imports) {
-    if (imported.typeOnly || imported.isSideEffect) continue;
+    if (imported.typeOnly || imported.kind === 'sideEffect') continue;
     if (
       imported.specifier !== AI_I18N_VIRTUAL_MODULE_ID &&
       !imported.specifier.startsWith(`${AI_I18N_VIRTUAL_MODULE_ID}/`)

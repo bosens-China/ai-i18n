@@ -46,7 +46,7 @@ export async function resolveAnalysisDependencies(
     // re-export 也需要 Vite 的解析结果，不能依赖 Analyzer 猜测别名路径；跳过 typeOnly、副作用与静态资源。
     for (const imported of [...analyzed.imports, ...analyzed.exports]) {
       if (imported.typeOnly) continue;
-      if ('isSideEffect' in imported && imported.isSideEffect) continue;
+      if ('kind' in imported && imported.kind === 'sideEffect') continue;
       const specifier = imported.specifier;
       if (
         specifier === null ||

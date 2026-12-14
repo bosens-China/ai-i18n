@@ -5,14 +5,8 @@ import {
   translationComment,
   type TranslationOptions,
 } from '@ai-i18n/core';
-import {
-  analyze,
-  Analyzer,
-  type AddFileOptions,
-  type Module,
-  type NodeOfType,
-  type NodeType,
-} from 'yuku-analyzer';
+import type { NodeOfType, NodeType } from 'yuku';
+import type { Module } from './module.js';
 import {
   argumentWarning,
   createStaticEvaluationCache,
@@ -32,7 +26,13 @@ import {
   type TranslationHookBinding,
 } from './translation-calls.js';
 
-export type { Module } from 'yuku-analyzer';
+export {
+  Analyzer,
+  analyzeModule,
+  Module,
+  type AnalysisLanguage,
+  type AnalyzerOptions,
+} from './module.js';
 export {
   AI_I18N_VIRTUAL_MODULE_ID,
   findDefineI18nMessagesCalls,
@@ -67,8 +67,6 @@ export type {
   TranslationRuntimeApi,
 } from './translation-calls.js';
 
-export type AnalysisLanguage = 'js' | 'jsx' | 'ts' | 'tsx';
-
 export interface SourceLocation {
   line: number;
   column: number;
@@ -98,18 +96,6 @@ export interface ExtractResult {
 }
 
 type Node = NodeOfType<NodeType>;
-
-export function analyzeModule(
-  code: string,
-  id: string,
-  analyzer?: Analyzer,
-  lang?: AnalysisLanguage,
-): Module {
-  const parseOptions: AddFileOptions | undefined = lang ? { lang } : undefined;
-  return analyzer
-    ? analyzer.addFile(id, code, parseOptions)
-    : analyze(code, { path: id, ...parseOptions });
-}
 
 export function extractMessages(
   module: Module,
@@ -302,8 +288,6 @@ function isUnboundUndefined(node: Node | undefined, module: Module): boolean {
   return (
     node?.type === 'Identifier' &&
     node.name === 'undefined' &&
-    !module.symbolOf(node)
+    !module.bindingOf(node)
   );
 }
-
-export { Analyzer };

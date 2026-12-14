@@ -1,9 +1,5 @@
-import {
-  SymbolFlags,
-  type Module,
-  type NodeOfType,
-  type NodeType,
-} from 'yuku-analyzer';
+import { BindingFlags, type NodeOfType, type NodeType } from 'yuku';
+import { wrapSourceFile, type Module } from './module.js';
 import {
   isDefineI18nMessagesCall,
   isVueUnrefCall,
@@ -133,25 +129,27 @@ function evaluateIdentifier(
   module: Module,
   context: EvaluationContext,
 ): StaticResult {
-  const symbol = module.symbolOf(node);
-  if (!symbol) {
+  const binding = module.bindingOf(node);
+  if (!binding) {
     return node.name === 'undefined'
       ? [{ kind: 'primitive', value: undefined }]
       : null;
   }
-  const definition = symbol.definition();
-  if (!definition && symbol.has(SymbolFlags.Import)) return undefined;
-  const target = definition?.symbol ?? symbol;
+  const isImport = binding.has(BindingFlags.Import);
+  const definition = isImport ? binding.definition() : null;
+  if (isImport && !definition) return undefined;
+  const target = definition?.binding ?? binding;
   if (
-    !target.has(SymbolFlags.Const) &&
+    !target.has(BindingFlags.Const) &&
     target.references.some((item) => item.isWrite)
   ) {
     return null;
   }
-  if (target.module.path !== module.path) {
-    context.dependencies.add(target.module.path);
+  const targetModule = wrapSourceFile(target.file);
+  if (targetModule.path !== module.path) {
+    context.dependencies.add(targetModule.path);
   }
-  const key = `${target.module.path}:${target.id}`;
+  const key = `${targetModule.path}:${target.id}`;
   const cycleDepth = context.stack.get(key);
   if (cycleDepth !== undefined) {
     context.activeCycleDepth = Math.min(context.activeCycleDepth, cycleDepth);
@@ -166,7 +164,7 @@ function evaluateIdentifier(
     return cached.result;
   }
   const declaration = target.declarations[0];
-  const parent = declaration ? target.module.parentOf(declaration) : null;
+  const parent = declaration ? targetModule.parentOf(declaration) : null;
   if (parent?.type !== 'VariableDeclarator') return null;
 
   // 使用回溯栈替代按节点克隆 Set，并在未受外层环污染时记忆化同一分析轮次的常量求值。
@@ -186,7 +184,7 @@ function evaluateIdentifier(
   try {
     const result = evaluateValue(
       parent.init ?? undefined,
-      target.module,
+      targetModule,
       childContext,
     );
     context.activeCycleDepth = Math.min(

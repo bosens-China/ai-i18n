@@ -1,9 +1,5 @@
-import {
-  SymbolFlags,
-  type Module,
-  type NodeOfType,
-  type NodeType,
-} from 'yuku-analyzer';
+import { BindingFlags, walk, type NodeOfType, type NodeType } from 'yuku';
+import { wrapSourceFile, type Module } from './module.js';
 import { diagnosticMessage } from './diagnostics.js';
 import {
   evaluateStrings,
@@ -93,7 +89,7 @@ export function recommendedArgumentIssue(
         undefined,
         memo,
       );
-      return input?.kind === 'tree' && !containsDiscouragedSyntax(node, module)
+      return input?.kind === 'tree' && !containsDiscouragedSyntax(node)
         ? null
         : {
             code: 'non-recommended-argument',
@@ -135,7 +131,7 @@ export function recommendedArgumentIssue(
               ),
             };
       }
-      return containsDiscouragedSyntax(macro.node, macro.module)
+      return containsDiscouragedSyntax(macro.node)
         ? {
             code: 'non-recommended-argument',
             message: diagnosticMessage(
@@ -198,19 +194,22 @@ function isStaticCollection(
     return isStaticCollection(node.expression, module, seen);
   }
   if (node.type !== 'Identifier') return false;
-  const symbol = module.symbolOf(node);
-  if (!symbol) return false;
-  const target = symbol.definition()?.symbol ?? symbol;
-  const key = `${target.module.path}:${target.id}`;
-  if (!target.has(SymbolFlags.Const) || seen.has(key)) {
+  const binding = module.bindingOf(node);
+  if (!binding) return false;
+  const target = binding.has(BindingFlags.Import)
+    ? (binding.definition()?.binding ?? binding)
+    : binding;
+  const targetModule = wrapSourceFile(target.file);
+  const key = `${targetModule.path}:${target.id}`;
+  if (!target.has(BindingFlags.Const) || seen.has(key)) {
     return false;
   }
   const declaration = target.declarations[0];
-  const parent = declaration ? target.module.parentOf(declaration) : null;
+  const parent = declaration ? targetModule.parentOf(declaration) : null;
   return Boolean(
     parent?.type === 'VariableDeclarator' &&
     parent.init &&
-    isStaticCollection(parent.init, target.module, new Set([...seen, key])),
+    isStaticCollection(parent.init, targetModule, new Set([...seen, key])),
   );
 }
 
@@ -220,8 +219,8 @@ function identifierIssue(
   seen: Set<string>,
   memo?: StaticEvaluationCache,
 ): { code: RecommendedUsageCode; message: string } | null {
-  const symbol = module.symbolOf(node);
-  if (!symbol) {
+  const binding = module.bindingOf(node);
+  if (!binding) {
     return {
       code: 'non-recommended-argument',
       message: diagnosticMessage(
@@ -230,8 +229,10 @@ function identifierIssue(
       ),
     };
   }
-  const target = symbol.definition()?.symbol ?? symbol;
-  if (!target.has(SymbolFlags.Const)) {
+  const target = binding.has(BindingFlags.Import)
+    ? (binding.definition()?.binding ?? binding)
+    : binding;
+  if (!target.has(BindingFlags.Const)) {
     return {
       code: 'mutable-binding',
       message: diagnosticMessage(
@@ -240,7 +241,8 @@ function identifierIssue(
       ),
     };
   }
-  const key = `${target.module.path}:${target.id}`;
+  const targetModule = wrapSourceFile(target.file);
+  const key = `${targetModule.path}:${target.id}`;
   if (seen.has(key)) {
     return {
       code: 'non-recommended-argument',
@@ -251,11 +253,11 @@ function identifierIssue(
     };
   }
   const declaration = target.declarations[0];
-  const parent = declaration ? target.module.parentOf(declaration) : null;
+  const parent = declaration ? targetModule.parentOf(declaration) : null;
   return parent?.type === 'VariableDeclarator'
     ? recommendedArgumentIssue(
         parent.init ?? undefined,
-        target.module,
+        targetModule,
         new Set([...seen, key]),
         memo,
       )
@@ -304,36 +306,33 @@ function findMacroRoot(
     );
   }
   if (node.type !== 'Identifier') return null;
-  const symbol = module.symbolOf(node);
-  if (!symbol) return null;
-  const target = symbol.definition()?.symbol ?? symbol;
-  const key = `${target.module.path}:${target.id}`;
-  if (!target.has(SymbolFlags.Const) || seen.has(key)) return null;
+  const binding = module.bindingOf(node);
+  if (!binding) return null;
+  const target = binding.has(BindingFlags.Import)
+    ? (binding.definition()?.binding ?? binding)
+    : binding;
+  const targetModule = wrapSourceFile(target.file);
+  const key = `${targetModule.path}:${target.id}`;
+  if (!target.has(BindingFlags.Const) || seen.has(key)) return null;
   const declaration = target.declarations[0];
-  const parent = declaration ? target.module.parentOf(declaration) : null;
+  const parent = declaration ? targetModule.parentOf(declaration) : null;
   return parent?.type === 'VariableDeclarator' && parent.init
-    ? findMacroRoot(parent.init, target.module, new Set([...seen, key]))
+    ? findMacroRoot(parent.init, targetModule, new Set([...seen, key]))
     : null;
 }
 
-function containsDiscouragedSyntax(root: Node, module: Module): boolean {
+function containsDiscouragedSyntax(root: Node): boolean {
   const argument = root.type === 'CallExpression' ? root.arguments[0] : root;
   if (!argument || argument.type === 'SpreadElement') return false;
   let discouraged = false;
-  module.walk({
+  walk(argument, {
     BinaryExpression(node) {
-      if (
-        node.operator === '+' &&
-        node.start >= argument.start &&
-        node.end <= argument.end
-      ) {
+      if (node.operator === '+') {
         discouraged = true;
       }
     },
-    LogicalExpression(node) {
-      if (node.start >= argument.start && node.end <= argument.end) {
-        discouraged = true;
-      }
+    LogicalExpression() {
+      discouraged = true;
     },
   });
   return discouraged;

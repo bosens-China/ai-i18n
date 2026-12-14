@@ -177,9 +177,13 @@ function loadCachedDependency(
 
 function collectRuntimeDependencySpecifiers(module: Module): string[] {
   const specifiers = new Set<string>();
-  // 跳过 import type / export type，避免把纯类型依赖读盘解析进静态求值图。
+  // 跳过 import type / export type 及副作用导入，避免把纯类型或样式依赖读盘解析进静态求值图。
   for (const item of module.imports) {
-    if (!item.typeOnly && item.specifier !== AI_I18N_VIRTUAL_MODULE_ID) {
+    if (
+      !item.typeOnly &&
+      item.kind !== 'sideEffect' &&
+      item.specifier !== AI_I18N_VIRTUAL_MODULE_ID
+    ) {
       specifiers.add(item.specifier);
     }
   }

@@ -1,9 +1,5 @@
-import type {
-  Module,
-  NodeOfType,
-  NodeType,
-  Symbol as YukuSymbol,
-} from 'yuku-analyzer';
+import type { Binding, NodeOfType, NodeType } from 'yuku';
+import type { Module } from './module.js';
 
 type Node = NodeOfType<NodeType>;
 
@@ -15,13 +11,13 @@ export interface TranslationHookBinding {
 }
 
 export interface TranslationContext {
-  translateSymbols: Set<YukuSymbol>;
-  runtimeTranslateSymbols: Set<YukuSymbol>;
-  runtimeRefSymbols: Set<YukuSymbol>;
-  runtimeComputedSymbols: Set<YukuSymbol>;
-  hookTranslateSymbols: Set<YukuSymbol>;
-  translationObjects: Map<YukuSymbol, Set<string>>;
-  valueWrappers: Set<YukuSymbol>;
+  translateSymbols: Set<Binding>;
+  runtimeTranslateSymbols: Set<Binding>;
+  runtimeRefSymbols: Set<Binding>;
+  runtimeComputedSymbols: Set<Binding>;
+  hookTranslateSymbols: Set<Binding>;
+  translationObjects: Map<Binding, Set<string>>;
+  valueWrappers: Set<Binding>;
 }
 
 export type TranslationRuntimeApi = 't' | 'tRef' | 'tComputed';
@@ -35,13 +31,13 @@ export function createTranslationContext(
   runtimeModuleId: string,
   translationHooks: readonly TranslationHookBinding[],
 ): TranslationContext {
-  const translateSymbols = new Set<YukuSymbol>();
-  const runtimeTranslateSymbols = new Set<YukuSymbol>();
-  const runtimeRefSymbols = new Set<YukuSymbol>();
-  const runtimeComputedSymbols = new Set<YukuSymbol>();
-  const hookTranslateSymbols = new Set<YukuSymbol>();
-  const translationObjects = new Map<YukuSymbol, Set<string>>();
-  const valueWrappers = new Set<YukuSymbol>();
+  const translateSymbols = new Set<Binding>();
+  const runtimeTranslateSymbols = new Set<Binding>();
+  const runtimeRefSymbols = new Set<Binding>();
+  const runtimeComputedSymbols = new Set<Binding>();
+  const hookTranslateSymbols = new Set<Binding>();
+  const translationObjects = new Map<Binding, Set<string>>();
+  const valueWrappers = new Set<Binding>();
 
   for (const item of module.imports) {
     if (
@@ -49,7 +45,7 @@ export function createTranslationContext(
       isTranslationRuntimeApi(item.name) &&
       item.local &&
       (item.specifier === runtimeModuleId ||
-        item.local.definition()?.module.path === runtimeModuleId)
+        item.local.definition()?.file.path === runtimeModuleId)
     ) {
       translateSymbols.add(item.local);
       if (item.name === 'tRef') {
@@ -109,7 +105,7 @@ export function translationCalleeOrigin(
     node.type === 'Identifier' &&
     isTranslationRuntimeApi(node.name) &&
     isAutoImported(node.name, autoImportRuntime) &&
-    !module.symbolOf(node)
+    !module.bindingOf(node)
   ) {
     return runtimeOrigin(node.name);
   }
@@ -189,7 +185,7 @@ export function isTranslationHookCall(
 ): boolean {
   if (node.callee.type !== 'Identifier') return false;
   const hookName = node.callee.name;
-  const symbol = module.symbolOf(node.callee);
+  const symbol = module.bindingOf(node.callee);
   return bindings.some((binding) =>
     symbol
       ? module.imports.some(
@@ -205,12 +201,12 @@ export function isTranslationHookCall(
 function collectHookTranslationSymbols(
   module: Module,
   bindings: readonly TranslationHookBinding[],
-  translateSymbols: Set<YukuSymbol>,
-  hookTranslateSymbols: Set<YukuSymbol>,
-  translationObjects: Map<YukuSymbol, Set<string>>,
+  translateSymbols: Set<Binding>,
+  hookTranslateSymbols: Set<Binding>,
+  translationObjects: Map<Binding, Set<string>>,
 ): void {
   if (!bindings.length) return;
-  const hookProperties = new Map<YukuSymbol, Set<string>>();
+  const hookProperties = new Map<Binding, Set<string>>();
   const autoImports = new Map<string, Set<string>>();
   for (const binding of bindings) {
     if (!binding.autoImport) continue;
@@ -239,13 +235,13 @@ function collectHookTranslationSymbols(
       ) {
         return;
       }
-      const hookSymbol = module.symbolOf(node.init.callee);
+      const hookSymbol = module.bindingOf(node.init.callee);
       const properties = hookSymbol
         ? hookProperties.get(hookSymbol)
         : autoImports.get(node.init.callee.name);
       if (!properties) return;
       if (node.id.type === 'Identifier') {
-        const symbol = module.symbolOf(node.id);
+        const symbol = module.bindingOf(node.id);
         if (symbol) translationObjects.set(symbol, properties);
         return;
       }
@@ -257,7 +253,7 @@ function collectHookTranslationSymbols(
           properties.has(property.key.name) &&
           property.value.type === 'Identifier'
         ) {
-          const symbol = module.symbolOf(property.value);
+          const symbol = module.bindingOf(property.value);
           if (symbol) {
             translateSymbols.add(symbol);
             hookTranslateSymbols.add(symbol);
@@ -272,18 +268,18 @@ function collectHookTranslationSymbols(
 function valueSymbol(
   node: Node,
   module: Module,
-  valueWrappers: ReadonlySet<YukuSymbol>,
-): YukuSymbol | null {
-  if (node.type === 'Identifier') return module.symbolOf(node);
+  valueWrappers: ReadonlySet<Binding>,
+): Binding | null {
+  if (node.type === 'Identifier') return module.bindingOf(node);
   if (
     node.type === 'CallExpression' &&
     node.callee.type === 'Identifier' &&
     node.arguments.length === 1 &&
     node.arguments[0]?.type === 'Identifier'
   ) {
-    const wrapper = module.symbolOf(node.callee);
+    const wrapper = module.bindingOf(node.callee);
     if (wrapper && valueWrappers.has(wrapper)) {
-      return module.symbolOf(node.arguments[0]);
+      return module.bindingOf(node.arguments[0]);
     }
   }
   if (node.type === 'ParenthesizedExpression') {

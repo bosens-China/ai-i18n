@@ -1,4 +1,4 @@
-import type { NodeOfType } from 'yuku-analyzer';
+import type { NodeOfType } from 'yuku';
 import { analyzeModule, type AnalysisLanguage, type Module } from './index.js';
 import {
   findOrdinarySetupTranslations,
