@@ -1,11 +1,13 @@
-# Framework, Auto-Import, ESLint, and Vitest Setup
+# Framework, Authoring, ESLint, and Vitest Setup
 
-All frameworks use browser-only Vite 8+ apps with Node.js `^20.19.0 || >=22.12.0` (SSR and CommonJS are unsupported). Do not mix framework modes in one Vite build. `aiI18n()` auto-detects `vanilla`, `vue`, or `react` from Vite's resolved plugin list; set `framework` explicitly in `ai-i18n.config.*` only when custom plugins prevent detection.
+All frameworks target browser-only Vite 8+ ESM apps on Node.js `^20.19.0 || >=22.12.0`. Do not mix framework modes in one Vite build. `aiI18n()` auto-detects `vanilla`, `vue`, or `react` from Vite's resolved plugin list; set `framework` explicitly in `ai-i18n.config.*` only when custom plugins prevent detection.
+
+- **SSR & CJS boundaries**: SSR skips transformation with a one-time warning and returns a source-only stub (under Vitest, the warning directs you to `aiI18nVitest()`). `.cjs` and `.cts` files are not scanned or transformed.
 
 ## Minimal Config Skeleton
 
 ```ts
-// ai-i18n.config.ts
+// ai-i18n.config.ts (include in tsconfig.node.json, or tsconfig.json for Vanilla)
 import { defineConfig } from '@ai-i18n/vite/config';
 
 export default defineConfig({
@@ -29,44 +31,104 @@ export default defineConfig({
 
 ## Runtime Patterns by Framework
 
+Across all frameworks, `setLang(locale)` returns `Promise<void>`: concurrent calls are **last-request-wins**, and on load failure the Promise rejects while keeping the previous `currentLang` and setting `getLangLoadState()` to `{ status: 'error', targetLang, error }`.
+
 ### Vanilla
 - Import `{ t, getLang, getLangs, setLang, getLangLoadState, subscribe }` from `'virtual:ai-i18n'`.
-- Re-render DOM inside a `subscribe(render)` listener and call the returned unsubscribe function on teardown.
-- Do not cache `t('...')` at module top level (`export const label = t('保存')` will not update); wrap in a getter (`() => t('保存')`).
+- Re-render DOM inside `subscribe(render)` and call the returned unsubscribe function on teardown. Read `getLangLoadState().status` / `.targetLang` / `.error` for loading UI.
+- Do not cache `t('...')` at module top level (`export const label = t('保存')` freezes); wrap in a getter (`() => t('保存')`).
 
 ### Vue 3
 - Keep `@vitejs/plugin-vue` (and `@vitejs/plugin-vue-jsx` if using Vue JSX/TSX).
-- `<script setup>`: call `t()` directly in `<template>`, `computed`, or render functions; use `const { currentLang, langs, isLangLoading, langLoadState, setLang } = useI18n()` for reactive language/loading refs, and `tRef(...)` for pre-declared reactive strings or static message trees (never call `tRef()` inside `<template>`).
+- `<script setup>`: call `t()` directly in `<template>`, `computed`, or render functions. Use:
+  ```ts
+  const { currentLang, langs, isLangLoading, langLoadState, langLoadError, setLang } = useI18n();
+  ```
+- Use `tRef(...)` for pre-declared reactive strings or static message trees (never call `tRef()` inside `<template>`). `tRef` automatically `unref()`s reactive refs inside template interpolations (e.g. `` tRef`共 ${countRef} 项` ``).
 - Pure Options API: spread `...i18nComputed()` into `computed`, use `tComputed('...')` for reactive computed messages, and expose explicitly imported `t` via `methods: { t }` when `autoImport: false`. When `autoImport: true`, omit both the `t` import and `methods: { t }`. Never use `this.t()`, `this.$t()`, mixins, or `globalProperties`.
 - Non-component modules (stores, guards, utils): call top-level runtime APIs (`t`, `setLang`, `getLang`, `subscribe`) on demand.
 
 ### React 18+
 - Keep the host React Vite plugin (`@vitejs/plugin-react` or SWC variant).
-- Inside components, always call `const { t, currentLang, langs, isLangLoading, langLoadState, setLang } = useI18n()` so renders subscribe to locale changes. Never rely solely on top-level `t()` or `getLang()` during render (even with React Compiler).
-- Use top-level runtime APIs only in non-component utilities or event/imperative code.
+- Inside components, always call `useI18n()` so renders subscribe to locale changes (never rely solely on top-level `t()` or `getLang()` during render, even with React Compiler):
+  ```ts
+  const { t, currentLang, langs, isLangLoading, langLoadState, langLoadError, setLang } = useI18n();
+  ```
+- Use top-level runtime APIs only in non-component utilities or event/imperative handlers.
 
-### Static Message Trees & Disambiguation
-- Static extraction supports explicit `t('text')`, tagged `` t`...` ``, `t('text', { comment: 'context' })`, Vue `tRef()` / `tComputed()`, static message trees, `defineI18nMessages(...)` compile-time macro, and explicit HTML expressions.
-- Persist stable semantic codes in databases/APIs and map enums to `t()` at display time.
+## Authoring Patterns & Real-World Structures
+
+- **Tagged templates**: `` t`你好 ${name}` `` generates key `你好 {{0}}`. Tagged templates **cannot** take `{ comment }` (split or use `t('...', { comment })` if disambiguation is needed). Literal `{{0}}` escapes as `{{=0}}`. Never embed HTML/SVG tags inside translation strings (`ai-i18n/no-embedded-markup`).
+- **`defineI18nMessages(...)` macro**: Compile-time macro requiring **no import**. Must be called directly (never alias, wrap, or nest) with plain objects/arrays of string literals; works across imported modules:
+  ```ts
+  // messages.ts — no import required
+  export const STATUS_LABELS = defineI18nMessages({
+    pending: '待处理',
+    done: '已完成',
+  });
+  // Component — translates the tree reactively
+  const labels = tRef(STATUS_LABELS); // Vue, or t(STATUS_LABELS) inside React/Vue render
+  ```
+- **Module-scope / dynamic app structures** (table columns, route `meta`, form validation rules, status enum maps):
+  - **Enums & tables**: persist stable semantic codes in APIs/DB; map them via `defineI18nMessages` + `t(tree)`/`tRef(tree)` or a `computed(() => [...])` / getter `() => t('...')`.
+  - **Route `meta` & form rules**: store getter functions (`title: () => t('用户管理')`, `message: () => t('必填项')`) or `defineI18nMessages` keys resolved at render/validation time.
+  - **Pitfall**: never evaluate `const title = t('首页')` at module top level, at the top level of Vue `<script setup>`, or inside Options API `data()` — it freezes on the initial locale (`ai-i18n/no-eager-translation`).
+
+## HTML Translation Rules
+
+- Supported in HTML files: standalone `t('...')` or `t('...', { comment: '...' })` inside element text nodes and whitelisted attributes:
+  ```html
+  <title>t('应用名')</title>
+  <input placeholder="t('搜索')" aria-label="t('搜索框', { comment: '顶部栏' })" />
+  ```
+- **Standalone text-node requirement**: mixed text like `<p>Hi t('World')</p>` is ignored (wrap the whole string or isolate the element). Tagged templates (`` t`...` ``) are **not** supported in HTML.
+- **Attribute whitelist**: defaults to `['alt', 'aria-label', 'placeholder', 'title']`. To translate `<meta name="description" content="t('...')">`, replace `html.attributes` in `ai-i18n.config.*` to include `'content'` (see [configuration.md](configuration.md#key-options--defaults)).
+- **Inline `<script type="module">` forbidden for `t()`**: calling `t()`, `useI18n()`, `tRef()`, `tComputed()`, or `defineI18nMessages()` inside an inline HTML `<script type="module">` is not extracted and aborts `scan`. Move calls to an external `.js`/`.ts` module.
 
 ## Auto-Import & TypeScript Declarations
 
-- `autoImport` defaults to `false`. When enabled (`autoImport: true`), `@ai-i18n/vite` injects unbound references by framework mode:
+- `autoImport` defaults to `false`. When `true`, `@ai-i18n/vite` injects unbound references by mode:
   - `vanilla`: `t`, `setLang`, `getLang`, `getLangs`, `getLangLoadState`, `subscribe`
   - `vue`: Vanilla APIs + `useI18n`, `tRef`, `i18nComputed`, `tComputed`
   - `react`: Vanilla APIs + `useI18n`
 - Local bindings and explicit imports always shadow auto-imports.
-- `dts` defaults to `'src/ai-i18n.d.ts'` (relative to config directory). Vue mode also emits an adjacent `.vue.d.ts` template type bridge for Volar/`vue-tsc`. Commit generated `.d.ts` files or align `tsconfig.json` includes accordingly.
+- `dts` defaults to `'src/ai-i18n.d.ts'` (relative to config directory) and is generated automatically on **both `vite dev` and `vite build`** (skipped only in CLI `scan` mode).
+- An adjacent `.vue.d.ts` template type bridge for Volar/`vue-tsc` is emitted **only when `framework === 'vue' && autoImport === true`** (and actively removed when `autoImport: false`).
+- Commit generated `.d.ts` files or align `tsconfig.json` includes accordingly, and include `ai-i18n.config.ts` in `tsconfig.node.json` (or `tsconfig.json` for Vanilla).
 
 ## ESLint (`@ai-i18n/eslint-plugin`)
 
-- Optional devDependency supporting ESLint 9 and 10; install and add matching flat-config preset:
-  - `autoImport: false`: `aiI18n.configs.recommended` (Vanilla/React) or `aiI18n.configs.vue` (after `eslint-plugin-vue` parser setup for `**/*.vue`).
-  - `autoImport: true`: `aiI18n.configs['vanilla-auto-import']`, `aiI18n.configs['vue-auto-import']`, or `aiI18n.configs['react-auto-import']`.
-- `*-auto-import` presets declare framework globals and enable autofixable `ai-i18n/no-redundant-auto-import` (`warn`). All presets declare read-only `defineI18nMessages`.
+Optional devDependency supporting ESLint 9 and 10. All presets are **flat-config arrays** — spread them (`...aiI18n.configs.recommended`) or pass inside ESLint's `defineConfig([...])`:
+- `autoImport: false`: `aiI18n.configs.recommended` (Vanilla/React) or `aiI18n.configs.vue` (with `eslint-plugin-vue`).
+- `autoImport: true`: `aiI18n.configs['vanilla-auto-import']`, `aiI18n.configs['vue-auto-import']`, or `aiI18n.configs['react-auto-import']`.
+
+```js
+// eslint.config.js (Vue + TypeScript example)
+import aiI18n from '@ai-i18n/eslint-plugin';
+import { defineConfig } from 'eslint/config';
+import pluginVue from 'eslint-plugin-vue';
+import tseslint from 'typescript-eslint';
+
+export default defineConfig([
+  ...aiI18n.configs.vue, // or ...aiI18n.configs['vue-auto-import']
+  ...pluginVue.configs['flat/essential'],
+  { files: ['**/*.vue'], languageOptions: { parserOptions: { parser: tseslint.parser } } },
+]);
+```
+
+**7 rules summary** (all presets register `defineI18nMessages` as read-only global):
+- `t-static-args` (`error`): enforces statically extractable `t`/`tRef`/`tComputed` arguments.
+- `no-embedded-markup` (`warn`): flags HTML/SVG tags inside translated strings.
+- `no-eager-translation` (`warn`): catches module-scope, `<script setup>` top-level, or Options `data()` eager calls.
+- `no-unsubscribed-t` (`warn`): catches unsubscribed `t()` calls in reactive render paths.
+- `no-unsubscribed-runtime-state` (`warn`): catches unsubscribed `getLang()`/`getLangLoadState()` reads in render paths.
+- `static-candidate-limit` (`warn`): warns when dynamic branches expand into too many static candidates.
+- `no-redundant-auto-import` (`warn`, autofixable, `*-auto-import` presets): removes redundant imports of auto-imported APIs.
+
+For non-standard TypeScript project layouts where path aliases live outside `tsconfig.json`, pass `{ tsconfigPath: './tsconfig.app.json' }` in the rule options.
 
 ## Testing (`@ai-i18n/vite/vitest`)
 
-- In `vitest.config.ts`, register `aiI18nVitest(options)` from `'@ai-i18n/vite/vitest'` alongside the host Vue/React plugin. Never register both `aiI18n()` and `aiI18nVitest()` in the same Vitest config, and remove manual `vi.mock('virtual:ai-i18n')` or aliases.
-- `AiI18nVitestOptions` accepts only `{ sourceLang?, defaultLang?, locales?, framework?, persist?, autoImport? }`. Keep `autoImport` matched with `ai-i18n.config.*` (share a common options object if helpful).
-- Test runtime runs in memory, never reads or writes `i18n/locales/*.json`, never runs `adapter`, keeps `langLoadState` at `idle`, and returns source strings/trees intact even after `setLang()` (assert contract/re-rendering rather than translated prose; use real `vite dev` / `vite build` for E2E translation checks).
+- In `vitest.config.ts`, register `aiI18nVitest()` from `'@ai-i18n/vite/vitest'` alongside the host Vue/React plugin. It supports **zero-argument invocation** and automatically loads `ai-i18n.config.*`, with optional `{ configFile? }` and inline overrides (`{ sourceLang?, defaultLang?, locales?, framework?, persist?, autoImport? }`).
+- **Avoid `mergeConfig(viteConfig, ...)`** accidentally pulling `aiI18n()` into Vitest — use a standalone `vitest.config.ts` or filter out the `ai-i18n` plugin. Never register both `aiI18n()` and `aiI18nVitest()`, and remove manual `vi.mock('virtual:ai-i18n')` or aliases.
+- Test runtime runs in memory, never reads or writes `i18n/locales/*.json`, never runs `adapter`, keeps `langLoadState` at `{ status: 'idle', targetLang: null, error: null }`, and returns source strings/trees intact even after `setLang()` (assert contract/re-rendering in unit tests; use real `vite dev` / `vite build` for E2E translation checks).

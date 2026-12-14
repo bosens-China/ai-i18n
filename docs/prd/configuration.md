@@ -1,7 +1,7 @@
 # 独立配置与应用发现
 
 - 一个应用对应一份 `ai-i18n.config.*`；公开 `aiI18n()` 只注册插件，允许显式 `configFile`，不合并内联选项或父目录配置。共享配置通过 import 复用。插件和 Agent CLI 按 `ts → mts → cts → js → mjs → cjs` 的优先级查找同一目录的配置。
-- 插件默认在 Vite root 定位配置；文件中的 root 默认配置目录，必须与最终 Vite root 一致。directory、dts 和插件日志路径以配置目录为基准，源码标识仍以 Vite root 为基准。详细参数与迁移见 [integrate-ai-i18n 配置参考](../../.agents/skills/integrate-ai-i18n/references/configuration.md) 与 `@ai-i18n/vite` 类型定义。
+- 插件默认在 Vite root 定位配置；文件中的 root 默认配置目录，必须与最终 Vite root 一致。directory 和 dts 以配置目录为基准，源码标识仍以 Vite root 为基准。详细参数与迁移见 [integrate-ai-i18n 配置参考](../../.agents/skills/integrate-ai-i18n/references/configuration.md) 与 `@ai-i18n/vite` 类型定义。
 - 配置加载复用 Vite 的独立文件加载能力，支持 TS 与同步/异步配置函数。各入口传递 command/mode；不依赖调用进程 cwd 推断业务路径。不执行 vite.config 即可解析独立配置，但配置及导入模块本身会执行。
 - Vite 在配置阶段安装实际插件 hooks；配置及本地导入依赖进入 Dev 重启与扫描缓存失效集合。完整源码扫描仍保留应用 Vite 的别名、框架和虚拟模块环境，不另建扫描器。
 - Agent CLI 优先使用显式配置文件，其次使用当前目录配置，再向下查找。发现仅检查文件名，跳过隐藏目录、依赖、常见产物目录和符号链接。多个目录各提交一个候选，交由 Agent 选定；选定后从配置所在目录解析插件并加载应用配置。同一目录存在多份配置时默认按优先级使用第一份；显式指定其他配置是调用方的选择，不额外检查它与默认构建配置是否一致。

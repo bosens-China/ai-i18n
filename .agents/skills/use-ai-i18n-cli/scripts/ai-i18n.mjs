@@ -225,7 +225,11 @@ try {
         `Unknown target locale "${locale}".`,
       );
     const directory = loaded.options.directory;
-    const active = await new ExtractionIndex(loaded.root).load();
+    // remove 允许删除已停用或旧版 key，不应依赖本地提取缓存索引。
+    const active =
+      command === 'remove'
+        ? undefined
+        : await new ExtractionIndex(loaded.root).load();
     if (command === 'set' || command === 'remove') {
       if (!locale)
         invalid(

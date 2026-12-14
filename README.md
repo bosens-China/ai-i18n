@@ -10,7 +10,7 @@ Extract explicit `t()` calls, manage translations in two flat JSON layers (`i18n
 
 ```bash
 # 1. Install the Vite plugin (and optional ESLint / Dev Review packages)
-pnpm add @ai-i18n/vite
+pnpm add -D @ai-i18n/vite
 pnpm add -D @ai-i18n/eslint-plugin @ai-i18n/review
 
 # 2. Install the official Agent Skills (Codex, Claude Code, Cursor, etc.)

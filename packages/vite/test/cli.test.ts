@@ -275,3 +275,80 @@ test('reports a missing or incompatible target project Agent interface', async (
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
+test('removes obsolete keys without requiring an existing ExtractionIndex cache file', async () => {
+  const root = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-cli-remove-')),
+  );
+  try {
+    await installPlugin(root);
+    const config = path.join(root, 'settings.mjs');
+    await fs.writeFile(config, 'export default {};');
+    const localesDir = path.join(root, 'i18n/locales');
+    await fs.mkdir(localesDir, { recursive: true });
+    const baseFile = path.join(localesDir, 'en-US.json');
+    const manualFile = path.join(localesDir, 'en-US.manual.json');
+    await fs.writeFile(
+      baseFile,
+      JSON.stringify({ obsolete: 'Old', keep: 'Keep' }),
+    );
+    await fs.writeFile(manualFile, JSON.stringify({ obsolete: 'Manual Old' }));
+
+    // 确认本地提取索引尚不存在，remove 依然可以独立删除过时 key。
+    const index = new ExtractionIndex(root);
+    await expect(fs.access(index.filename)).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+
+    const removeBase = await runCli(root, config, [
+      'remove',
+      '--locale',
+      'en-US',
+      '--key',
+      'obsolete',
+      '--key',
+      'absent',
+    ]);
+    expect(removeBase).toEqual({
+      ok: true,
+      command: 'remove',
+      data: { locale: 'en-US', layer: 'base', keys: ['obsolete'] },
+    });
+    expect(JSON.parse(await fs.readFile(baseFile, 'utf8'))).toEqual({
+      keep: 'Keep',
+    });
+    expect(JSON.parse(await fs.readFile(manualFile, 'utf8'))).toEqual({
+      obsolete: 'Manual Old',
+    });
+
+    const removeManual = await runCli(root, config, [
+      'remove',
+      '--locale',
+      'en-US',
+      '--key',
+      'obsolete',
+      '--manual',
+    ]);
+    expect(removeManual).toEqual({
+      ok: true,
+      command: 'remove',
+      data: { locale: 'en-US', layer: 'manual', keys: ['obsolete'] },
+    });
+    expect(JSON.parse(await fs.readFile(manualFile, 'utf8'))).toEqual({});
+
+    const removeAbsent = await runCli(root, config, [
+      'remove',
+      '--locale',
+      'en-US',
+      '--key',
+      'absent',
+    ]);
+    expect(removeAbsent).toEqual({
+      ok: true,
+      command: 'remove',
+      data: { locale: 'en-US', layer: 'base', keys: [] },
+    });
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});

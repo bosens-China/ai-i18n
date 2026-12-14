@@ -45,11 +45,11 @@ Serve the UI on a same-origin path and call the API from it. Contract:
 | `/set` | POST | `{ locale, key, layer, value }` | snapshot for `locale` |
 | `/remove` | POST | `{ locale, key, layer }` | snapshot for `locale` |
 
-- `ReviewSnapshot` = `{ sourceLang, locales, files, entries }`; `ReviewEntry` = `{ key, source, comment?, locations, base, manual, fallback? }`. Types come from `@ai-i18n/core` (re-exported by `review-protocol`).
-- Writes require same-origin `Origin` (compared with `origin` when configured), `content-type: application/json`, and a body ≤ 64 KiB. Errors return `{ error: { code, zh, en } }`; switch on `code`, never on `zh`/`en`.
+- `ReviewSnapshot` = `{ sourceLang, locales, files, entries }` (`locales` lists target locales only and excludes `sourceLang`); `ReviewEntry` = `{ key, source, comment?, locations, base, manual, fallback? }`. Types come from `@ai-i18n/core` (re-exported by `review-protocol`).
+- All `POST` endpoints (`/scan`, `/set`, `/remove`) require same-origin `Origin` (compared with `origin` when configured), `content-type: application/json`, and a body ≤ 64 KiB. Errors return `{ error: { code, zh, en } }`; switch on `code`, never on `zh`/`en`.
 - `WRITE_COMMITTED_SNAPSHOT_FAILED` means the write succeeded but the returned snapshot failed: re-read the snapshot for that locale and do not resubmit.
 - `TEMPLATE_TOKEN_MISMATCH`, `UNKNOWN_MESSAGE` (key no longer active), `UNKNOWN_LOCALE`, `INVALID_INPUT`, `DUPLICATE_JSON_KEY` are recoverable client errors (400/409). Surface `zh`/`en` to the user and keep the user's input.
-- The service rebuilds the source-location index from the Dev module graph; `POST /scan` invalidates the client module graph, so do not call it on every keystroke.
+- The service rebuilds the source-location index from the Dev module graph, so unvisited Dev pages only appear after visiting them in the browser or running `POST /scan` (the Review Scan button or CLI `scan`). `POST /scan` invalidates the client module graph, so do not call it on every keystroke.
 
 ## Error Recovery
 

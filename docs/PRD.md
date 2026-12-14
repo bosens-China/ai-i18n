@@ -16,14 +16,14 @@
 - 运行时遇到带 `comment` 但未单独翻译的文案时，先借用同原文全局译文兜底，再回退原文；但在 CLI `list --missing`、`check` 与 `failOnMissingTranslations` 构建门禁中仍记为缺译。
 - 人工校准（`<locale>.manual.json`）始终优先于基础译文（`<locale>.json`）。空字符串有效，`null` 与缺项为缺译。模板占位符必须一致。
 - 浏览器 Runtime 维护应用级语言状态。Vue 顶层 `t()` 在响应式执行路径建立依赖，React 组件通过 `useI18n()` 订阅。异步语言切换与进入未加载分包的懒加载模块均驱动 `LangLoadState`（`idle` / `loading` / `error`）；并发语言切换遵守最后一次请求优先。
-- `defineI18nMessages()` 是编译期静态集合宏；Vue `tRef()` 和 `tComputed()` 生成随语言 revision 更新的同形计算值。Vitest 使用独立的内存 Runtime，不读取项目翻译文件。
+- `defineI18nMessages()` 是编译期静态集合宏；Vue `tRef()` 和 `tComputed()` 生成随语言 revision 更新的同形计算值。Vitest 使用独立的内存 Runtime（`aiI18nVitest()` 支持无参调用并自动加载 `ai-i18n.config.*`，可选 `{ configFile? }` 与内联覆盖），不读取项目翻译文件。
 
 ## 存储、拆包与执行时机
 
 - 本地提取索引使用每应用独立的纯 JSON 缓存文件 `node_modules/.cache/ai-i18n/<app-hash>.json`（结构 `Record<key, string[]>`，值为 `file:line:column`），不提交 Git、不保存译文、无并发锁；所有 JSON 写入沿用 `atomically` 原子替换。
 - 源码目录 `i18n/locales/` 仅保存两份扁平 `key -> string` JSON：`<locale>.json`（基础译文，同时作为下次扫描/构建的过滤基线）与 `<locale>.manual.json`（人工校准，优先级最高，不被自动翻译覆盖）。
 - CLI、Review 和自动翻译适配器按语言串行更新两层译文文件，允许本地多个进程同时为不同文案补译。
-- Dev 只转换当前访问模块、在内存中实时合并两份 JSON 并监听变更即时热更新；不做全量扫描、不写文件、不调适配器、不拆包。新增且缺译的文案在 Dev 显示原文。
+- Dev 转换当前访问模块、在 `vite dev` 与 `vite build` 中自动生成 `dts`（`src/ai-i18n.d.ts`，且仅在 Vue `autoImport: true` 时生成 `.vue.d.ts`；仅 CLI 扫描模式跳过）、在内存中实时合并两份 JSON 并监听变更即时热更新；Dev 不做全量扫描、不写译文文件、不调适配器、不拆包。新增且缺译的文案在 Dev 显示原文。
 - Build 与 Agent Skill 扫描 全量扫描入口并重建本地 JSON 索引。可选 `adapter(catalog)` 仅对存在缺译的目标语言调用（过滤掉基础层与人工层已有译文），结果持久化写回 `<locale>.json`，不修改人工层。
 - 生产 Build 将 `manual` 覆盖合并到基础层形成唯一最终译文，经可选 `transformLocale({ locale, messages })` 改写后，只将当前构建使用的文案和全局兜底译文以内容哈希输出到 `dist/locales/<locale>/<chunk>.<hash>.json`。默认自动区分共享 `common` 与异步模块包，支持 `splitChunk: false` 或自定义 `splitChunk({ key, files, value }) => string`；业务代码零侵入按需加载并复用内存缓存。
 - `failOnMissingTranslations` 仅在 Build 检查最终活动译文；Build 默认输出一行简洁覆盖率汇总，详细阶段耗时通过 `DEBUG=ai-i18n` 环境变量在终端输出，不暴露 `diagnostics.performance` / `diagnostics.timing` 配置。

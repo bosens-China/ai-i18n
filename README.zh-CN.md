@@ -10,7 +10,7 @@
 
 ```bash
 # 1. 安装 Vite 插件（以及可选的 ESLint / Dev 审校包）
-pnpm add @ai-i18n/vite
+pnpm add -D @ai-i18n/vite
 pnpm add -D @ai-i18n/eslint-plugin @ai-i18n/review
 
 # 2. 安装官方 Agent Skill（支持 Codex、Claude Code、Cursor 等）
