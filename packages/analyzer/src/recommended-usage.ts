@@ -1,5 +1,6 @@
 import { type Module, type NodeOfType, type NodeType } from 'yuku-analyzer';
 import {
+  createStaticEvaluationCache,
   findInvalidDefineI18nMessagesReferences,
   isDefineI18nMessagesCall,
   sourceLocation,
@@ -33,6 +34,7 @@ export function validateRecommendedUsage(
   },
 ): RecommendedUsageWarning[] {
   const warnings: RecommendedUsageWarning[] = [];
+  const evaluationCache = createStaticEvaluationCache();
   const warn = (node: Node, code: RecommendedUsageCode, message: string) => {
     warnings.push({
       code,
@@ -100,6 +102,7 @@ export function validateRecommendedUsage(
         node.arguments[0],
         module,
         new Set(),
+        evaluationCache,
       );
       if (issue) warn(node.arguments[0] ?? node, issue.code, issue.message);
     },

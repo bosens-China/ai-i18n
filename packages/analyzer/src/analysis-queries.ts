@@ -1,4 +1,9 @@
-import type { Module, NodeOfType, NodeType } from 'yuku-analyzer';
+import type {
+  Module,
+  NodeOfType,
+  NodeType,
+  Symbol as YukuSymbol,
+} from 'yuku-analyzer';
 import { isDefineI18nMessagesCall, sourceLocation } from './static-values.js';
 import {
   validateRecommendedUsage as validateUsage,
@@ -71,6 +76,111 @@ export function findTranslationCalls(
     },
   });
   return calls;
+}
+
+export function findTranslationArgumentImports(
+  module: Module,
+  runtimeModuleId = AI_I18N_VIRTUAL_MODULE_ID,
+  translationHooks: readonly TranslationHookBinding[] = [],
+  autoImportRuntime: TranslationAutoImports = false,
+): string[] {
+  const importSpecifiers = new Map<YukuSymbol, string>();
+  for (const item of module.imports) {
+    if (!item.typeOnly && item.local && item.specifier !== runtimeModuleId) {
+      importSpecifiers.set(item.local, item.specifier);
+    }
+  }
+  if (!importSpecifiers.size) return [];
+
+  const translationContext = createTranslationContext(
+    module,
+    runtimeModuleId,
+    translationHooks,
+  );
+  if (
+    !translationContext.translateSymbols.size &&
+    !translationContext.translationObjects.size &&
+    !(typeof autoImportRuntime === 'boolean'
+      ? autoImportRuntime
+      : autoImportRuntime.size > 0)
+  ) {
+    return [];
+  }
+
+  const specifiers = new Set<string>();
+  const visitedSymbols = new Set<YukuSymbol>();
+  // 仅从翻译调用实参可达的局部变量向下追溯，精确收集可能影响求值/推荐语法校验的导入来源。
+  const visit = (value: unknown): void => {
+    if (!value || typeof value !== 'object') return;
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item);
+      return;
+    }
+    const current = value as Record<string, unknown>;
+    if (typeof current.type !== 'string') return;
+    switch (current.type) {
+      case 'Identifier': {
+        const symbol = module.symbolOf(current as unknown as Node);
+        if (!symbol) return;
+        const specifier = importSpecifiers.get(symbol);
+        if (specifier) {
+          specifiers.add(specifier);
+          return;
+        }
+        if (visitedSymbols.has(symbol)) return;
+        visitedSymbols.add(symbol);
+        const declaration = symbol.declarations[0];
+        const parent = declaration ? module.parentOf(declaration) : null;
+        if (parent?.type === 'VariableDeclarator' && parent.init) {
+          visit(parent.init);
+        }
+        return;
+      }
+      case 'MemberExpression':
+        visit(current.object);
+        if (current.computed) visit(current.property);
+        return;
+      case 'Property':
+        if (current.computed) visit(current.key);
+        visit(current.value);
+        return;
+      case 'TSAsExpression':
+      case 'TSSatisfiesExpression':
+      case 'TSTypeAssertion':
+        visit(current.expression);
+        return;
+      default:
+        for (const [key, child] of Object.entries(current)) {
+          if (
+            key === 'typeAnnotation' ||
+            key === 'typeArguments' ||
+            key === 'typeParameters' ||
+            key === 'returnType'
+          ) {
+            continue;
+          }
+          if (child && typeof child === 'object') visit(child);
+        }
+    }
+  };
+
+  module.walk({
+    CallExpression(node) {
+      if (
+        !isTranslationCallee(
+          node.callee,
+          module,
+          translationContext,
+          autoImportRuntime,
+        )
+      ) {
+        return;
+      }
+      if (node.arguments[0]) visit(node.arguments[0]);
+      if (node.arguments[1]) visit(node.arguments[1]);
+    },
+  });
+  return [...specifiers];
 }
 
 export function findUnboundCalls(

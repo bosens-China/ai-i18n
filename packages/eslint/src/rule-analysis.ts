@@ -84,15 +84,20 @@ function analyzeRuleContextResult(
   if (!hasPotentialTranslationCandidate(context.sourceCode.text)) {
     return EMPTY_ANALYSIS;
   }
+  const autoImports = normalizeAutoImports(options.autoImport);
+  const hasAutoImport =
+    autoImports.t ||
+    autoImports.tRef ||
+    autoImports.tComputed ||
+    autoImports.useI18n;
   const cached: CachedAnalysis = cache.get(context.sourceCode) ?? {
-    source: createAnalysisSource(context),
+    source: createAnalysisSource(context, hasAutoImport),
     analyses: new Map<string, StaticAnalysisResult>(),
   };
   cache.set(context.sourceCode, cached);
   const alias = readImportAlias(context);
 
   const analyze = (limit: number) => {
-    const autoImports = normalizeAutoImports(options.autoImport);
     const key = JSON.stringify([
       options.tsconfigPath ?? null,
       autoImports.t,
@@ -163,12 +168,13 @@ function readImportAlias(context: Rule.RuleContext): ImportAlias | undefined {
   return alias as ImportAlias;
 }
 
-function createAnalysisSource(context: Rule.RuleContext) {
+function createAnalysisSource(context: Rule.RuleContext, autoImport: boolean) {
   return context.filename.endsWith('.vue')
     ? createVueAnalysisSource(
         context.sourceCode.text,
         context.filename,
         context.sourceCode.parserServices,
+        { autoImport },
       )
     : {
         code: context.sourceCode.text,

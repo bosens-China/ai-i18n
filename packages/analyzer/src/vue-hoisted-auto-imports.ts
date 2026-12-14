@@ -1,4 +1,4 @@
-import { analyzeModule, type AnalysisLanguage } from './index.js';
+import type { Module } from './index.js';
 import { isNode, node, unwrapNode } from './vue-ast-utils.js';
 
 const HOISTED_SETUP_MACROS = new Set([
@@ -9,17 +9,8 @@ const HOISTED_SETUP_MACROS = new Set([
   'withDefaults',
 ]);
 
-export function findHoistedAutoImportCandidates(
-  code: string,
-  id: string,
-  lang: AnalysisLanguage,
-): string[] {
-  const module = analyzeModule(
-    code,
-    `${id}?hoisted-auto-imports`,
-    undefined,
-    lang,
-  );
+export function findHoistedAutoImportCandidates(module: Module): string[] {
+  // 复用已解析的 script setup Module，避免重复解析。
   const names = new Set<string>();
   for (const statement of module.ast.body) {
     if (containsHoistedSetupMacro(statement)) {

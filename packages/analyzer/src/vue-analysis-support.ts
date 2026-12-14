@@ -37,7 +37,11 @@ export function createRegistrationTarget(descriptor: SFCDescriptor): {
       exposesTemplateBindings: true,
     };
   }
-  if (descriptor.template && !descriptor.scriptSetup) {
+  if (
+    descriptor.template &&
+    !descriptor.scriptSetup &&
+    !descriptor.script?.src
+  ) {
     const insertion = syntheticSetupInsertion(descriptor);
     return {
       insertion,
@@ -51,7 +55,7 @@ export function createRegistrationTarget(descriptor: SFCDescriptor): {
       prefix: '<script setup>\n',
       suffix: '</script>\n',
     },
-    exposesTemplateBindings: !descriptor.scriptSetup,
+    exposesTemplateBindings: !descriptor.scriptSetup && !descriptor.script?.src,
   };
 }
 

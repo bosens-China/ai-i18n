@@ -29,11 +29,35 @@ export function parseProtocolJson(text: string, file: string) {
   const advance = () => {
     token = tokens.next().value!;
   };
+  let lineStarts: number[] | null = null;
   const location = (offset: number) => {
-    const lines = text.slice(0, offset).split(/\r\n|\r|\n/);
+    if (!lineStarts) {
+      // 仅在发现冲突键时按需构建行首偏移表，并用二分查找避免 O(M * N) 切片拆分。
+      lineStarts = [0];
+      for (let i = 0; i < text.length; i += 1) {
+        const ch = text.charCodeAt(i);
+        if (ch === 13) {
+          if (text.charCodeAt(i + 1) === 10) i += 1;
+          lineStarts.push(i + 1);
+        } else if (ch === 10) {
+          lineStarts.push(i + 1);
+        }
+      }
+    }
+    const clamped = Math.max(0, Math.min(offset, text.length));
+    let low = 0;
+    let high = lineStarts.length - 1;
+    while (low < high) {
+      const mid = (low + high + 1) >> 1;
+      if (lineStarts[mid]! <= clamped) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
+    }
     return {
-      line: lines.length,
-      column: lines.at(-1)!.length + 1,
+      line: low + 1,
+      column: clamped - lineStarts[low]! + 1,
     };
   };
   function inspect(pointer: string): string {

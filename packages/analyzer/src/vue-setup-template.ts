@@ -1,5 +1,5 @@
 import type { NodeOfType } from 'yuku-analyzer';
-import { analyzeModule, type AnalysisLanguage } from './index.js';
+import { analyzeModule, type AnalysisLanguage, type Module } from './index.js';
 import {
   findOrdinarySetupTranslations,
   type OrdinarySetupTranslation,
@@ -17,9 +17,21 @@ export function createOrdinarySetupTemplateAnalysis(
   scriptAst: readonly unknown[],
   templateCode: string,
   runtimeBinding: VueTemplateRuntimeBinding | null = null,
+  lang: AnalysisLanguage = 'js',
 ): OrdinarySetupTemplateAnalysis | null {
   const bindings = findOrdinarySetupTranslations(scriptAst);
-  const module = analyzeModule(templateCode, 'ai-i18n-vue-template.js');
+  if (
+    (!bindings.size && !runtimeBinding) ||
+    !hasTemplateBindingPrefix(templateCode, runtimeBinding)
+  ) {
+    return null;
+  }
+  const module = analyzeModule(
+    templateCode,
+    `ai-i18n-vue-template.${lang}`,
+    undefined,
+    lang,
+  );
   const replacements: Array<{
     binding: OrdinarySetupTranslation | null;
     end: number;
@@ -112,14 +124,14 @@ export function createInlineTemplateRuntimeAnalysis(
   code: string,
   runtimeBinding: VueTemplateRuntimeBinding | null,
   lang: AnalysisLanguage,
+  getModule?: () => Module,
 ): { code: string; runtimeBinding: VueTemplateRuntimeBinding | null } {
-  if (!runtimeBinding) return { code, runtimeBinding: null };
-  const module = analyzeModule(
-    code,
-    `ai-i18n-vue-inline-template.${lang}`,
-    undefined,
-    lang,
-  );
+  if (!runtimeBinding || !hasTemplateBindingPrefix(code, runtimeBinding)) {
+    return { code, runtimeBinding: null };
+  }
+  const module =
+    getModule?.() ??
+    analyzeModule(code, `ai-i18n-vue-inline-template.${lang}`, undefined, lang);
   const replacements: Array<{ start: number; end: number }> = [];
   module.walk({
     MemberExpression(node) {
@@ -151,6 +163,19 @@ export function createInlineTemplateRuntimeAnalysis(
     code: transformed + bridge,
     runtimeBinding,
   };
+}
+
+function hasTemplateBindingPrefix(
+  code: string,
+  binding: VueTemplateRuntimeBinding | null,
+): boolean {
+  if (code.includes('_ctx') || code.includes('$setup')) return true;
+  return (
+    Boolean(binding) &&
+    typeof binding !== 'string' &&
+    binding!.kind === 'component-method' &&
+    code.includes('$options')
+  );
 }
 
 function runtimeBindingName(binding: VueTemplateRuntimeBinding): string {

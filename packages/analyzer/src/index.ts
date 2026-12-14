@@ -15,6 +15,7 @@ import {
 } from 'yuku-analyzer';
 import {
   argumentWarning,
+  createStaticEvaluationCache,
   evaluateTranslationInput,
   evaluateTranslationOptions,
   sourceLocation,
@@ -35,6 +36,7 @@ export type { Module } from 'yuku-analyzer';
 export {
   AI_I18N_VIRTUAL_MODULE_ID,
   findDefineI18nMessagesCalls,
+  findTranslationArgumentImports,
   findTranslationCalls,
   findUnboundCalls,
   findUnboundReferences,
@@ -151,6 +153,7 @@ export function extractMessages(
   }
 
   const emptyMessageOffsets = new Set<number>();
+  const evaluationCache = createStaticEvaluationCache();
   const addMessage = (
     source: string,
     options: TranslationOptions | undefined,
@@ -212,6 +215,7 @@ export function extractMessages(
         dependencies,
         maxStaticCandidates,
         markCandidateLimitExceeded,
+        evaluationCache,
       );
       const options =
         input?.kind === 'tree'
@@ -228,6 +232,7 @@ export function extractMessages(
                 dependencies,
                 maxStaticCandidates,
                 markCandidateLimitExceeded,
+                evaluationCache,
               );
       const sources =
         input === undefined ? undefined : input === null ? null : input.sources;

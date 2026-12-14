@@ -2,8 +2,10 @@ import type { SFCBlock } from '@vue/compiler-sfc';
 import {
   analyzeModule,
   type AnalysisLanguage,
+  type Module,
   type SourceLocation,
 } from './index.js';
+import { sourceLocation } from './static-values.js';
 import {
   node,
   nodes,
@@ -20,6 +22,7 @@ export function createVueDefaultLocationMapper(
   statements: readonly unknown[],
   code: string,
   lang: AnalysisLanguage,
+  getModule?: () => Module,
 ): (location: SourceLocation) => SourceLocation | undefined {
   const defaults = new Map<string, AstNode>();
   function visit(value: unknown): void {
@@ -44,7 +47,10 @@ export function createVueDefaultLocationMapper(
   if (!defaults.size) return () => undefined;
 
   const ranges: Array<{ start: number; end: number; original: number }> = [];
-  const module = analyzeModule(code, 'ai-i18n-vue-defaults', undefined, lang);
+  // 复用外层编译产物的 Module，避免与内联模板运行时分析重复解析。
+  const module =
+    getModule?.() ??
+    analyzeModule(code, 'ai-i18n-vue-defaults', undefined, lang);
   for (const statement of module.ast.body) {
     if (statement.type !== 'ExportDefaultDeclaration') continue;
     const declaration = unwrapNode(node(statement.declaration));
@@ -95,9 +101,6 @@ export function createVueDefaultLocationMapper(
       ({ start, end }) => offset >= start && offset < end,
     );
     if (!range) return undefined;
-    const prefix = source
-      .slice(0, range.original + offset - range.start)
-      .split('\n');
-    return { line: prefix.length, column: prefix.at(-1)!.length };
+    return sourceLocation(source, range.original + offset - range.start);
   };
 }

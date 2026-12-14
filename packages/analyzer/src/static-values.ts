@@ -2,7 +2,9 @@ import type { TranslationOptions } from '@ai-i18n/core';
 import type { Module, NodeOfType, NodeType } from 'yuku-analyzer';
 import { diagnosticMessage } from './diagnostics.js';
 import {
+  createStaticEvaluationCache,
   evaluateStaticValues,
+  type StaticEvaluationCache,
   type StaticResult,
   type StaticValue,
 } from './static-evaluator.js';
@@ -10,7 +12,11 @@ import { isDefineI18nMessagesCall } from './static-call-detection.js';
 
 type Node = NodeOfType<NodeType>;
 
-export { isDefineI18nMessagesCall };
+export {
+  createStaticEvaluationCache,
+  isDefineI18nMessagesCall,
+  type StaticEvaluationCache,
+};
 
 export type StaticWarningCode =
   | 'parse-error'
@@ -31,6 +37,7 @@ export function evaluateTranslationInput(
   dependencies = new Set<string>(),
   maxCandidates = Number.POSITIVE_INFINITY,
   onLimitExceeded = () => {},
+  memo?: StaticEvaluationCache,
 ): TranslationInput | null | undefined {
   const values = evaluateStaticValues(
     node,
@@ -39,6 +46,7 @@ export function evaluateTranslationInput(
     dependencies,
     maxCandidates,
     onLimitExceeded,
+    memo,
   );
   if (values === undefined || values === null) return values;
 
@@ -85,6 +93,7 @@ export function evaluateStrings(
   dependencies = new Set<string>(),
   maxCandidates = Number.POSITIVE_INFINITY,
   onLimitExceeded = () => {},
+  memo?: StaticEvaluationCache,
 ): string[] | null | undefined {
   const values = evaluateStaticValues(
     node,
@@ -93,6 +102,7 @@ export function evaluateStrings(
     dependencies,
     maxCandidates,
     onLimitExceeded,
+    memo,
   );
   if (values === undefined || values === null) return values;
   const strings = values.flatMap((value) =>
@@ -152,6 +162,7 @@ export function evaluateTranslationOptions(
   dependencies = new Set<string>(),
   maxCandidates = Number.POSITIVE_INFINITY,
   onLimitExceeded = () => {},
+  memo?: StaticEvaluationCache,
 ): TranslationOptions[] | null | undefined {
   const values = evaluateStaticValues(
     node,
@@ -160,6 +171,7 @@ export function evaluateTranslationOptions(
     dependencies,
     maxCandidates,
     onLimitExceeded,
+    memo,
   );
   if (values === undefined || values === null) return values;
   const options: TranslationOptions[] = [];
@@ -242,7 +254,39 @@ export function argumentWarning(
   };
 }
 
+const MAX_LINE_STARTS_CACHE = 64;
+const lineStartsCache = new Map<string, number[]>();
+
+function getLineStarts(source: string): number[] {
+  let lineStarts = lineStartsCache.get(source);
+  if (lineStarts) return lineStarts;
+  // 按源码字符串缓存行首偏移，避免同一文件多次定位时反复 slice + split。
+  lineStarts = [0];
+  let index = source.indexOf('\n');
+  while (index !== -1) {
+    lineStarts.push(index + 1);
+    index = source.indexOf('\n', index + 1);
+  }
+  if (lineStartsCache.size >= MAX_LINE_STARTS_CACHE) {
+    const oldest = lineStartsCache.keys().next().value;
+    if (oldest !== undefined) lineStartsCache.delete(oldest);
+  }
+  lineStartsCache.set(source, lineStarts);
+  return lineStarts;
+}
+
 export function sourceLocation(source: string, offset: number) {
-  const lines = source.slice(0, offset).split('\n');
-  return { line: lines.length, column: lines.at(-1)?.length ?? 0 };
+  const clamped = Math.max(0, Math.min(offset, source.length));
+  const lineStarts = getLineStarts(source);
+  let low = 0;
+  let high = lineStarts.length - 1;
+  while (low < high) {
+    const mid = (low + high + 1) >> 1;
+    if (lineStarts[mid]! <= clamped) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return { line: low + 1, column: clamped - lineStarts[low]! };
 }

@@ -8,6 +8,12 @@ import {
   isDefineI18nMessagesCall,
   isVueUnrefCall,
 } from './static-call-detection.js';
+import {
+  evaluateArray,
+  evaluateMember,
+  evaluateObject,
+  type CollectionEvaluator,
+} from './static-evaluator-collections.js';
 
 type Node = NodeOfType<NodeType>;
 type Primitive = string | number | boolean | bigint | null | undefined;
@@ -17,11 +23,25 @@ export type StaticValue =
   | { kind: 'array'; items: StaticResult[] }
   | { kind: 'object'; properties: Map<string, StaticResult> };
 
+interface MemoizedStaticValue {
+  result: StaticResult;
+  dependencies: string[];
+  limitExceeded: boolean;
+}
+
+export type StaticEvaluationCache = Map<string, MemoizedStaticValue>;
+
+export function createStaticEvaluationCache(): StaticEvaluationCache {
+  return new Map();
+}
+
 interface EvaluationContext {
-  seen: Set<string>;
+  stack: Map<string, number>;
   dependencies: Set<string>;
   maxCandidates: number;
   onLimitExceeded: () => void;
+  memo?: StaticEvaluationCache;
+  activeCycleDepth: number;
 }
 
 export function evaluateStaticValues(
@@ -31,12 +51,17 @@ export function evaluateStaticValues(
   dependencies: Set<string>,
   maxCandidates: number,
   onLimitExceeded: () => void,
+  memo?: StaticEvaluationCache,
 ): StaticResult {
+  const stack = new Map<string, number>();
+  for (const key of seen) stack.set(key, stack.size);
   return evaluateValue(node, module, {
-    seen,
+    stack,
     dependencies,
     maxCandidates,
     onLimitExceeded,
+    memo,
+    activeCycleDepth: Number.POSITIVE_INFINITY,
   });
 }
 
@@ -68,12 +93,12 @@ function evaluateValue(
         evaluateValue(
           node.type === 'ConditionalExpression' ? node.consequent : node.left,
           module,
-          branch(context),
+          context,
         ),
         evaluateValue(
           node.type === 'ConditionalExpression' ? node.alternate : node.right,
           module,
-          branch(context),
+          context,
         ),
         context,
       );
@@ -86,11 +111,11 @@ function evaluateValue(
     case 'Identifier':
       return evaluateIdentifier(node, module, context);
     case 'ArrayExpression':
-      return evaluateArray(node, module, context);
+      return evaluateArray(node, module, collectionEvaluator(context));
     case 'ObjectExpression':
-      return evaluateObject(node, module, context);
+      return evaluateObject(node, module, collectionEvaluator(context));
     case 'MemberExpression':
-      return evaluateMember(node, module, context);
+      return evaluateMember(node, module, collectionEvaluator(context));
     case 'CallExpression':
       return (isDefineI18nMessagesCall(node, module) ||
         isVueUnrefCall(node, module)) &&
@@ -127,12 +152,61 @@ function evaluateIdentifier(
     context.dependencies.add(target.module.path);
   }
   const key = `${target.module.path}:${target.id}`;
-  if (context.seen.has(key)) return null;
+  const cycleDepth = context.stack.get(key);
+  if (cycleDepth !== undefined) {
+    context.activeCycleDepth = Math.min(context.activeCycleDepth, cycleDepth);
+    return null;
+  }
+  const cached = context.memo?.get(key);
+  if (cached) {
+    for (const dependency of cached.dependencies) {
+      context.dependencies.add(dependency);
+    }
+    if (cached.limitExceeded) context.onLimitExceeded();
+    return cached.result;
+  }
   const declaration = target.declarations[0];
   const parent = declaration ? target.module.parentOf(declaration) : null;
   if (parent?.type !== 'VariableDeclarator') return null;
-  context.seen.add(key);
-  return evaluateValue(parent.init ?? undefined, target.module, context);
+
+  // 使用回溯栈替代按节点克隆 Set，并在未受外层环污染时记忆化同一分析轮次的常量求值。
+  const depth = context.stack.size;
+  context.stack.set(key, depth);
+  const localDependencies = new Set<string>();
+  let localLimitExceeded = false;
+  const childContext: EvaluationContext = {
+    ...context,
+    dependencies: localDependencies,
+    activeCycleDepth: Number.POSITIVE_INFINITY,
+    onLimitExceeded: () => {
+      localLimitExceeded = true;
+      context.onLimitExceeded();
+    },
+  };
+  try {
+    const result = evaluateValue(
+      parent.init ?? undefined,
+      target.module,
+      childContext,
+    );
+    context.activeCycleDepth = Math.min(
+      context.activeCycleDepth,
+      childContext.activeCycleDepth,
+    );
+    for (const dependency of localDependencies) {
+      context.dependencies.add(dependency);
+    }
+    if (context.memo && childContext.activeCycleDepth >= depth) {
+      context.memo.set(key, {
+        result,
+        dependencies: [...localDependencies],
+        limitExceeded: localLimitExceeded,
+      });
+    }
+    return result;
+  } finally {
+    context.stack.delete(key);
+  }
 }
 
 function evaluateTemplate(
@@ -149,7 +223,7 @@ function evaluateTemplate(
     );
     const expression = node.expressions[index];
     if (!expression) continue;
-    const candidates = evaluateValue(expression, module, branch(context));
+    const candidates = evaluateValue(expression, module, context);
     if (!candidates) return candidates;
     const primitives = candidates.flatMap((candidate) =>
       candidate.kind === 'primitive' ? [String(candidate.value)] : [],
@@ -173,8 +247,8 @@ function evaluateAddition(
   module: Module,
   context: EvaluationContext,
 ): StaticResult {
-  const left = evaluateValue(leftNode, module, branch(context));
-  const right = evaluateValue(rightNode, module, branch(context));
+  const left = evaluateValue(leftNode, module, context);
+  const right = evaluateValue(rightNode, module, context);
   if (!left || !right) {
     return left === undefined || right === undefined ? undefined : null;
   }
@@ -196,152 +270,12 @@ function evaluateAddition(
   return values.length ? values : null;
 }
 
-function evaluateArray(
-  node: NodeOfType<'ArrayExpression'>,
-  module: Module,
-  context: EvaluationContext,
-): StaticResult {
-  let arrays: Extract<StaticValue, { kind: 'array' }>[] = [
-    { kind: 'array', items: [] },
-  ];
-  for (const element of node.elements) {
-    if (!element) {
-      arrays.forEach((array) => array.items.push([]));
-      continue;
-    }
-    if (element.type !== 'SpreadElement') {
-      const value = evaluateValue(element, module, branch(context));
-      arrays.forEach((array) => array.items.push(value));
-      continue;
-    }
-    const spread = evaluateValue(element.argument, module, branch(context));
-    if (!spread) return spread;
-    const candidates = spread.filter(
-      (value): value is Extract<StaticValue, { kind: 'array' }> =>
-        value.kind === 'array',
-    );
-    if (
-      !candidates.length ||
-      exceedsLimit(context, arrays.length * candidates.length)
-    ) {
-      return null;
-    }
-    arrays = arrays.flatMap((array) =>
-      candidates.map((candidate) => ({
-        kind: 'array',
-        items: [...array.items, ...candidate.items],
-      })),
-    );
-  }
-  return arrays;
-}
-
-function evaluateObject(
-  node: NodeOfType<'ObjectExpression'>,
-  module: Module,
-  context: EvaluationContext,
-): StaticResult {
-  let objects: Extract<StaticValue, { kind: 'object' }>[] = [
-    { kind: 'object', properties: new Map() },
-  ];
-  for (const property of node.properties) {
-    if (property.type === 'SpreadElement') {
-      const spread = evaluateValue(property.argument, module, branch(context));
-      if (!spread) return spread;
-      const candidates = spread.filter(
-        (value): value is Extract<StaticValue, { kind: 'object' }> =>
-          value.kind === 'object',
-      );
-      if (
-        !candidates.length ||
-        exceedsLimit(context, objects.length * candidates.length)
-      ) {
-        return null;
-      }
-      objects = objects.flatMap((object) =>
-        candidates.map((candidate) => ({
-          kind: 'object',
-          properties: new Map([...object.properties, ...candidate.properties]),
-        })),
-      );
-      continue;
-    }
-    if (property.kind !== 'init' || property.method) return null;
-    const keys = propertyKeys(property, module, context);
-    if (!keys) return keys;
-    const value = evaluateValue(property.value, module, branch(context));
-    for (const object of objects) {
-      for (const key of keys) object.properties.set(key, value);
-    }
-  }
-  return objects;
-}
-
-function propertyKeys(
-  property: NodeOfType<'Property'>,
-  module: Module,
-  context: EvaluationContext,
-): string[] | null | undefined {
-  if (!property.computed && property.key.type === 'Identifier') {
-    return [property.key.name];
-  }
-  if (!property.computed && property.key.type === 'Literal') {
-    return [String(property.key.value)];
-  }
-  const values = evaluateValue(property.key, module, branch(context));
-  if (!values) return values;
-  const keys = values.flatMap((value) =>
-    value.kind === 'primitive' &&
-    (typeof value.value === 'string' || typeof value.value === 'number')
-      ? [String(value.value)]
-      : [],
-  );
-  return keys.length ? [...new Set(keys)] : null;
-}
-
-function evaluateMember(
-  node: NodeOfType<'MemberExpression'>,
-  module: Module,
-  context: EvaluationContext,
-): StaticResult {
-  const object = evaluateValue(node.object, module, branch(context));
-  if (!object) return object;
-  let keys: string[] | null | undefined;
-  if (!node.computed && node.property.type === 'Identifier') {
-    keys = [node.property.name];
-  } else {
-    const values = evaluateValue(node.property, module, branch(context));
-    if (values === undefined) return undefined;
-    keys = values
-      ? values.flatMap((value) =>
-          value.kind === 'primitive' &&
-          (typeof value.value === 'string' || typeof value.value === 'number')
-            ? [String(value.value)]
-            : [],
-        )
-      : null;
-  }
-  const selected: StaticResult[] = [];
-  for (const value of object) {
-    if (value.kind === 'array') {
-      selected.push(
-        ...(keys?.length
-          ? keys.map((key) =>
-              /^(0|[1-9]\d*)$/.test(key)
-                ? (value.items[Number(key)] ?? [])
-                : [],
-            )
-          : value.items),
-      );
-    } else if (value.kind === 'object') {
-      selected.push(
-        ...(keys?.length
-          ? keys.map((key) => value.properties.get(key) ?? [])
-          : value.properties.values()),
-      );
-    }
-  }
-  return mergeMany(selected, context);
+function collectionEvaluator(context: EvaluationContext): CollectionEvaluator {
+  return {
+    evaluate: (node, module) => evaluateValue(node, module, context),
+    exceedsLimit: (count) => exceedsLimit(context, count),
+    mergeMany: (results) => mergeMany(results, context),
+  };
 }
 
 function mergeResults(
@@ -367,10 +301,6 @@ function exceedsLimit(context: EvaluationContext, count: number): boolean {
   if (count <= context.maxCandidates) return false;
   context.onLimitExceeded();
   return true;
-}
-
-function branch(context: EvaluationContext): EvaluationContext {
-  return { ...context, seen: new Set(context.seen) };
 }
 
 function isPrimitive(value: unknown): value is Primitive {

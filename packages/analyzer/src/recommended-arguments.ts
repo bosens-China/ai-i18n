@@ -9,6 +9,7 @@ import {
   evaluateStrings,
   evaluateTranslationInput,
   isDefineI18nMessagesCall,
+  type StaticEvaluationCache,
 } from './static-values.js';
 import { isVueUnrefCall } from './static-call-detection.js';
 
@@ -25,6 +26,7 @@ export function recommendedArgumentIssue(
   node: Node | undefined,
   module: Module,
   seen: Set<string>,
+  memo?: StaticEvaluationCache,
 ): { code: RecommendedUsageCode; message: string } | null {
   if (!node) {
     return {
@@ -63,21 +65,34 @@ export function recommendedArgumentIssue(
     case 'TSNonNullExpression':
     case 'TSInstantiationExpression':
     case 'ChainExpression':
-      return recommendedArgumentIssue(node.expression, module, seen);
+      return recommendedArgumentIssue(node.expression, module, seen, memo);
     case 'ConditionalExpression':
       return (
-        recommendedArgumentIssue(node.consequent, module, new Set(seen)) ??
-        recommendedArgumentIssue(node.alternate, module, new Set(seen))
+        recommendedArgumentIssue(
+          node.consequent,
+          module,
+          new Set(seen),
+          memo,
+        ) ??
+        recommendedArgumentIssue(node.alternate, module, new Set(seen), memo)
       );
     case 'CallExpression':
       return isVueUnrefCall(node, module) &&
         node.arguments.length === 1 &&
         node.arguments[0]?.type !== 'SpreadElement'
-        ? recommendedArgumentIssue(node.arguments[0], module, seen)
+        ? recommendedArgumentIssue(node.arguments[0], module, seen, memo)
         : unsupportedArgumentIssue();
     case 'ArrayExpression':
     case 'ObjectExpression': {
-      const input = evaluateTranslationInput(node, module);
+      const input = evaluateTranslationInput(
+        node,
+        module,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        memo,
+      );
       return input?.kind === 'tree' && !containsDiscouragedSyntax(node, module)
         ? null
         : {
@@ -89,12 +104,22 @@ export function recommendedArgumentIssue(
           };
     }
     case 'Identifier':
-      return identifierIssue(node, module, seen);
+      return identifierIssue(node, module, seen, memo);
     case 'MemberExpression': {
       const macro = findMacroRoot(node, module, new Set());
       if (!macro) {
         return isStaticCollectionMember(node, module) &&
-          Boolean(evaluateStrings(node, module)?.length)
+          Boolean(
+            evaluateStrings(
+              node,
+              module,
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              memo,
+            )?.length,
+          )
           ? {
               code: 'unmarked-member',
               message: diagnosticMessage(
@@ -193,6 +218,7 @@ function identifierIssue(
   node: NodeOfType<'Identifier'>,
   module: Module,
   seen: Set<string>,
+  memo?: StaticEvaluationCache,
 ): { code: RecommendedUsageCode; message: string } | null {
   const symbol = module.symbolOf(node);
   if (!symbol) {
@@ -231,6 +257,7 @@ function identifierIssue(
         parent.init ?? undefined,
         target.module,
         new Set([...seen, key]),
+        memo,
       )
     : {
         code: 'non-recommended-argument',

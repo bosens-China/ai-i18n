@@ -17,11 +17,14 @@ type NodeVueCompiler = VueCompiler & {
 };
 
 const packageRequire = createRequire(import.meta.url);
+const MAX_COMPILER_CACHE_ENTRIES = 1_000;
+const compilerCache = new Map<string, VueCompiler>();
 
 export function createVueAnalysisSource(
   source: string,
   filename: string,
   parserServices: VueParserServices,
+  options: { autoImport?: boolean } = {},
 ): VueAnalysisSource {
   if (!parserServices.getDocumentFragment?.()) {
     throw new Error(
@@ -35,7 +38,9 @@ export function createVueAnalysisSource(
   try {
     // Vue preset 真正处理 SFC 时才加载编译器，不影响 React/Vanilla 项目。
     const compiler = loadVueCompiler(filename);
-    return analyzeVueSource(source, filename, compiler);
+    return analyzeVueSource(source, filename, compiler, {
+      autoImport: options.autoImport ?? false,
+    });
   } catch (error) {
     if (isMissingVueCompiler(error)) {
       throw new Error(
@@ -50,7 +55,11 @@ export function createVueAnalysisSource(
 }
 
 function loadVueCompiler(filename: string): VueCompiler {
-  const hostRequire = createRequire(path.resolve(filename));
+  const resolved = path.resolve(filename);
+  const directory = path.dirname(resolved);
+  const cached = compilerCache.get(directory);
+  if (cached) return cached;
+  const hostRequire = createRequire(resolved);
   // 优先复用宿主 Vue 的 Node wrapper，它会为 imported types 注册 TypeScript。
   const compiler = (tryRequire(hostRequire, 'vue/compiler-sfc') ??
     tryRequire(packageRequire, 'vue/compiler-sfc') ??
@@ -62,6 +71,10 @@ function loadVueCompiler(filename: string): VueCompiler {
       tryResolve(packageRequire, 'typescript');
     return packageRequire(typescript ?? 'typescript');
   });
+  if (compilerCache.size >= MAX_COMPILER_CACHE_ENTRIES) {
+    compilerCache.clear();
+  }
+  compilerCache.set(directory, compiler);
   return compiler;
 }
 

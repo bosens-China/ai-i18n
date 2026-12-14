@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import {
   AI_I18N_VIRTUAL_MODULE_ID,
@@ -6,10 +5,12 @@ import {
   extractMessages,
   findInvalidDefineI18nMessagesReferences,
   findRuntimeTypedLocalTranslationCalls,
+  findTranslationArgumentImports,
   findTranslationCalls,
   findUnboundCalls,
   validateRecommendedUsage,
   type Module,
+  type ExtractResult,
   type ExtractWarningCode,
   type ExtractedMessage,
   type RecommendedUsageCode,
@@ -18,6 +19,11 @@ import {
   type TranslationHookBinding,
   type TranslationRuntimeApi,
 } from '@ai-i18n/analyzer';
+import {
+  isAnalyzableScriptPath,
+  VIRTUAL_RUNTIME_SOURCE,
+  withDependencyAnalyzer,
+} from './dependency-cache.js';
 import { createImportResolver, type ImportAlias } from './resolve-import.js';
 
 export interface StaticArgsWarning {
@@ -81,26 +87,158 @@ export function analyzeStaticSource(
   const autoImports = normalizeAutoImports(autoImport);
   const translationAutoImports = runtimeAutoImports(autoImports);
   const resolve = createImportResolver(tsconfigPath, alias);
-  const analyzer = new Analyzer({ resolve });
-  analyzer.addFile(
-    AI_I18N_VIRTUAL_MODULE_ID,
-    'export function t(source) { return source } export function tRef(source) { return source } export function tComputed(source) { return source }',
-  );
+  const localAnalyzer = new Analyzer({ resolve });
+  localAnalyzer.addFile(AI_I18N_VIRTUAL_MODULE_ID, VIRTUAL_RUNTIME_SOURCE);
   const entryPath = normalizeFilename(filename);
-  const entry = analyzer.addFile(entryPath, code, lang ? { lang } : undefined);
+  const entry = localAnalyzer.addFile(
+    entryPath,
+    code,
+    lang ? { lang } : undefined,
+  );
   if (!hasTranslationCandidate(entry, autoImports)) {
     return { warnings: [], translationCalls: [], messages: [] };
   }
-  loadDependencies(analyzer, entry, resolve);
-  analyzer.link();
   const hooks = translationHooks(autoImports);
-  const extraction = extractMessages(
-    entry,
-    AI_I18N_VIRTUAL_MODULE_ID,
-    hooks,
-    translationAutoImports,
-    maxStaticCandidates,
+  const reexportedRuntimeSpecifiers = findLocalSpecifiers(
+    entry.imports
+      .filter(
+        (item) =>
+          !item.typeOnly &&
+          item.specifier !== AI_I18N_VIRTUAL_MODULE_ID &&
+          (item.name === 't' ||
+            item.name === 'tRef' ||
+            item.name === 'tComputed' ||
+            item.name === 'useI18n'),
+      )
+      .map((item) => item.specifier),
+    entryPath,
+    resolve,
   );
+
+  // 先做单文件提取：绝大多数仅传字面量/局部常量的文件无需碰磁盘或加载依赖图。
+  if (!reexportedRuntimeSpecifiers.length) {
+    localAnalyzer.link();
+    const extraction = extractMessages(
+      entry,
+      AI_I18N_VIRTUAL_MODULE_ID,
+      hooks,
+      translationAutoImports,
+      maxStaticCandidates,
+    );
+    const argumentSpecifiers = findLocalSpecifiers(
+      findTranslationArgumentImports(
+        entry,
+        AI_I18N_VIRTUAL_MODULE_ID,
+        hooks,
+        translationAutoImports,
+      ),
+      entryPath,
+      resolve,
+    );
+    if (!extraction.pending && !argumentSpecifiers.length) {
+      return buildAnalysisResult(
+        entry,
+        extraction,
+        hooks,
+        translationAutoImports,
+      );
+    }
+    const seedSpecifiers = argumentSpecifiers.length
+      ? argumentSpecifiers
+      : collectLocalRuntimeSpecifiers(entry, entryPath, resolve);
+    if (!seedSpecifiers.length) {
+      return buildAnalysisResult(
+        entry,
+        extraction,
+        hooks,
+        translationAutoImports,
+      );
+    }
+    return withDependencyAnalyzer(
+      tsconfigPath,
+      alias,
+      entryPath,
+      code,
+      lang,
+      ({ entry: linkedEntry, loadFromSpecifiers, link }) => {
+        loadFromSpecifiers(seedSpecifiers);
+        link();
+        const linkedExtraction = extractMessages(
+          linkedEntry,
+          AI_I18N_VIRTUAL_MODULE_ID,
+          hooks,
+          translationAutoImports,
+          maxStaticCandidates,
+        );
+        return buildAnalysisResult(
+          linkedEntry,
+          linkedExtraction,
+          hooks,
+          translationAutoImports,
+        );
+      },
+    );
+  }
+
+  return withDependencyAnalyzer(
+    tsconfigPath,
+    alias,
+    entryPath,
+    code,
+    lang,
+    ({ entry: linkedEntry, loadFromSpecifiers, link }) => {
+      // 先只加载可能重导出 virtual:ai-i18n 的模块，再按需加载翻译参数引用的依赖。
+      loadFromSpecifiers(reexportedRuntimeSpecifiers);
+      link();
+      let extraction = extractMessages(
+        linkedEntry,
+        AI_I18N_VIRTUAL_MODULE_ID,
+        hooks,
+        translationAutoImports,
+        maxStaticCandidates,
+      );
+      const argumentSpecifiers = findLocalSpecifiers(
+        findTranslationArgumentImports(
+          linkedEntry,
+          AI_I18N_VIRTUAL_MODULE_ID,
+          hooks,
+          translationAutoImports,
+        ),
+        entryPath,
+        resolve,
+      );
+      if (extraction.pending || argumentSpecifiers.length) {
+        const extraSpecifiers = argumentSpecifiers.length
+          ? argumentSpecifiers
+          : collectLocalRuntimeSpecifiers(linkedEntry, entryPath, resolve);
+        if (extraSpecifiers.length) {
+          loadFromSpecifiers(extraSpecifiers);
+          link();
+          extraction = extractMessages(
+            linkedEntry,
+            AI_I18N_VIRTUAL_MODULE_ID,
+            hooks,
+            translationAutoImports,
+            maxStaticCandidates,
+          );
+        }
+      }
+      return buildAnalysisResult(
+        linkedEntry,
+        extraction,
+        hooks,
+        translationAutoImports,
+      );
+    },
+  );
+}
+
+function buildAnalysisResult(
+  entry: Module,
+  extraction: ExtractResult,
+  hooks: readonly TranslationHookBinding[],
+  translationAutoImports: ReadonlySet<TranslationRuntimeApi>,
+): StaticAnalysisResult {
   const recommended = validateRecommendedUsage(
     entry,
     AI_I18N_VIRTUAL_MODULE_ID,
@@ -210,34 +348,42 @@ function runtimeAutoImports(
   return names;
 }
 
-function loadDependencies(
-  analyzer: Analyzer,
-  entry: Module,
+function findLocalSpecifiers(
+  specifiers: readonly string[],
+  entryPath: string,
   resolve: (specifier: string, importer: string) => string | null,
-) {
-  const queue = [entry];
-  const visited = new Set<string>();
-  while (queue.length) {
-    const module = queue.shift()!;
-    if (visited.has(module.path)) continue;
-    visited.add(module.path);
-    for (const item of module.imports) {
-      const resolved = resolve(item.specifier, module.path);
-      if (!resolved || resolved === AI_I18N_VIRTUAL_MODULE_ID) continue;
-      let dependency = analyzer.module(resolved);
-      if (!dependency) {
-        try {
-          dependency = analyzer.addFile(
-            resolved,
-            fs.readFileSync(resolved, 'utf8'),
-          );
-        } catch {
-          continue;
-        }
-      }
-      queue.push(dependency);
+): string[] {
+  const local: string[] = [];
+  const seen = new Set<string>();
+  for (const specifier of specifiers) {
+    if (seen.has(specifier) || specifier === AI_I18N_VIRTUAL_MODULE_ID) {
+      continue;
+    }
+    seen.add(specifier);
+    const resolved = resolve(specifier, entryPath);
+    if (
+      resolved &&
+      resolved !== AI_I18N_VIRTUAL_MODULE_ID &&
+      isAnalyzableScriptPath(resolved)
+    ) {
+      local.push(specifier);
     }
   }
+  return local;
+}
+
+function collectLocalRuntimeSpecifiers(
+  entry: Module,
+  entryPath: string,
+  resolve: (specifier: string, importer: string) => string | null,
+): string[] {
+  return findLocalSpecifiers(
+    entry.imports
+      .filter((item) => !item.typeOnly)
+      .map((item) => item.specifier),
+    entryPath,
+    resolve,
+  );
 }
 
 function normalizeFilename(filename: string) {
