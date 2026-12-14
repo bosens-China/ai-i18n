@@ -19,7 +19,7 @@ Read the target app's installed `@ai-i18n/vite` types before editing. Keep `aiI1
 ## Extension Hooks
 
 1. `adapter(catalog)`: Runs on Build and Skill scan. Invoked once per target locale that has missing entries (`catalog.locales` contains that locale; `catalog.messages` includes only missing keys). Returned translations are persisted into `<locale>.json`.
-2. `splitChunk`: Defaults to automatic splitting (shared `common` chunk + async module chunks). Pass `false` for a single file per locale, or `({ key, files, value }) => string` to control chunk paths under `dist/locales/<locale>/`.
+2. `splitChunk`: Defaults to automatic splitting (shared `common` chunk + async module chunks). Pass `false` for a single file per locale, or `({ key, files, value }) => string` to control chunk paths emitted as content-hashed `dist/locales/<locale>/<chunk>.<hash>.json`.
 3. `transformLocale({ locale, messages })`: Optional Build-only hook executed after merging `manual` over base and before the missing-translation check and `dist/locales/` emission, so returned messages are what `failOnMissingTranslations` and coverage count. Only affects production output; never mutates committed `i18n/locales/*.json`.
 
 Build emits active keys and their global fallbacks. Keep inactive translations on disk when another build entry may still use them. CLI, Review and the adapter serialize changes by locale. Use those entry points when another writer may be active.
