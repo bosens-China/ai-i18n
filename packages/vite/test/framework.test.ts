@@ -256,4 +256,19 @@ describe('framework integration', () => {
 
     await expect(fs.access(vueSource)).resolves.toBeUndefined();
   });
+
+  it('never overwrites a user-owned main declaration', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-types-'));
+    tempDirs.push(root);
+    const dts = 'types/custom-i18n.d.ts';
+    const target = path.join(root, dts);
+    const userContent = 'declare const handWrittenType: true;\n';
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, userContent);
+
+    await expect(
+      writeFrameworkTypes(root, 'vanilla', false, dts),
+    ).rejects.toThrow('custom-i18n.d.ts');
+    await expect(fs.readFile(target, 'utf8')).resolves.toBe(userContent);
+  });
 });

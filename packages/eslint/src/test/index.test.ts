@@ -40,6 +40,7 @@ describe('@ai-i18n/eslint config', () => {
     );
     expect(plugin.configs?.recommended).toEqual([
       expect.objectContaining({
+        files: ['**/*.{js,mjs,ts,mts,jsx,tsx}'],
         ignores: ['**/*.{vue,cjs,cts}'],
         rules: {
           'ai-i18n/no-embedded-markup': 'warn',

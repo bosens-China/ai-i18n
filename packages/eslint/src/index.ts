@@ -38,6 +38,7 @@ const plugin: ESLint.Plugin = {
 // 规则集必须由使用者显式引入，不会修改宿主项目的 ESLint 配置。
 plugin.configs!.recommended = [
   {
+    files: ['**/*.{js,mjs,ts,mts,jsx,tsx}'],
     ignores: ['**/*.{vue,cjs,cts}'],
     plugins: { 'ai-i18n': plugin },
     languageOptions: {

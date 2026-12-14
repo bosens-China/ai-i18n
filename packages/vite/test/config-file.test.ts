@@ -150,5 +150,31 @@ it('rejects missing configs, inline options, and a mismatched Vite root', async 
       ...options(path.join(root, 'nested')),
       plugins: [aiI18n({ configFile: '../ai-i18n.config.ts' })],
     }),
-  ).rejects.toThrow(/root/);
+  ).rejects.toThrow(/root.*(?:ai-i18n\.config\.ts|Vite root)/u);
+});
+
+it('reports exact invalid field names/indices while accepting export default {}', async () => {
+  const root = await fixture();
+  const emptyFile = path.join(root, 'empty.config.ts');
+  await fs.writeFile(emptyFile, 'export default {};');
+  const loadedEmpty = await loadAiI18nConfig(emptyFile);
+  expect(loadedEmpty.options.sourceLang).toBe('zh-CN');
+
+  const cases: Array<[string, RegExp]> = [
+    ['export default { sourceLang: 123 };', /sourceLang/],
+    [
+      "export default { locales: [{ value: 'zh-CN', label: '中文' }, { value: 'en-US', label: 42 }] };",
+      /locales\[1\]\.label/,
+    ],
+    [
+      "export default { loading: { prefetch: ['en-US', 99] } };",
+      /loading\.prefetch\[1\]/,
+    ],
+    ['export default { dts: true };', /\bdts\b/],
+  ];
+  for (const [index, [content, pattern]] of cases.entries()) {
+    const file = path.join(root, `invalid-${index}.config.ts`);
+    await fs.writeFile(file, content);
+    await expect(loadAiI18nConfig(file)).rejects.toThrow(pattern);
+  }
 });

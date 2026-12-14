@@ -2,23 +2,13 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import { normalizePath, type Plugin } from 'vite';
 import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
-import { loadAiI18nConfig } from '../config/loader.js';
+import { findAiI18nConfigFile, loadAiI18nConfig } from '../config/loader.js';
 import { aiI18n as createPlugin } from './plugin.js';
 import { aiI18nPluginApi, type AiI18nScanConfig } from './api.js';
 
-// Skill 在加载插件前发现目标应用，双方使用相同的后缀优先级。
-const configNames = ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs'].map(
-  (extension) => `ai-i18n.config.${extension}`,
-);
-
 async function findConfig(root: string) {
-  for (const name of configNames) {
-    const file = path.join(root, name);
-    const stat = await fs.stat(file).catch((error) => {
-      if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
-    });
-    if (stat?.isFile()) return file;
-  }
+  const file = await findAiI18nConfigFile(root);
+  if (file) return file;
   throw new Error(
     diagnosticMessage(
       `[ai-i18n] 在 ${root} 未找到配置文件。请创建 ai-i18n.config.ts。`,
@@ -28,6 +18,11 @@ async function findConfig(root: string) {
 }
 
 export interface AiI18nPluginOptions {
+  /**
+   * 显式指定 `ai-i18n.config.*` 路径（相对于 Vite root）。
+   * Explicit path to `ai-i18n.config.*` (resolved against Vite root).
+   * @default 自动按 ts/mts/cts/js/mjs/cjs 优先级在 Vite root 中查找 / Auto-discovered in Vite root
+   */
   configFile?: string;
 }
 
@@ -59,8 +54,8 @@ export function aiI18n(input: AiI18nPluginOptions = {}): Plugin {
         if ((await fs.realpath(resolved.root)) !== loaded.root)
           throw new Error(
             diagnosticMessage(
-              `[ai-i18n] 配置 root 与 Vite root 不一致：${loaded.root} / ${resolved.root}。`,
-              `[ai-i18n] Config root does not match Vite root: ${loaded.root} / ${resolved.root}.`,
+              `[ai-i18n] 配置 root 与 Vite root 不一致：${loaded.root} / ${resolved.root}。请在 ${loaded.configFile} 中设置 root 指向 Vite root，或将配置文件移动到 Vite root 目录。`,
+              `[ai-i18n] Config root does not match Vite root: ${loaded.root} / ${resolved.root}. Set "root" in ${loaded.configFile} to point to Vite root, or move the config file to Vite root.`,
             ),
           );
         resolved.configFileDependencies.push(

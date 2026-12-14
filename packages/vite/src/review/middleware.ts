@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Connect } from 'vite';
 import type { ReviewService } from '@ai-i18n/core';
+import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import { DuplicateJsonKeyError } from '@ai-i18n/core/internal/files';
 import { assertMutation, assertUpdate, ReviewProblem } from './validation.js';
 
@@ -80,7 +81,10 @@ function reviewOrigin(origin: string | undefined) {
   if (origin === undefined) return;
   if (!/^https?:\/\/[^/?#@\\\s]+\/?$/iu.test(origin) || !URL.canParse(origin))
     throw new TypeError(
-      '[ai-i18n] 审校 origin 必须是 HTTP(S) 来源。 / Review origin must be an HTTP(S) origin.',
+      diagnosticMessage(
+        '[ai-i18n] 审校 origin 必须是 HTTP(S) 来源。',
+        '[ai-i18n] Review origin must be an HTTP(S) origin.',
+      ),
     );
   return new URL(origin).origin;
 }

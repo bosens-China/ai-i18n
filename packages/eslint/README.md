@@ -4,7 +4,7 @@
 切换刷新的 Runtime 用法。规则检查解析到 `virtual:ai-i18n` 的翻译与状态 API，以及 Vue/React 模式下
 `useI18n()` 返回的订阅状态。其他库或局部同名函数不受影响。
 
-正式版选择 `@ai-i18n/eslint-plugin@^2.0.0`。peer 支持 ESLint 9 和 10。
+正式版选择 `@ai-i18n/eslint-plugin@^3.0.0`。peer 支持 ESLint 9 和 10。
 各公开包按 SemVer 独立发版，升级前请查看对应包的 Release Notes；尚无正式版时显式选择 `@alpha`。
 
 官方 preset 与 Vite 源码范围一致，覆盖 `.js`、`.mjs`、`.ts`、`.mts` 以及当前框架支持的

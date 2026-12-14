@@ -4,6 +4,7 @@ import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import { aiI18nPluginApi, type AiI18nPluginApi } from './plugin/api.js';
 import { createRepositoryReviewService } from './review/service.js';
 
+export { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 export {
   createReviewApiMiddleware,
   type ReviewApiOptions,

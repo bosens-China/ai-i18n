@@ -394,3 +394,56 @@ test('omits per-module __activateModule TLA when splitChunk is false', async () 
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
+test('failOnMissingTranslations reports all incomplete locales, truncation count, and target JSON paths', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-missing-all-'));
+  try {
+    const calls = Array.from({ length: 12 }, (_, i) => `t('k${i + 1}')`).join(
+      ', ',
+    );
+    await fs.writeFile(
+      path.join(root, 'index.html'),
+      '<script type="module" src="/main.ts"></script>',
+    );
+    await fs.writeFile(
+      path.join(root, 'main.ts'),
+      `import { t } from 'virtual:ai-i18n'; console.log(${calls});`,
+    );
+    await writeLocale(path.join(root, 'i18n'), 'ja-JP', {
+      k1: 'v1',
+      k2: 'v2',
+      k3: 'v3',
+      k4: 'v4',
+      k5: 'v5',
+      k6: 'v6',
+      k7: 'v7',
+      k8: 'v8',
+      k9: 'v9',
+      k10: 'v10',
+      k11: 'v11',
+    });
+    const runBuild = build({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      resolve: runtimeResolve,
+      plugins: [
+        aiI18n({
+          dts: false,
+          failOnMissingTranslations: true,
+          locales: [
+            { value: 'zh-CN', label: '中文' },
+            { value: 'en-US', label: 'English' },
+            { value: 'ja-JP', label: '日本語' },
+          ],
+        }),
+      ],
+      build: { write: false },
+    });
+    await expect(runBuild).rejects.toThrow(
+      /en-US[\s\S]*i18n\/locales\/en-US\.json[\s\S]*\.\.\. \(\+2 (?:more|条)\)[\s\S]*ja-JP[\s\S]*i18n\/locales\/ja-JP\.json[\s\S]*k12/u,
+    );
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});

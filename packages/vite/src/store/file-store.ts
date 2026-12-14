@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { localePath } from './file-store-paths.js';
 import type { FileStoreOptions } from './file-store-types.js';
@@ -31,7 +32,12 @@ export class FileStore {
     return this.managedLocale(file) !== undefined;
   }
   devWatchTargets(): string[] {
-    return [path.join(this.directory, 'locales')];
+    const localesDir = path.join(this.directory, 'locales');
+    // locales 目录首次启动时可能尚未创建；若上级 i18n 目录已存在则一并监听，便于新建译文即时触发 HMR。
+    if (!fs.existsSync(localesDir) && fs.existsSync(this.directory)) {
+      return [this.directory, localesDir];
+    }
+    return [localesDir];
   }
   watchFiles(): string[] {
     return this.options.locales

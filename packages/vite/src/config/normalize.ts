@@ -143,7 +143,8 @@ function normalizeLoading(
   sourceLang: string,
   defaultLang: string,
 ) {
-  const preload = new Set(loading.preload ?? []);
+  const explicitPreload = new Set(loading.preload ?? []);
+  const preload = new Set(explicitPreload);
   const prefetch = new Set(loading.prefetch ?? []);
   if (defaultLang !== sourceLang) preload.add(defaultLang);
   for (const [kind, values] of [
@@ -168,6 +169,19 @@ function normalizeLoading(
         );
       }
     }
+  }
+  // defaultLang 会被自动预加载，若用户将其放入 prefetch，给出明确说明避免误解。
+  if (
+    defaultLang !== sourceLang &&
+    prefetch.has(defaultLang) &&
+    !explicitPreload.has(defaultLang)
+  ) {
+    throw new Error(
+      diagnosticMessage(
+        `[ai-i18n] defaultLang “${defaultLang}” 会自动加入 preload，不能配置到 loading.prefetch 中。`,
+        `[ai-i18n] defaultLang "${defaultLang}" is preloaded automatically and cannot be placed in loading.prefetch.`,
+      ),
+    );
   }
   for (const locale of preload) {
     if (prefetch.has(locale)) {

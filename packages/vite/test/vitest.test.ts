@@ -1,7 +1,19 @@
-import type { Plugin, ResolvedConfig } from 'vite';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import type { ConfigEnv, Plugin, ResolvedConfig, UserConfig } from 'vite';
 import { parse } from '@vue/compiler-sfc';
-import { expect, test } from 'vitest';
+import { afterEach, expect, test } from 'vitest';
 import { aiI18nVitest } from '../src/vitest';
+
+const tempDirs: string[] = [];
+afterEach(async () => {
+  await Promise.all(
+    tempDirs
+      .splice(0)
+      .map((dir) => fs.rm(dir, { recursive: true, force: true })),
+  );
+});
 
 test('Vitest plugin resolves a React-compatible in-memory runtime', () => {
   const plugin = aiI18nVitest({
@@ -266,6 +278,140 @@ test('Vitest plugin skips definePage submodules but transforms external Vue scri
     '/workspace/src/page.ts?vue&type=script&src=true&lang.ts',
   );
   expect(external?.code).toBe("const messages = ({ save: '保存' })");
+});
+
+test('aiI18nVitest() works with zero arguments and falls back to defaults when no config exists', async () => {
+  const root = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-vitest-empty-')),
+  );
+  tempDirs.push(root);
+  const plugin = aiI18nVitest();
+  await callHook<Promise<void>>(
+    plugin.config,
+    { root } as UserConfig,
+    { command: 'serve', mode: 'test' } as ConfigEnv,
+  );
+  await callHook<Promise<void>>(plugin.configResolved, {
+    root,
+    plugins: [plugin],
+    configFileDependencies: [],
+  } as unknown as ResolvedConfig);
+
+  const id = callHook<string>(plugin.resolveId, 'virtual:ai-i18n');
+  const code = callHook<string>(plugin.load, id);
+  expect(code).toContain('"sourceLang":"zh-CN"');
+  expect(code).toContain('"value":"en-US"');
+  await expect(
+    callHook<Promise<unknown>>(
+      plugin.transform,
+      "t('默认关闭自动导入')",
+      path.join(root, 'src/index.ts'),
+    ),
+  ).resolves.toBeNull();
+});
+
+test('aiI18nVitest() auto-loads ai-i18n.config.ts from Vite root', async () => {
+  const root = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-vitest-auto-')),
+  );
+  tempDirs.push(root);
+  await fs.writeFile(
+    path.join(root, 'ai-i18n.config.ts'),
+    `export default {
+      sourceLang: 'en-US',
+      defaultLang: 'ja-JP',
+      locales: [
+        { value: 'en-US', label: 'English' },
+        { value: 'ja-JP', label: '日本語' },
+      ],
+      framework: 'vue',
+      autoImport: true,
+    };`,
+  );
+
+  const plugin = aiI18nVitest();
+  const configFileDependencies: string[] = [];
+  await callHook<Promise<void>>(
+    plugin.config,
+    { root } as UserConfig,
+    { command: 'serve', mode: 'test' } as ConfigEnv,
+  );
+  await callHook<Promise<void>>(plugin.configResolved, {
+    root,
+    plugins: [plugin],
+    configFileDependencies,
+  } as unknown as ResolvedConfig);
+
+  const id = callHook<string>(plugin.resolveId, 'virtual:ai-i18n');
+  const code = callHook<string>(plugin.load, id);
+  expect(code).toContain('"sourceLang":"en-US"');
+  expect(code).toContain('"defaultLang":"ja-JP"');
+  expect(code).toContain("from '@ai-i18n/vite/vue'");
+  expect(configFileDependencies).toHaveLength(1);
+
+  const transformed = await callHook<
+    Promise<{ code: string; map: unknown } | null>
+  >(plugin.transform, "t('Hello')", path.join(root, 'src/hello.ts'));
+  expect(transformed?.code).toContain('import { t } from "virtual:ai-i18n";');
+});
+
+test('aiI18nVitest({ configFile }) loads explicit config and throws if missing, with inline overrides', async () => {
+  const root = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-vitest-override-')),
+  );
+  tempDirs.push(root);
+  await fs.writeFile(
+    path.join(root, 'custom.i18n.ts'),
+    `export default {
+      sourceLang: 'en-US',
+      defaultLang: 'en-US',
+      locales: [
+        { value: 'en-US', label: 'English' },
+        { value: 'fr-FR', label: 'Français' },
+      ],
+      framework: 'vue',
+      autoImport: true,
+    };`,
+  );
+
+  const missingPlugin = aiI18nVitest({ configFile: 'does-not-exist.ts' });
+  await expect(
+    callHook<Promise<void>>(
+      missingPlugin.config,
+      { root } as UserConfig,
+      { command: 'serve', mode: 'test' } as ConfigEnv,
+    ),
+  ).rejects.toThrow(/does-not-exist\.ts/);
+
+  const plugin = aiI18nVitest({
+    configFile: './custom.i18n.ts',
+    defaultLang: 'fr-FR',
+    framework: 'react',
+    autoImport: false,
+  });
+  await callHook<Promise<void>>(
+    plugin.config,
+    { root } as UserConfig,
+    { command: 'serve', mode: 'test' } as ConfigEnv,
+  );
+  await callHook<Promise<void>>(plugin.configResolved, {
+    root,
+    plugins: [plugin],
+    configFileDependencies: [],
+  } as unknown as ResolvedConfig);
+
+  const id = callHook<string>(plugin.resolveId, 'virtual:ai-i18n');
+  const code = callHook<string>(plugin.load, id);
+  expect(code).toContain('"sourceLang":"en-US"');
+  expect(code).toContain('"defaultLang":"fr-FR"');
+  expect(code).toContain("from '@ai-i18n/vite/react'");
+  await expect(
+    callHook<Promise<unknown>>(
+      plugin.transform,
+      "t('Inline disabled')",
+      path.join(root, 'src/inline.ts'),
+    ),
+  ).resolves.toBeNull();
 });
 
 function callHook<T>(hook: Plugin[keyof Plugin], ...args: unknown[]): T {

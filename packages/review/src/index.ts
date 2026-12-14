@@ -3,14 +3,32 @@ import type { Plugin } from 'vite';
 import sirv from 'sirv';
 import {
   createReviewApiMiddleware,
+  diagnosticMessage,
   resolveAiI18nReviewService,
 } from '@ai-i18n/vite/review-protocol';
 
+/**
+ * `aiI18nReview()` 审校插件选项。
+ * Options for the `aiI18nReview()` Vite dev server plugin.
+ */
 export interface AiI18nReviewOptions {
-  /** 独立审校页面的同源路径，默认 /__ai-i18n/。 */
+  /**
+   * 独立审校页面的非根同源 URL 路径。
+   * Non-root same-origin URL path hosting the standalone translation review UI.
+   * @default '/__ai-i18n/'
+   */
   base?: string;
-  /** TLS 卸载或反向代理后的外部 HTTP(S) Origin。 */
+  /**
+   * TLS 卸载或反向代理后对外暴露的 HTTP(S) Origin，用于同源校验与终端提示地址拼接。
+   * External HTTP(S) origin behind TLS termination or a reverse proxy, used for same-origin checks and printed URLs.
+   * @default undefined
+   */
   origin?: string;
+  /**
+   * 是否在开发服务器启动后于终端打印审校页面地址；设为 `false` 仅隐藏提示，不关闭服务。
+   * Whether to print the review UI URL in the terminal on dev server startup; setting `false` only hides the log.
+   * @default true
+   */
   printUrl?: boolean;
 }
 
@@ -24,7 +42,10 @@ export function aiI18nReview(options: AiI18nReviewOptions = {}): Plugin {
     new URL(path, 'http://localhost').pathname !== path
   )
     throw new TypeError(
-      '[ai-i18n] 审校 base 必须是非根的同源 URL 路径。 / Review base must be a non-root same-origin URL path.',
+      diagnosticMessage(
+        '[ai-i18n] 审校 base 必须是非根的同源 URL 路径。',
+        '[ai-i18n] Review base must be a non-root same-origin URL path.',
+      ),
     );
   const base = `${path}/`;
   return {
@@ -66,10 +87,15 @@ export function aiI18nReview(options: AiI18nReviewOptions = {}): Plugin {
               options.origin ??
               server.resolvedUrls?.local[0] ??
               server.resolvedUrls?.network[0];
-            if (address)
+            if (address) {
+              const reviewUrl = new URL(base, address).href;
               server.config.logger.info(
-                `[ai-i18n] 翻译审校 / Translation review: ${new URL(base, address).href}`,
+                diagnosticMessage(
+                  `[ai-i18n] 翻译审校：${reviewUrl}`,
+                  `[ai-i18n] Translation review: ${reviewUrl}`,
+                ),
               );
+            }
           });
         });
     },

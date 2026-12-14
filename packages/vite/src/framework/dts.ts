@@ -61,26 +61,16 @@ export async function writeFrameworkTypes(
   if (vueTemplateAutoImport) {
     // 主声明必须保持 ambient script；Vue module augmentation 放到独立模块文件，
     // 否则会覆盖 vue 原有导出，导致 ref、defineComponent 等类型消失。
-    await writeOwnedGeneratedTypeFile(vueFilename, vueTemplateTypes());
+    await writeOwnedGeneratedTypeFile(vueFilename, vueTemplateTypes(), 'vue');
   }
-  await writeTypeFile(filename, content);
+  await writeOwnedGeneratedTypeFile(filename, content, 'main');
   if (!vueTemplateAutoImport) await removeGeneratedTypeFile(vueFilename);
-}
-
-async function writeTypeFile(filename: string, content: string): Promise<void> {
-  await fs.mkdir(path.dirname(filename), { recursive: true });
-  let current: string | undefined;
-  try {
-    current = await fs.readFile(filename, 'utf8');
-  } catch {
-    // 首次运行时声明文件尚不存在。
-  }
-  if (current !== content) await fs.writeFile(filename, content);
 }
 
 async function writeOwnedGeneratedTypeFile(
   filename: string,
   content: string,
+  kind: 'main' | 'vue',
 ): Promise<void> {
   let current: string;
   try {
@@ -94,15 +84,19 @@ async function writeOwnedGeneratedTypeFile(
     } catch (writeError) {
       if (!hasFileSystemErrorCode(writeError, 'EEXIST')) throw writeError;
       // 创建前若出现并发写入，重新校验文件所有权，不能直接覆盖。
-      return writeOwnedGeneratedTypeFile(filename, content);
+      return writeOwnedGeneratedTypeFile(filename, content, kind);
     }
   }
+  // 内容完全一致时跳过写盘，避免 dev 模式下反复触发文件监听。
   if (current === content) return;
   if (!current.includes(GENERATED_TYPE_MARKER)) {
+    const labelZh = kind === 'vue' ? 'Vue template 类型声明' : '类型声明';
+    const labelEn =
+      kind === 'vue' ? 'Vue template declaration' : 'type declaration';
     throw new Error(
       diagnosticMessage(
-        `[ai-i18n] 无法生成 Vue template 类型声明 ${filename}：同名文件已存在且不属于 @ai-i18n/vite。请移动或删除该文件，或修改 dts 路径。`,
-        `[ai-i18n] Cannot generate the Vue template declaration ${filename}: a file with that name already exists and is not owned by @ai-i18n/vite. Move or remove it, or configure another dts path.`,
+        `[ai-i18n] 无法生成${labelZh} ${filename}：同名文件已存在且不属于 @ai-i18n/vite。请移动或删除该文件，或修改 dts 路径。`,
+        `[ai-i18n] Cannot generate the ${labelEn} ${filename}: a file with that name already exists and is not owned by @ai-i18n/vite. Move or remove it, or configure another dts path.`,
       ),
     );
   }

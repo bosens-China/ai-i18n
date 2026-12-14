@@ -35,3 +35,17 @@ it('provides default languages, persistence and loading hints', () => {
     normalizeOptions({ defaultLang: 'en-US', loading: {} }).loading?.preload,
   ).toEqual(['en-US']);
 });
+
+it('explains that defaultLang is automatically preloaded when placed in loading.prefetch', () => {
+  expect(() =>
+    normalizeOptions({
+      sourceLang: 'zh-CN',
+      defaultLang: 'en-US',
+      locales: [
+        { value: 'zh-CN', label: '中文' },
+        { value: 'en-US', label: 'English' },
+      ],
+      loading: { prefetch: ['en-US'] },
+    }),
+  ).toThrow(/defaultLang.*preload.*loading\.prefetch/u);
+});

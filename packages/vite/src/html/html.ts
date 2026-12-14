@@ -23,7 +23,16 @@ const DEFAULT_ATTRIBUTES = [
 ] as const;
 export { htmlBridgeCode } from './bridge.js';
 
+/**
+ * HTML 模板 `t()` 提取器选项。
+ * Options for extracting `t()` calls from HTML files.
+ */
 export interface HtmlExtractorOptions {
+  /**
+   * 允许提取 `t()` 调用的小写 HTML 属性名列表（除文本节点外）。
+   * Lowercase HTML attribute names inspected for `t()` calls in addition to text nodes.
+   * @default ['alt', 'aria-label', 'placeholder', 'title']
+   */
   attributes?: readonly string[];
 }
 

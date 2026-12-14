@@ -1,4 +1,5 @@
-import type { Plugin } from 'vite';
+import path from 'node:path';
+import { normalizePath, type ConfigEnv, type Plugin } from 'vite';
 import {
   extractFrameworkSource,
   frameworkAutoImports,
@@ -6,6 +7,7 @@ import {
   SOURCE_RE,
   type AiI18nFramework,
 } from './framework/framework.js';
+import { findAiI18nConfigFile, loadAiI18nConfig } from './config/loader.js';
 import type { AiI18nOptions } from './config/options.js';
 import { normalizeOptions } from './config/normalize.js';
 import { shouldIgnoreSource } from './transform/source-utils.js';
@@ -24,7 +26,7 @@ import {
 
 const TEST_RUNTIME_ID = '\0virtual:ai-i18n:vitest';
 
-export type AiI18nVitestOptions = Pick<
+type VitestRuntimeConfig = Pick<
   AiI18nOptions,
   | 'sourceLang'
   | 'defaultLang'
@@ -34,27 +36,93 @@ export type AiI18nVitestOptions = Pick<
   | 'autoImport'
 >;
 
-export function aiI18nVitest(options: AiI18nVitestOptions): Plugin {
-  const normalized = normalizeOptions(options);
-  let framework: AiI18nFramework = options.framework ?? 'vanilla';
+export interface AiI18nVitestOptions extends VitestRuntimeConfig {
+  /**
+   * 显式指定 `ai-i18n.config.*` 路径（相对于 Vite root）；省略时自动发现，未找到则回退默认配置。
+   * Explicit path to `ai-i18n.config.*` (resolved against Vite root); auto-discovered when omitted, falling back to defaults if absent.
+   */
+  configFile?: string;
+}
+
+function pickVitestOptions(
+  source: Partial<AiI18nOptions>,
+): VitestRuntimeConfig {
+  const picked: VitestRuntimeConfig = {};
+  if (source.sourceLang !== undefined) picked.sourceLang = source.sourceLang;
+  if (source.defaultLang !== undefined) picked.defaultLang = source.defaultLang;
+  if (source.locales !== undefined) picked.locales = source.locales;
+  if (source.framework !== undefined) picked.framework = source.framework;
+  if (source.persist !== undefined) picked.persist = source.persist;
+  if (source.autoImport !== undefined) picked.autoImport = source.autoImport;
+  return picked;
+}
+
+export function aiI18nVitest(options: AiI18nVitestOptions = {}): Plugin {
+  const inlineOverrides = pickVitestOptions(options);
+  let effectiveOptions: VitestRuntimeConfig = { ...inlineOverrides };
+  let normalized: NormalizedAiI18nOptions | undefined;
+  let framework: AiI18nFramework = effectiveOptions.framework ?? 'vanilla';
+  let loadedDependencies: string[] = [];
+  let configLoaded = false;
+
+  // 若显式传入 configFile 则必须存在；否则按默认优先级自动发现，找不到时静默回退默认配置。
+  async function loadExternalConfig(root: string, env: ConfigEnv) {
+    const selected =
+      options.configFile !== undefined
+        ? path.resolve(root, options.configFile)
+        : await findAiI18nConfigFile(root);
+    if (!selected) {
+      effectiveOptions = { ...inlineOverrides };
+      loadedDependencies = [];
+    } else {
+      const loaded = await loadAiI18nConfig(selected, env);
+      effectiveOptions = {
+        ...pickVitestOptions(loaded.options),
+        ...inlineOverrides,
+      };
+      loadedDependencies = loaded.dependencies;
+    }
+    normalized = normalizeOptions(effectiveOptions);
+    framework = effectiveOptions.framework ?? framework;
+    configLoaded = true;
+  }
 
   return {
     name: 'ai-i18n:vitest',
     enforce: 'pre',
-    configResolved(config) {
-      framework = resolveFramework(config.plugins, options.framework);
+    async config(userConfig, env) {
+      const root = path.resolve(userConfig.root ?? process.cwd());
+      await loadExternalConfig(root, env);
+    },
+    async configResolved(config) {
+      if (!configLoaded && (config.root || options.configFile !== undefined)) {
+        const root = path.resolve(config.root ?? process.cwd());
+        await loadExternalConfig(root, {
+          command: config.command ?? 'serve',
+          mode: config.mode ?? 'test',
+        });
+      }
+      if (loadedDependencies.length && config.configFileDependencies) {
+        config.configFileDependencies.push(
+          ...loadedDependencies.map(normalizePath),
+        );
+      }
+      normalized ??= normalizeOptions(effectiveOptions);
+      framework = resolveFramework(config.plugins, effectiveOptions.framework);
     },
     resolveId(id) {
       if (id === AI_I18N_VIRTUAL_MODULE_ID) return TEST_RUNTIME_ID;
     },
     load(id) {
       if (id !== TEST_RUNTIME_ID) return;
+      normalized ??= normalizeOptions(effectiveOptions);
       return vitestRuntimeCode(normalized, framework);
     },
     async transform(code, id) {
       if (!SOURCE_RE.test(id) || shouldIgnoreSource(id)) return null;
       const extraction = await extractFrameworkSource(code, id, framework);
       if (extraction === null) return null;
+      const autoImport = effectiveOptions.autoImport ?? false;
       const module = analyzeModule(
         extraction?.analysisCode ?? code,
         id.split('?')[0] ?? id,
@@ -74,19 +142,17 @@ export function aiI18nVitest(options: AiI18nVitestOptions): Plugin {
               undefined,
               extraction.autoImportLang,
             );
-      const unbound = options.autoImport
+      const unbound = autoImport
         ? new Set(findUnboundReferences(autoImportModule, new Set(supported)))
         : new Set<string>();
-      const autoImports = options.autoImport
+      const autoImports = autoImport
         ? supported.filter((name) => unbound.has(name))
         : [];
       const templateImports = [
         ...(extraction?.templateImports ?? []),
-        ...(options.autoImport
-          ? (extraction?.templateAutoImportCandidates ?? [])
-          : []),
+        ...(autoImport ? (extraction?.templateAutoImportCandidates ?? []) : []),
       ];
-      if (!options.autoImport && !templateImports.length) {
+      if (!autoImport && !templateImports.length) {
         return transformDefineI18nMessages(code, id, calls);
       }
       if (!autoImports.length && !templateImports.length && !calls.length) {

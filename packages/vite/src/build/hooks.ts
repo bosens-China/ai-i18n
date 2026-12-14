@@ -1,8 +1,10 @@
-import type { Plugin, ResolvedConfig } from 'vite';
+import path from 'node:path';
+import { normalizePath, type Plugin, type ResolvedConfig } from 'vite';
 import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import { createBuildWatchState } from './watch.js';
 import { buildTiming } from './timing.js';
 import type { FileStore } from '../store/file-store.js';
+import { localePath } from '../store/file-store-paths.js';
 import { SOURCE_RE } from '../framework/framework.js';
 import { injectBuiltLocaleHints } from '../locale/loading.js';
 import type {
@@ -78,23 +80,60 @@ export function createPluginBuildHooks(options: BuildDependencies) {
           merged,
           options.transformLocale,
         );
+        const incompleteLocales: Array<{
+          locale: string;
+          missingCount: number;
+          keys: string[];
+          file: string;
+        }> = [];
         for (const coverage of summarizeRepository(prepared).locales) {
           total += coverage.translated + coverage.missing;
           translated += coverage.translated;
           if (coverage.missing && options.failOnMissingTranslations) {
             const values = prepared.translations.get(coverage.locale)!;
-            const missing = prepared.catalog.messages
+            const keys = prepared.catalog.messages
               .filter((m) => !Object.hasOwn(values, m.key))
-              .slice(0, 10)
-              .map((m) => m.key)
-              .join(', ');
-            throw new Error(
-              diagnosticMessage(
-                `[ai-i18n] 语言“${coverage.locale}”缺少 ${coverage.missing} 条译文：${missing}。`,
-                `[ai-i18n] Locale "${coverage.locale}" is missing ${coverage.missing} translations: ${missing}.`,
-              ),
+              .map((m) => m.key);
+            const targetPath = localePath(
+              options.store().directory,
+              coverage.locale,
             );
+            const relative = path.relative(config.root, targetPath);
+            const file = normalizePath(
+              relative && !relative.startsWith('..') ? relative : targetPath,
+            );
+            incompleteLocales.push({
+              locale: coverage.locale,
+              missingCount: coverage.missing,
+              keys,
+              file,
+            });
           }
+        }
+        // 汇总全部缺译语言后一次抛出，避免多语言项目逐个语言重复构建排查。
+        if (incompleteLocales.length) {
+          const linesZh = incompleteLocales.map(
+            ({ locale, missingCount, keys, file }) => {
+              const preview = keys.slice(0, 10).join(', ');
+              const extra = keys.length - 10;
+              const suffix = extra > 0 ? ` ... (+${extra} 条)` : '';
+              return `- ${locale}（缺少 ${missingCount} 条，请补齐 ${file}）：${preview}${suffix}`;
+            },
+          );
+          const linesEn = incompleteLocales.map(
+            ({ locale, missingCount, keys, file }) => {
+              const preview = keys.slice(0, 10).join(', ');
+              const extra = keys.length - 10;
+              const suffix = extra > 0 ? ` ... (+${extra} more)` : '';
+              return `- ${locale} (missing ${missingCount}, fill in ${file}): ${preview}${suffix}`;
+            },
+          );
+          throw new Error(
+            diagnosticMessage(
+              `[ai-i18n] 共有 ${incompleteLocales.length} 个目标语言缺少译文：\n${linesZh.join('\n')}`,
+              `[ai-i18n] Missing translations in ${incompleteLocales.length} target locale(s):\n${linesEn.join('\n')}`,
+            ),
+          );
         }
         timing.stage('合并译文', 'Translation merge');
         const groups = buildFileGroups(config.root, this.getModuleIds(), (id) =>

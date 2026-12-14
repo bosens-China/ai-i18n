@@ -1,81 +1,44 @@
-# ai-i18n 演示
+# ai-i18n 示例
 
-Vanilla、Vue 和 React 示例使用统一的 UnoCSS 轻量博客界面，分别演示各框架的集成方式，并适配桌面和移动设备。
+Vanilla、Vue 和 React 三个示例使用统一的 UnoCSS 轻量博客界面，分别演示各框架与 `@ai-i18n/vite`、`@ai-i18n/review` 和 `@ai-i18n/eslint-plugin` 的集成方式。
 
-首页主按钮使用 `t('文案', { comment: '首页主按钮' })`，对应独立的全局译文 key；精选文章的展开按钮使用 `{ scope: 'file' }`，先查文件译文，缺失时使用同文案的全局译文。示例的文件译文保存在 `i18n/locales/files/*.manual.json`，构建会为它生成按需资源包。
+## 示例配置总览
 
-## Review 开关示例
+| 示例    | 开发端口 | 框架模式  | `autoImport` | `defaultLang` | 语言列表                  | `aiI18nReview` 配置      |
+| ------- | -------- | --------- | ------------ | ------------- | ------------------------- | ------------------------ |
+| Vanilla | `51881`  | `vanilla` | `false`      | `zh-CN`       | `zh-CN`、`en-US`          | 默认（`printUrl: true`） |
+| Vue     | `51882`  | `vue`     | `false`      | `en-US`       | `zh-CN`、`en-US`、`ja-JP` | `{ printUrl: false }`    |
+| React   | `51883`  | `react`   | `true`       | `zh-CN`       | `zh-CN`、`en-US`          | `{ printUrl: false }`    |
 
-三个示例均开启 `failOnMissingTranslations: true`；运行 `pnpm examples:build` 时，任一目标语言
-仍有缺译就会使对应示例构建失败。
+## 语境注解、译文分层与构建产物
 
-三个示例分别演示 `aiI18nReview()` 的终端 URL 提示与页面入口开关：
+- 首页主按钮与精选文章入口使用 `{ comment }` 区分同文异义文案（如 `t('开始阅读', { comment: '首页主按钮' })`、`t('阅读全文', { comment: '精选文章' })`），生成独立的 `文案#语境` key。
+- 译文保存在各自示例的 `i18n/locales/<locale>.json`（基础层）与 `i18n/locales/<locale>.manual.json`（人工校准层，优先级最高）。
+- 三个示例均在 `ai-i18n.config.ts` 中启用 `failOnMissingTranslations: true`；运行 `pnpm examples:build` 时，任一目标语言有缺译都会中断构建并汇总报告全部缺译语言及对应 JSON 路径。
+- 生产构建会在 `dist/locales/<locale>/<chunk>.<hash>.json` 输出带内容哈希的按需语言包。
 
-| 示例    | `printUrl` | `launcher` | 预期行为                                             |
-| ------- | ---------- | ---------- | ---------------------------------------------------- |
-| Vanilla | `true`     | `false`    | 终端打印 Review 地址，业务页面不显示入口             |
-| Vue     | `false`    | `true`     | 终端不打印 Review 地址，业务页面右下角显示可点击入口 |
-| React   | `false`    | `false`    | 两种提示都关闭，但 Review 服务仍然可用               |
+## Review 页面开关
 
-只要注册了 `aiI18nReview()`，开关只影响如何提示入口，不会关闭独立 Review 页面和 API。启动示例后可以直接访问：
+`aiI18nReview()` 仅在开发服务器生效，`printUrl` 只控制是否在终端打印审校地址，不会关闭审校页面或 API：
 
-- Vanilla：<http://localhost:51881/__ai-i18n/>
-- Vue：<http://localhost:51882/__ai-i18n/>
-- React：<http://localhost:51883/__ai-i18n/>
+- Vanilla：<http://localhost:51881/__ai-i18n/>（终端打印地址）
+- Vue：<http://localhost:51882/__ai-i18n/>（关闭终端打印，服务仍可直接访问）
+- React：<http://localhost:51883/__ai-i18n/>（关闭终端打印，服务仍可直接访问）
 
-如果要彻底关闭 Review 服务，请从 Vite `plugins` 中移除 `aiI18nReview()`。
+如需彻底关闭 Review 服务，从对应 `vite.config.ts` 的 `plugins` 中移除 `aiI18nReview()` 即可。
 
-## 性能报告与插件对比
+## 运行与调试
 
-React、Vue、Vanilla 三个演示在普通 Dev / Build 中均开启 `diagnostics.performance`。
-终端显示阶段汇总，详细报告位于各自的 `logs/performance/`；已由仓库 Git 忽略规则覆盖。
-只想使用演示而不采集时，在对应 Vite 配置中将 `diagnostics.performance` 改为 `false`。
-
-从仓库根目录直接启动观测或运行对照（两者都会先构建当前插件）：
+从仓库根目录运行：
 
 ```sh
-pnpm examples:perf
-pnpm perf:examples --runs=5
+pnpm examples:dev      # 先构建工作区包，再并行启动三个开发服务器
+pnpm examples:build    # 构建工作区包并验证三个示例的生产构建与缺译门禁
+pnpm examples:preview  # 预览已构建的三个示例
 ```
 
-`examples:perf` 启动三套可正常使用的演示；打开页面才会触发源码转换。
-单个演示也提供 `dev:perf` 脚本，使用前先从根目录构建当前包。
+如需查看插件各阶段耗时与内部调试日志，启动时设置环境变量 `DEBUG=ai-i18n`：
 
-对照支持 3–30 轮，默认 5 轮。脚本依次测量 Vanilla、React、Vue，每组预热一次，再交替执行：
-
-| 组别    | ai-i18n | 性能采集 |
-| ------- | ------- | -------- |
-| off     | 关闭    | 关闭     |
-| on      | 开启    | 关闭     |
-| profile | 开启    | 开启     |
-
-每个样本启动独立 Node 进程，在演示的临时副本中保留人工译文输入；
-项目生成资源和 Vite 缓存从空目录开始。操作系统文件缓存经过预热，因此这不是磁盘完全冷启动。
-临时副本正常结束会自动删除，真实演示的源码与译文不会被测量脚本修改。
-三组保留相同配置模块的静态依赖导入，仅改变插件注册与采集开关；因此不衡量卸载 ai-i18n 包所节省的模块导入时间。
-三组统一关闭 Review、依赖预构建、自动预转换及文件监听；Dev 不调用翻译适配器。
-Vue / React 的框架插件和其他已有转换插件继续保留。
-
-| 指标                     | 测量范围                                                                                             |
-| ------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `startupMs`              | 从调用 Vite `createServer()` 到 `listen()` 完成，包含配置加载；不包含 Node / Vite 模块导入和复制夹具 |
-| `firstTransformMs`       | HTML 转换加上 src 中全部受测源码/CSS 的首次顺序转换，包含首次请求等待插件就绪                        |
-| `cachedTransformMs`      | 同一批源码的重复请求，主要反映 Vite 转换缓存                                                         |
-| `invalidatedTransformMs` | 显式使 Vite 模块缓存失效后再次转换相同源码，观察插件分析缓存复用                                     |
-
-报告聚焦配置、初始化与转换。Dev 不写提取索引或翻译资源。
-转换阶段另外按分析缓存是否命中分组，避免混淆首次与重复转换。
-
-模块转换通过 `transformRequest` 直接调用，不包含 HTTP、依赖执行、浏览器渲染或语言切换。
-这些演示本身依赖 `virtual:ai-i18n`，off 组仅提供解析占位模块让服务端转换成立；它不是
-可运行的浏览器 Runtime。脚本内部的 `AI_I18N_BENCHMARK` 与 `benchmark-*` 模式组合仅供测量使用，不用于浏览器验收。
-
-结果保存到根目录 `logs/performance-comparison/<时间>/`：
-
-- `comparison.md`：各指标三组中位数、插件内部阶段分布，以及 `on - off` 和 `profile - on` 的绝对差值。
-- `comparison.json`：环境、测量口径和原始样本，便于之后比较版本。
-- `*.profile.json`：对应 profile 样本的插件阶段明细。
-
-差值允许为负，不把系统抖动伪装成零或性能优化。先检查原始样本和机器负载，再判断持续退化。
-不同框架的示例规模、语言数和配置不同，只比较每个示例自己的三组结果。
-本脚本不自动设置 CI 性能失败阈值。普通演示包含 Review 和预构建，启动时间可能与该隔离基准不同。
+```sh
+DEBUG=ai-i18n pnpm --filter @ai-i18n/example-vue build
+```

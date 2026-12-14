@@ -29,18 +29,22 @@ export function initializeProject(
     locales: normalized.locales,
     ...(options.directory ? { directory: options.directory } : {}),
   });
+  const writeTypes = () =>
+    writeFrameworkTypes(
+      config.root,
+      framework,
+      options.autoImport ?? false,
+      options.dts,
+    );
+  // build 与 dev（非 scanMode）均生成声明文件，确保首次启动即可获得完整 IDE 与类型提示。
   const ready =
     config.command === 'build'
-      ? writeFrameworkTypes(
-          config.root,
-          framework,
-          options.autoImport ?? false,
-          options.dts,
-        )
+      ? writeTypes()
       : api.scanMode
         ? Promise.resolve()
-        : Promise.all(
-            normalized.locales
+        : Promise.all([
+            writeTypes(),
+            ...normalized.locales
               .filter((l) => l.value !== normalized.sourceLang)
               .map(async ({ value }) =>
                 state.setRepositoryLocale(
@@ -48,7 +52,7 @@ export function initializeProject(
                   await store.loadGeneratedLocale(value),
                 ),
               ),
-          );
+          ]);
   // 某些调用方只解析配置；保留 rejection 给后续 hook，同时避免未观察的异步错误。
   void ready.catch(() => undefined);
   return { state, store, ready, framework };
