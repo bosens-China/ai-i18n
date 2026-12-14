@@ -352,3 +352,248 @@ test('removes obsolete keys without requiring an existing ExtractionIndex cache 
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
+test('list --unused reports inactive base/manual keys, respects filters, and rejects --missing --unused', async () => {
+  const root = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-cli-unused-')),
+  );
+  try {
+    await installPlugin(root);
+    const config = path.join(root, 'settings.mjs');
+    await fs.writeFile(
+      config,
+      `export default {
+        locales: [
+          { value: 'zh-CN', label: '中文' },
+          { value: 'en-US', label: 'English' },
+          { value: 'ja-JP', label: '日本語' },
+        ],
+      };`,
+    );
+    const index = new ExtractionIndex(root);
+    await fs.mkdir(path.dirname(index.filename), { recursive: true });
+    await fs.writeFile(
+      index.filename,
+      JSON.stringify({ active: ['main.ts:1:1'] }),
+    );
+    const localesDir = path.join(root, 'i18n/locales');
+    await fs.mkdir(localesDir, { recursive: true });
+    const enBase = path.join(localesDir, 'en-US.json');
+    const enManual = path.join(localesDir, 'en-US.manual.json');
+    const jaBase = path.join(localesDir, 'ja-JP.json');
+    await fs.writeFile(
+      enBase,
+      JSON.stringify({
+        active: 'Active',
+        unusedBase: 'Old Base',
+        unusedBoth: 'Old Both Base',
+      }),
+    );
+    await fs.writeFile(
+      enManual,
+      JSON.stringify({
+        unusedManual: 'Old Manual',
+        unusedBoth: 'Old Both Manual',
+      }),
+    );
+    await fs.writeFile(jaBase, JSON.stringify({ unusedJa: '古い' }));
+
+    expect(
+      await runCli(root, config, ['list', '--missing', '--unused']),
+    ).toEqual({
+      ok: false,
+      command: 'list',
+      error: expect.stringMatching(
+        /--missing 与 --unused.*--missing and --unused/,
+      ),
+    });
+
+    const allUnused = await runCli(root, config, ['list', '--unused']);
+    expect(allUnused).toEqual({
+      ok: true,
+      command: 'list',
+      data: {
+        entries: [
+          {
+            locale: 'en-US',
+            key: 'unusedBase',
+            source: 'unusedBase',
+            locations: [],
+            layer: 'base',
+            layers: ['base'],
+            value: 'Old Base',
+          },
+          {
+            locale: 'en-US',
+            key: 'unusedBoth',
+            source: 'unusedBoth',
+            locations: [],
+            layer: 'manual',
+            layers: ['base', 'manual'],
+            value: 'Old Both Manual',
+          },
+          {
+            locale: 'en-US',
+            key: 'unusedManual',
+            source: 'unusedManual',
+            locations: [],
+            layer: 'manual',
+            layers: ['manual'],
+            value: 'Old Manual',
+          },
+          {
+            locale: 'ja-JP',
+            key: 'unusedJa',
+            source: 'unusedJa',
+            locations: [],
+            layer: 'base',
+            layers: ['base'],
+            value: '古い',
+          },
+        ],
+      },
+    });
+
+    expect(
+      await runCli(root, config, [
+        'list',
+        '--unused',
+        '--locale',
+        'en-US',
+        '--search',
+        'Both',
+      ]),
+    ).toMatchObject({
+      ok: true,
+      data: {
+        entries: [
+          {
+            locale: 'en-US',
+            key: 'unusedBoth',
+            layer: 'manual',
+            layers: ['base', 'manual'],
+          },
+        ],
+      },
+    });
+
+    // 只读审计不得自动删除任何译文文件里的键。
+    expect(JSON.parse(await fs.readFile(enBase, 'utf8'))).toHaveProperty(
+      'unusedBase',
+    );
+    expect(JSON.parse(await fs.readFile(enManual, 'utf8'))).toHaveProperty(
+      'unusedManual',
+    );
+
+    // 未单独翻译的带 comment 活跃键依赖全局译文兜底，不应把该全局键报告为 unused。
+    await fs.writeFile(
+      index.filename,
+      JSON.stringify({ '提交#表单': ['main.ts:1:1'] }),
+    );
+    await fs.writeFile(enBase, JSON.stringify({ 提交: 'Submit' }));
+    await fs.writeFile(enManual, JSON.stringify({}));
+    expect(
+      await runCli(root, config, ['list', '--unused', '--locale', 'en-US']),
+    ).toEqual({
+      ok: true,
+      command: 'list',
+      data: { entries: [] },
+    });
+
+    // 当带 comment 键已拥有独立译文时，不再被引用到的全局键可作为 unused 报告。
+    await fs.writeFile(
+      enBase,
+      JSON.stringify({ 提交: 'Submit', '提交#表单': 'Submit Form' }),
+    );
+    expect(
+      await runCli(root, config, ['list', '--unused', '--locale', 'en-US']),
+    ).toMatchObject({
+      ok: true,
+      data: {
+        entries: [{ key: '提交', layer: 'base', layers: ['base'] }],
+      },
+    });
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test('scan and check emit a bilingual .gitignore warning only when i18n/locales is gitignored', async () => {
+  const root = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-cli-gitignore-')),
+  );
+  try {
+    await installPlugin(root);
+    await exec('git', ['init'], { cwd: root });
+    const config = path.join(root, 'settings.mjs');
+    await fs.writeFile(config, 'export default {autoImport:true,dts:false};');
+    await fs.writeFile(
+      path.join(root, 'vite.config.mjs'),
+      `import { aiI18n } from ${JSON.stringify(plugin)};
+       export default {
+         input: { app: 'app.html' },
+         plugins: [aiI18n({ configFile: 'settings.mjs' })],
+       };`,
+    );
+    await fs.writeFile(
+      path.join(root, 'app.html'),
+      '<script type="module" src="/main.ts"></script>',
+    );
+    await fs.writeFile(path.join(root, 'main.ts'), "console.log(t('保存'));");
+    await fs.mkdir(path.join(root, 'i18n/locales'), { recursive: true });
+    await fs.writeFile(
+      path.join(root, 'i18n/locales/en-US.json'),
+      JSON.stringify({ 保存: 'Save' }),
+    );
+
+    await fs.writeFile(path.join(root, '.gitignore'), 'node_modules/\ndist/\n');
+    const cleanScan = await runCli(root, config, ['scan', '--no-adapter']);
+    expect(cleanScan.ok).toBe(true);
+    expect(cleanScan.data.warnings).toBeUndefined();
+    const cleanCheck = await runCli(root, config, ['check']);
+    expect(cleanCheck).toEqual({
+      ok: true,
+      command: 'check',
+      data: { issues: [] },
+    });
+
+    await fs.writeFile(
+      path.join(root, '.gitignore'),
+      'node_modules/\ni18n/locales/\n',
+    );
+    const ignoredScan = await runCli(root, config, ['scan', '--no-adapter']);
+    expect(ignoredScan.ok).toBe(true);
+    expect(ignoredScan.data.warnings).toEqual([
+      expect.stringMatching(/\.gitignore.*source-of-truth/s),
+    ]);
+    const ignoredCheck = await runCli(root, config, ['check']);
+    expect(ignoredCheck).toEqual({
+      ok: true,
+      command: 'check',
+      data: {
+        issues: [],
+        warnings: [expect.stringMatching(/i18n\/locales.*source-of-truth/s)],
+      },
+    });
+
+    const human = await exec(
+      process.execPath,
+      [cliScript, 'check', '--config', config],
+      { cwd: root },
+    );
+    expect(human.stderr).toContain('.gitignore');
+    expect(JSON.parse(human.stdout).data.warnings).toHaveLength(1);
+
+    // 即使译文文件已被 git add -f 跟踪，只要 .gitignore 仍忽略该目录，--no-index 仍能告警。
+    await exec('git', ['add', '-f', 'i18n/locales/en-US.json'], { cwd: root });
+    expect(await runCli(root, config, ['check'])).toMatchObject({
+      ok: true,
+      data: {
+        issues: [],
+        warnings: [expect.stringContaining('.gitignore')],
+      },
+    });
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+}, 30_000);

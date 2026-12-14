@@ -71,7 +71,7 @@ Across all frameworks, `setLang(locale)` returns `Promise<void>`: concurrent cal
   ```
 - **Module-scope / dynamic app structures** (table columns, route `meta`, form validation rules, status enum maps):
   - **Enums & tables**: persist stable semantic codes in APIs/DB; map them via `defineI18nMessages` + `t(tree)`/`tRef(tree)` or a `computed(() => [...])` / getter `() => t('...')`.
-  - **Route `meta` & form rules**: store getter functions (`title: () => t('用户管理')`, `message: () => t('必填项')`) or `defineI18nMessages` keys resolved at render/validation time.
+- **Route `meta`, form rules & code-splitting routers**: store getter functions (`title: () => t('用户管理')`, `message: () => t('必填项')`) or `defineI18nMessages` keys resolved at render/validation time. File-based and code-splitting routers (such as TanStack Router and Vue Router split routes) work automatically with lazy chunk activation.
   - **Pitfall**: never evaluate `const title = t('首页')` at module top level, at the top level of Vue `<script setup>`, or inside Options API `data()` — it freezes on the initial locale (`ai-i18n/no-eager-translation`).
 
 ## HTML Translation Rules
@@ -79,10 +79,11 @@ Across all frameworks, `setLang(locale)` returns `Promise<void>`: concurrent cal
 - Supported in HTML files: standalone `t('...')` or `t('...', { comment: '...' })` inside element text nodes and whitelisted attributes:
   ```html
   <title>t('应用名')</title>
+  <meta name="description" content="t('应用简介')" />
   <input placeholder="t('搜索')" aria-label="t('搜索框', { comment: '顶部栏' })" />
   ```
 - **Standalone text-node requirement**: mixed text like `<p>Hi t('World')</p>` is ignored (wrap the whole string or isolate the element). Tagged templates (`` t`...` ``) are **not** supported in HTML.
-- **Attribute whitelist**: defaults to `['alt', 'aria-label', 'placeholder', 'title']`. To translate `<meta name="description" content="t('...')">`, replace `html.attributes` in `ai-i18n.config.*` to include `'content'` (see [configuration.md](configuration.md#key-options--defaults)).
+- **Attribute whitelist**: defaults to `['alt', 'aria-label', 'placeholder', 'title', 'content']`, so `<meta name="description" content="t('...')">` works by default. Customize `html.attributes` in `ai-i18n.config.*` only when you need additional attributes (see [configuration.md](configuration.md#key-options--defaults)).
 - **Inline `<script type="module">` forbidden for `t()`**: calling `t()`, `useI18n()`, `tRef()`, `tComputed()`, or `defineI18nMessages()` inside an inline HTML `<script type="module">` is not extracted and aborts `scan`. Move calls to an external `.js`/`.ts` module.
 
 ## Auto-Import & TypeScript Declarations
@@ -129,6 +130,6 @@ For non-standard TypeScript project layouts where path aliases live outside `tsc
 
 ## Testing (`@ai-i18n/vite/vitest`)
 
-- In `vitest.config.ts`, register `aiI18nVitest()` from `'@ai-i18n/vite/vitest'` alongside the host Vue/React plugin. It supports **zero-argument invocation** and automatically loads `ai-i18n.config.*`, with optional `{ configFile? }` and inline overrides (`{ sourceLang?, defaultLang?, locales?, framework?, persist?, autoImport? }`).
+- In `vitest.config.ts`, register `aiI18nVitest()` from `'@ai-i18n/vite/vitest'` alongside the host Vue/React plugin. It supports **zero-argument invocation** and automatically loads `ai-i18n.config.*`, with optional `{ configFile? }` and inline overrides (`{ sourceLang?, defaultLang?, locales?, framework?, persist?, autoImport? }`). When Vitest 4 omits the framework Vite plugin from the resolved plugin list, `aiI18nVitest()` automatically infers `'react'` or `'vue'` from the project's `package.json` dependencies (pass `{ framework }` explicitly only if needed to override).
 - **Avoid `mergeConfig(viteConfig, ...)`** accidentally pulling `aiI18n()` into Vitest — use a standalone `vitest.config.ts` or filter out the `ai-i18n` plugin. Never register both `aiI18n()` and `aiI18nVitest()`, and remove manual `vi.mock('virtual:ai-i18n')` or aliases.
 - Test runtime runs in memory, never reads or writes `i18n/locales/*.json`, never runs `adapter`, keeps `langLoadState` at `{ status: 'idle', targetLang: null, error: null }`, and returns source strings/trees intact even after `setLang()` (assert contract/re-rendering in unit tests; use real `vite dev` / `vite build` for E2E translation checks).

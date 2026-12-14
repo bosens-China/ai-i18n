@@ -16,7 +16,7 @@
 - 运行时遇到带 `comment` 但未单独翻译的文案时，先借用同原文全局译文兜底，再回退原文；但在 CLI `list --missing`、`check` 与 `failOnMissingTranslations` 构建门禁中仍记为缺译。
 - 人工校准（`<locale>.manual.json`）始终优先于基础译文（`<locale>.json`）。空字符串有效，`null` 与缺项为缺译。模板占位符必须一致。
 - 浏览器 Runtime 维护应用级语言状态。Vue 顶层 `t()` 在响应式执行路径建立依赖，React 组件通过 `useI18n()` 订阅。异步语言切换与进入未加载分包的懒加载模块均驱动 `LangLoadState`（`idle` / `loading` / `error`）；并发语言切换遵守最后一次请求优先。
-- `defineI18nMessages()` 是编译期静态集合宏；Vue `tRef()` 和 `tComputed()` 生成随语言 revision 更新的同形计算值。Vitest 使用独立的内存 Runtime（`aiI18nVitest()` 支持无参调用并自动加载 `ai-i18n.config.*`，可选 `{ configFile? }` 与内联覆盖），不读取项目翻译文件。
+- `defineI18nMessages()` 是编译期静态集合宏；Vue `tRef()` 和 `tComputed()` 生成随语言 revision 更新的同形计算值。Vitest 使用独立的内存 Runtime（`aiI18nVitest()` 支持无参调用并自动加载 `ai-i18n.config.*`，在 Vitest 4 省略框架 Vite 插件时自动从 `package.json` 回退识别 `react`/`vue`，可选 `{ configFile? }` 与 `{ framework }` 等内联覆盖），不读取项目翻译文件。
 
 ## 存储、拆包与执行时机
 
@@ -30,8 +30,8 @@
 
 ## 配置默认值、CLI、Review 与 Skill
 
-- `vite.config.ts` 中 `aiI18n()` 仅接受 `{ configFile? }`，业务配置集中在应用的 `ai-i18n.config.*`。默认值：`sourceLang: 'zh-CN'`、`locales: [{ value: 'zh-CN', label: '中文' }, { value: 'en-US', label: 'English' }]`（自定义 `sourceLang` 且省略 `locales` 时回退为仅含该 `sourceLang`）、`persist: true`（键名 `'ai-i18n:lang'`）、`loading` 仅接受 `{ preload?, prefetch? }`。
-- Agent CLI 脚本随 `use-ai-i18n-cli` Skill 分发，使用目标应用安装的 `@ai-i18n/vite` 的版本化内部 Agent 接口；Vite npm 包不再发布命令入口。只保证最新 Skill 与配套的最新 Vite 版本协同工作，不提供旧版本兼容或回退。用户通常通过自然语言交给 Agent 操作。脚本提供 `scan`、`list`、`set`、`remove`、`check` 子命令并支持 `--config` 与 `--json`；`prune` 因无法确定全部生产入口而停用。`set` / `remove` 默认操作基础层，仅显式传 `--manual` 时才操作人工校准层。
+- `vite.config.ts` 中 `aiI18n()` 仅接受 `{ configFile? }`，业务配置集中在应用的 `ai-i18n.config.*`。默认值：`sourceLang: 'zh-CN'`、`locales: [{ value: 'zh-CN', label: '中文' }, { value: 'en-US', label: 'English' }]`（自定义 `sourceLang` 且省略 `locales` 时回退为仅含该 `sourceLang`）、`persist: true`（键名 `'ai-i18n:lang'`）、`html.attributes: ['alt', 'aria-label', 'placeholder', 'title', 'content']`（默认支持 `<meta name="description" content="t('...')">`）、`loading` 仅接受 `{ preload?, prefetch? }`。
+- Agent CLI 脚本随 `use-ai-i18n-cli` Skill 分发，使用目标应用安装的 `@ai-i18n/vite` 的版本化内部 Agent 接口；Vite npm 包不再发布命令入口。只保证最新 Skill 与配套的最新 Vite 版本协同工作，不提供旧版本兼容或回退。用户通常通过自然语言交给 Agent 操作。脚本提供 `scan`、`list`（含只读 `--unused` 审计，与 `--missing` 互斥）、`set`、`remove`、`check` 子命令并支持 `--config` 与 `--json`；`scan` 与 `check` 会在 `i18n/locales/` 被 `.gitignore` 忽略时输出双语安全警告；`prune` 因无法确定全部生产入口而停用。`set` / `remove` 默认操作基础层，仅显式传 `--manual` 时才操作人工校准层。
 - Review 是独立的可选 Dev 包（`@ai-i18n/review`），提供按文件浏览与编辑基础译文和人工校准的页面，保存后通过 Dev 监听更新。Vite 通过 `@ai-i18n/vite/review-protocol` 提供可供自定义界面使用的服务与 HTTP 中间件；不再向业务页面注入悬浮入口或使用 DOM 文本反推定位。协议与取舍见[审校包与审校协议](prd/review.md)。
 - `.agents/skills/integrate-ai-i18n` 面向 Agent 接入应用，`.agents/skills/use-ai-i18n-cli` 面向 Agent 扫描、补译与校验。已移除独立人类文档站，根 `README.md` / `README.zh-CN.md` 保持约一屏的简洁人类入口，Skill 主文件保持短小，详细契约放一层 `references/*.md` 且完全自包含。
 - 配置文件发现见[配置决策](prd/configuration.md)；示例验证夹具边界见[集成验证示例](prd/examples.md)。

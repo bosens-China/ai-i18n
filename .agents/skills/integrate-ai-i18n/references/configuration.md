@@ -16,7 +16,7 @@ Read the target app's installed `@ai-i18n/vite` types before editing. Keep `aiI1
 - `directory`: Defaults to `'i18n'`.
 - `autoImport`: Defaults to `false`.
 - `dts`: `string | false`. Defaults to `'src/ai-i18n.d.ts'`. Generated automatically on **both `vite dev` and `vite build`** (skipped only in CLI `scan` mode). Pass `false` to disable.
-- `html`: `boolean | { attributes?: readonly string[] }`. Defaults to `true` with attribute whitelist `['alt', 'aria-label', 'placeholder', 'title']`. Passing `html: { attributes: [...] }` **replaces** the defaults (does not merge) — e.g. to translate `<meta name="description" content="t('...')">`, pass `html: { attributes: ['alt', 'aria-label', 'placeholder', 'title', 'content'] }`. Attribute names must match `/^[a-z][a-z0-9-]*$/`. See [frameworks.md](frameworks.md#html-translation-rules) for authoring rules.
+- `html`: `boolean | { attributes?: readonly string[] }`. Defaults to `true` with attribute whitelist `['alt', 'aria-label', 'placeholder', 'title', 'content']`, so `<meta name="description" content="t('...')">` works out of the box. Passing `html: { attributes: [...] }` **replaces** the defaults (does not merge) — e.g. to include `data-tooltip`, pass `html: { attributes: ['alt', 'aria-label', 'placeholder', 'title', 'content', 'data-tooltip'] }`. Attribute names must match `/^[a-z][a-z0-9-]*$/`. See [frameworks.md](frameworks.md#html-translation-rules) for authoring rules.
 - `failOnMissingTranslations`: Defaults to `false`. Build-only gate checked on merged active keys **after** `transformLocale` (unlike CLI `check`, which inspects raw JSON layers without `transformLocale`).
 - `loading`: Optional `{ preload?: readonly string[]; prefetch?: readonly string[] }` for HTML resource hints.
   - Validation rules: every locale must exist in `locales`; `sourceLang` is forbidden in both `preload` and `prefetch`; when `defaultLang !== sourceLang`, `defaultLang` is auto-added to `preload`, so placing `defaultLang` in `prefetch` or listing any locale in both `preload` and `prefetch` throws at startup.
@@ -44,7 +44,7 @@ Build emits active keys and their global fallbacks. Keep inactive translations o
 
 ## Storage & Cache
 
-- Committed files: `i18n/locales/<locale>.json` (base translations / filter baseline) and `i18n/locales/<locale>.manual.json` (manual calibration, highest priority).
+- Committed files (do **not** gitignore): `i18n/locales/<locale>.json` (base translations / filter baseline) and `i18n/locales/<locale>.manual.json` (manual calibration, highest priority).
 - Local cache: `<git-root>/node_modules/.cache/ai-i18n/<app-hash>.json` (or under the app root outside Git), storing `Record<key, string[]>` of `file:line:column`. Never commit; recreated by Build or Skill `scan`.
 - Minimum Node.js aligns with Vite 8 (`^20.19.0 || >=22.12.0`); `node:sqlite` is no longer required.
 

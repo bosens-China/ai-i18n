@@ -29,15 +29,16 @@ The script loads the selected app's installed `@ai-i18n/vite/internal/agent` (co
 ### `scan [--no-adapter]`
 - Discovers `vite.config.{js,mjs,ts,cjs,mts,cts}` next to `ai-i18n.config.*` and always runs in `serve` / `development` mode (no `--mode` or `--vite-config` flag).
 - Traverses Vite entries without emitting `dist/` or `dts`, rebuilds `<git-root>/node_modules/.cache/ai-i18n/<app-hash>.json` (`Record<key, string[]>`), and runs the configured `adapter` unless `--no-adapter` is passed.
-- `data`: `{ root, i18n_directory, mode, entries, reused, file_count, message_count, locales: [{ locale, translated, missing }] }`.
+- `data`: `{ root, i18n_directory, mode, entries, reused, file_count, message_count, locales: [{ locale, translated, missing }], warnings? }`.
+- When inside a Git repo and `i18n/locales/` (or its locale `.json` files) matches `.gitignore`, `warnings` includes a bilingual warning alerting that `i18n/locales/` is source-of-truth and should not be gitignored (also printed to stderr when `--json` is omitted).
 - Never modifies `*.manual.json`.
 
-### `list [--locale L] [--missing] [--search text]`
-- Lists active keys with `file:line:column` locations, current effective value, and source layer.
-- `data`: `{ entries: [{ locale, key, source, comment?, locations, layer, value }] }`, where `layer` is `'base' | 'manual' | 'missing'` and `value` is `string | null`.
+### `list [--locale L] [--missing | --unused] [--search text]`
+- Default / `--missing`: lists active keys with `file:line:column` locations, current effective value, and source layer (`data`: `{ entries: [{ locale, key, source, comment?, locations, layer, value }] }`, where `layer` is `'base' | 'manual' | 'missing'` and `value` is `string | null`).
+- `--unused` (mutually exclusive with `--missing`; passing both fails with a bilingual error): read-only audit listing keys present in `<locale>.json` and/or `<locale>.manual.json` that are absent from the current `ExtractionIndex` active set (excluding global keys currently serving as runtime fallback for untranslated active `#comment` keys). Returns `{ locale, key, source, comment?, locations: [], layer, layers, value }`, where `layers` is `('base' | 'manual')[]` (e.g. `['base']`, `['manual']`, or `['base', 'manual']`) and `layer` is `'manual'` if present in manual else `'base'`, so Agents know whether `--manual` confirmation is needed before `remove`.
 - Copy `key` verbatim (including `#comment` suffixes).
 - Behavior notes:
-  - `--search` performs a **case-sensitive substring match on `key` only** (not translated values or file locations).
+  - `--search` performs a **case-sensitive substring match on `key` only** (not translated values or file locations) and applies to both normal `list` and `list --unused`.
   - When `layer === 'manual'`, `value` shows the manual translation and hides the underlying `base` value.
   - Unlike Review, `list` does not include runtime `fallback` values.
   - When an app has no target locales (e.g. custom `sourceLang` without `locales`), `list` and `check` return empty results without warning.
@@ -55,15 +56,15 @@ The script loads the selected app's installed `@ai-i18n/vite/internal/agent` (co
 - Default target is base (`<locale>.json`); pass `--manual` only when explicitly asked to remove manual calibration entries.
 
 #### Safe Obsolete / Renamed Key Cleanup Workflow (Without `prune`)
-When the user explicitly asks to delete obsolete keys or clean up after renaming keys:
-1. Confirm every key to remove was explicitly named by the user (never infer deletion by diffing `scan`/`list` against JSON files).
-2. Inspect `i18n/locales/<locale>.json` (and `<locale>.manual.json`) to obtain the **exact escaped keys** (`#comment`, escaped `\#`/`\\`, `{{=0}}`).
-3. For each target locale, run `remove --locale <locale> --key ... --json` (or pipe a JSON `string[]` via `--input -`) to delete from the base layer.
-4. If any named key also exists in `<locale>.manual.json`, ask the user for explicit authorization before running `remove ... --manual --json`.
+When the user explicitly asks to audit or clean up obsolete/renamed keys:
+1. Run `list --unused --json` (read-only; respects `--locale` and `--search`) to gather candidate keys present in `i18n/locales/` that are absent from the current dev-config `ExtractionIndex`.
+2. Present the candidates (noting whether `layers` includes `'manual'`) and obtain explicit user confirmation for the exact keys to delete — never delete automatically, because production-only entries may not appear in a dev-config scan.
+3. For each target locale, run `remove --locale <locale> --key ... --json` (or pipe a JSON `string[]` via `--input -`, copying exact escaped keys including `#comment`, `\#`/`\\`, `{{=0}}`) to delete from the base layer.
+4. For any confirmed key whose `layers` includes `'manual'`, obtain explicit authorization for manual calibration before running `remove ... --manual --json`.
 
 ### `check [--locale L]`
-- Checks missing active translations and placeholder mismatches across target locales.
-- `data`: `{ issues: [{ locale, key, kind, layer? }] }`, where `kind` is `'missing' | 'placeholder'`.
+- Checks missing active translations and placeholder mismatches across target locales, plus whether `i18n/locales/` is ignored by `.gitignore`.
+- `data`: `{ issues: [{ locale, key, kind, layer? }], warnings? }`, where `kind` is `'missing' | 'placeholder'`. Non-empty `warnings` alerts that `i18n/locales/` is source-of-truth and should not be gitignored (also printed to stderr when `--json` is omitted).
 
 #### CLI `check` vs Build `failOnMissingTranslations` & CI Quality Gates
 
@@ -83,7 +84,7 @@ When the user explicitly asks to delete obsolete keys or clean up after renaming
 
 ### `prune`
 - Permanently disabled (including `--dry-run`) because a dev-config scan cannot verify all production build options and entries. Exits before loading project code or modifying files.
-- Never emulate `prune` by diffing `scan`/`list` against `i18n/locales/*.json`. Use the `remove` cleanup workflow above for user-specified keys.
+- Never emulate `prune` by auto-deleting `list --unused` output. Use `list --unused` only as a read-only audit and follow the user-confirmed `remove` cleanup workflow above.
 
 ## Error Recovery
 

@@ -13,7 +13,7 @@ test('selects a workspace app before loading its plugin, config and Vite environ
     const app = path.join(root, 'apps', 'web');
     await installPlugin(app);
     const script = path.join(skill, 'ai-i18n.mjs');
-    await fs.copyFile(cliScript, script);
+    await fs.cp(path.dirname(cliScript), skill, { recursive: true });
     const configName = 'ai-i18n.config.ts';
     const config = path.join(app, configName);
     const list = (cwd: string, selected?: string) =>
