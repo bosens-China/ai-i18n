@@ -2,10 +2,14 @@ import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import type { LocaleMessages } from '@ai-i18n/core';
 import { localePacketUrl } from './locale-packet-path.js';
 
-type Plan = Record<string, Record<string, string[]>>;
+export interface LocalePacketsPlan {
+  groups: Record<string, Record<string, string[]>>;
+  hashes?: Record<string, Record<string, string>>;
+}
 
 /** 每个资源只有一个在途请求；加载失败允许重试。切换语言复用已经激活的模块集合。 */
-export function createLocalePackets(plan: Plan, base: string) {
+export function createLocalePackets(plan: LocalePacketsPlan, base: string) {
+  const { groups: groupPlan, hashes } = plan;
   const active = new Set(['']);
   const packets = new Map<string, Promise<LocaleMessages>>();
   const cache = new Map<
@@ -13,7 +17,13 @@ export function createLocalePackets(plan: Plan, base: string) {
     { signature: string; messages: LocaleMessages }
   >();
   function packet(locale: string, group: string) {
-    const url = `${base}${localePacketUrl(locale, group)}`;
+    const localeHashes =
+      hashes && Object.hasOwn(hashes, locale) ? hashes[locale] : undefined;
+    const hash =
+      localeHashes && Object.hasOwn(localeHashes, group)
+        ? localeHashes[group]
+        : undefined;
+    const url = `${base}${localePacketUrl(locale, group, hash)}`;
     const existing = packets.get(url);
     if (existing) return existing;
     const pending = fetch(url)
@@ -38,7 +48,7 @@ export function createLocalePackets(plan: Plan, base: string) {
     activate(id: string) {
       if (
         active.has(id) ||
-        !Object.values(plan).some((groups) => Object.hasOwn(groups, id))
+        !Object.values(groupPlan).some((groups) => Object.hasOwn(groups, id))
       )
         return false;
       active.add(id);
@@ -46,7 +56,9 @@ export function createLocalePackets(plan: Plan, base: string) {
     },
     load(locale: string) {
       const groups = new Set(['common']);
-      const byFile = plan[locale];
+      const byFile = Object.hasOwn(groupPlan, locale)
+        ? groupPlan[locale]
+        : undefined;
       for (const file of active)
         if (byFile && Object.hasOwn(byFile, file))
           for (const group of byFile[file]!) groups.add(group);

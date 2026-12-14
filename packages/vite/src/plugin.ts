@@ -132,6 +132,7 @@ export function aiI18n(options: AiI18nOptions): Plugin {
 
   const virtualModuleHooks = createVirtualModuleHooks({
     normalized,
+    splitChunk: options.splitChunk,
     config: () => config,
     framework: () => framework,
     ready: () => ready,

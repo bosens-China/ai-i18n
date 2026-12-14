@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   createMessageId,
   hasSameTemplateTokens,
@@ -10,8 +11,12 @@ import type { AiI18nOptions } from './options.js';
 import { localePacketFile } from './locale-packet-path.js';
 
 export interface LocalePlan {
-  assets: Map<string, Messages>;
+  /** 待输出的语言包静态资源：资源路径 -> 最终 JSON 文本 */
+  assets: Map<string, string>;
+  /** 每个语言下非 common 模块关联的分包列表 */
   groups: Record<string, Record<string, string[]>>;
+  /** 每个语言下各分包的 8 位内容哈希 */
+  hashes: Record<string, Record<string, string>>;
 }
 
 export async function transformLocaleMessages(
@@ -32,8 +37,9 @@ export function planLocaleOutput(
   fileGroups: Map<string, string>,
   options: Pick<AiI18nOptions, 'splitChunk'>,
 ): LocalePlan {
-  const assets = new Map<string, Messages>();
+  const assets = new Map<string, string>();
   const groups: LocalePlan['groups'] = Object.create(null);
+  const hashes: LocalePlan['hashes'] = Object.create(null);
   const filesByKey = new Map<string, Set<string>>();
   for (const message of prepared.catalog.messages) {
     // 注解 key 的兜底全局译文也需要跟随使用它的模块加载。
@@ -88,10 +94,32 @@ export function planLocaleOutput(
         }
     }
     groups[locale] = Object.fromEntries(
-      [...byFile].map(([file, list]) => [file, [...list].sort()]),
+      [...byFile]
+        .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+        .map(([file, list]) => [file, [...list].sort()]),
     );
-    for (const [group, packet] of packets)
-      assets.set(`locales/${localePacketFile(locale, group)}`, packet);
+    const localeHashes: Record<string, string> = Object.create(null);
+    for (const [group, packet] of [...packets.entries()].sort(
+      ([left], [right]) => (left < right ? -1 : left > right ? 1 : 0),
+    )) {
+      // 按稳定键序序列化并基于最终 JSON 文本计算短哈希，避免相同内容因键序波动导致缓存失效。
+      const source = `${JSON.stringify(sortMessages(packet))}\n`;
+      const hash = createHash('sha256')
+        .update(source)
+        .digest('hex')
+        .slice(0, 8);
+      localeHashes[group] = hash;
+      assets.set(`locales/${localePacketFile(locale, group, hash)}`, source);
+    }
+    hashes[locale] = localeHashes;
   }
-  return { assets, groups };
+  return { assets, groups, hashes };
+}
+
+function sortMessages(messages: Messages): Messages {
+  const sorted = Object.create(null) as Messages;
+  for (const key of Object.keys(messages).sort()) {
+    sorted[key] = messages[key]!;
+  }
+  return sorted;
 }

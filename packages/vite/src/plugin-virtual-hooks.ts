@@ -1,4 +1,5 @@
 import type { Plugin, ResolvedConfig } from 'vite';
+import type { AiI18nOptions } from './options.js';
 import type { NormalizedAiI18nOptions } from './project-state.js';
 import type { ProjectState } from './project-state.js';
 import type { FileStore } from './file-store.js';
@@ -26,6 +27,7 @@ const RESOLVED_VIRTUAL_RE =
 
 interface CreateVirtualModuleHooksOptions {
   normalized: NormalizedAiI18nOptions;
+  splitChunk?: AiI18nOptions['splitChunk'];
   config(): ResolvedConfig | undefined;
   framework(): AiI18nFramework;
   ready(): Promise<void>;
@@ -85,8 +87,11 @@ export function createVirtualModuleHooks(
         const moduleId = decodeURIComponent(
           id.slice(RESOLVED_REGISTER_PREFIX.length),
         );
-        if (config?.command === 'build')
+        if (config?.command === 'build') {
+          // splitChunk === false 时所有译文都在 common，无需为单模块注入顶层 await 激活调用。
+          if (options.splitChunk === false) return 'export {};';
           return `import { __activateModule } from "virtual:ai-i18n/internal"; await __activateModule(${JSON.stringify(moduleId)});`;
+        }
         return loadRegistration(this, {
           moduleId,
           build: false,

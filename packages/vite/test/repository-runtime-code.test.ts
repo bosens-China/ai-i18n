@@ -10,12 +10,18 @@ test('a language change waits for a page activated while common is in flight', a
   const get = vi.fn(
     (url: string) =>
       new Promise<Response>((resolve) => {
-        if (url.endsWith('/common.json')) resolveCommon = resolve;
+        if (url.endsWith('/common.11111111.json')) resolveCommon = resolve;
         else resolvePage = resolve;
       }),
   );
   vi.stubGlobal('fetch', get);
-  const packets = createLocalePackets({ en: { view: ['view'] } }, '/locales/');
+  const packets = createLocalePackets(
+    {
+      groups: { en: { view: ['async/view'] } },
+      hashes: { en: { common: '11111111', 'async/view': '22222222' } },
+    },
+    '/locales/',
+  );
   const runtime = createI18nRuntime({
     sourceLang: 'zh',
     defaultLang: 'zh',
@@ -36,16 +42,26 @@ test('a language change waits for a page activated while common is in flight', a
   await change;
   expect(runtime.t('保存')).toBe('Save');
   await refresh;
+  expect(get.mock.calls.map(([url]) => url)).toEqual([
+    '/locales/en/common.11111111.json',
+    '/locales/en/async/view.22222222.json',
+  ]);
 });
-test('activates packets on demand, handles errors, and caches completed requests across switches', async () => {
+
+test('activates hashed packets on demand, handles errors, and caches completed requests across switches', async () => {
   const get = vi.fn(async (url: string) =>
     Response.json(
-      url.endsWith('common.json') ? { 首页: 'Home' } : { 保存: 'Save' },
+      url.endsWith('common.aaaa1111.json')
+        ? { 首页: 'Home' }
+        : { 保存: 'Save' },
     ),
   );
   vi.stubGlobal('fetch', get);
   const packets = createLocalePackets(
-    { en: { 'page.ts': ['page'] } },
+    {
+      groups: { en: { 'page.ts': ['page'] } },
+      hashes: { en: { common: 'aaaa1111', page: 'bbbb2222' } },
+    },
     '/locales/',
   );
   const runtime = createI18nRuntime({
@@ -73,8 +89,8 @@ test('activates packets on demand, handles errors, and caches completed requests
   await runtime.setLang('zh');
   await runtime.setLang('en');
   expect(get.mock.calls.map(([url]) => url)).toEqual([
-    '/locales/en/common.json',
-    '/locales/en/page.json',
-    '/locales/en/page.json',
+    '/locales/en/common.aaaa1111.json',
+    '/locales/en/page.bbbb2222.json',
+    '/locales/en/page.bbbb2222.json',
   ]);
 });

@@ -10,15 +10,16 @@ const BASE = '__AI_I18N_LOCALE_BASE__';
 export function fillRuntimePlan(
   code: string,
   chunkFileName: string,
-  groups: LocalePlan['groups'],
+  plan: Pick<LocalePlan, 'groups' | 'hashes'>,
 ): string | null {
   if (!code.includes(PLAN) && !code.includes(BASE)) return null;
   const relative =
     path.posix.relative(path.posix.dirname(chunkFileName), 'locales') || '.';
+  const runtimePlan = { groups: plan.groups, hashes: plan.hashes };
   // renderChunk 在最终内容哈希生成之前替换标记，同时支持多层相对 base。
   return code
     .replace(/(["'`])__AI_I18N_LOCALE_PLAN__\1/g, () =>
-      JSON.stringify(JSON.stringify(groups)),
+      JSON.stringify(JSON.stringify(runtimePlan)),
     )
     .replace(
       /(["'`])__AI_I18N_LOCALE_BASE__\1/g,
@@ -45,7 +46,7 @@ export function repositoryRuntimeCode(
         ? 'export const t = runtime.t; export const useI18n = createReactI18n(runtime);'
         : 'export const t = runtime.t;';
   const loader = build
-    ? `const packets = createLocalePackets(JSON.parse(${JSON.stringify(PLAN)}), ${JSON.stringify(base === './' || !base ? BASE : `${base.replace(/\/?$/, '/')}locales/`)});\nconst runtime = createI18nRuntime({...options, loadActiveLocale: packets.load});\nexport async function __activateModule(id) { if (packets.activate(id)) await runtime.refreshLang(); }`
+    ? `const packets = createLocalePackets(JSON.parse(${JSON.stringify(PLAN)}), ${JSON.stringify(base === './' || !base ? BASE : `${base.replace(/\/?$/, '/')}locales/`)});\nconst runtime = createI18nRuntime({...options, loadActiveLocale: packets.load});\nexport function __activateModule(id) { if (packets.activate(id)) return runtime.refreshLang(); }`
     : `const runtime = createI18nRuntime({...options, localeLoaders: ${localeLoadersCode(options, false, base)}});\nif (import.meta.hot) import.meta.hot.on('ai-i18n:locale-update', ({locale,messages}) => runtime.replaceLocale(locale,messages));`;
   return `import { createI18nRuntime, formatTemplateMessage${build ? ', createLocalePackets' : ''} } from '@ai-i18n/vite/runtime';
 ${adapter}

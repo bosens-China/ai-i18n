@@ -106,19 +106,24 @@ export function createPluginBuildHooks(options: BuildDependencies) {
         await watch.watchChange(id, change.event);
     },
     renderChunk(code, chunk) {
-      if (plan) return fillRuntimePlan(code, chunk.fileName, plan.groups);
+      if (plan) return fillRuntimePlan(code, chunk.fileName, plan);
     },
     generateBundle: {
       order: 'post',
       handler(_output, bundle) {
         if (!plan || this.environment.name !== 'client') return;
-        for (const [fileName, value] of plan.assets)
+        for (const [fileName, source] of plan.assets)
           this.emitFile({
             type: 'asset',
             fileName,
-            source: `${JSON.stringify(value)}\n`,
+            source,
           });
-        injectBuiltLocaleHints(bundle, options.config()!, options.normalized);
+        injectBuiltLocaleHints(
+          bundle,
+          options.config()!,
+          options.normalized,
+          plan.hashes,
+        );
         timing.stage('输出', 'Emit');
         if (options.summary) timing.summary(translated, total);
       },

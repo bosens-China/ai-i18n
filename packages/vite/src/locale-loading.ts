@@ -119,11 +119,12 @@ export function injectBuiltLocaleHints(
   bundle: NonNullable<IndexHtmlTransformContext['bundle']>,
   config: ResolvedConfig,
   options: NormalizedAiI18nOptions,
+  hashes?: Record<string, Record<string, string>>,
 ): void {
   if (!options.loading) return;
   const hints = [
-    ...builtHints(options.loading.preload, 'modulepreload'),
-    ...builtHints(options.loading.prefetch, 'prefetch'),
+    ...builtHints(options.loading.preload, 'modulepreload', hashes),
+    ...builtHints(options.loading.prefetch, 'prefetch', hashes),
   ];
   if (!hints.length) return;
 
@@ -181,16 +182,26 @@ function hintTags(
 function builtHints(
   locales: readonly string[],
   rel: 'modulepreload' | 'prefetch',
+  hashes?: Record<string, Record<string, string>>,
 ) {
-  return locales.map((locale) => ({
-    locale,
-    fileName: `locales/${localePacketUrl(locale, 'common')}`,
-    rel: rel === 'modulepreload' ? 'preload' : 'prefetch',
-  }));
+  return locales.map((locale) => {
+    const hash =
+      hashes && Object.hasOwn(hashes, locale)
+        ? hashes[locale]!.common
+        : undefined;
+    return {
+      locale,
+      fileName: `locales/${localePacketUrl(locale, 'common', hash)}`,
+      rel: rel === 'modulepreload' ? 'preload' : 'prefetch',
+    };
+  });
 }
 
 function outputUrl(base: string, htmlFile: string, assetFile: string): string {
-  if (base && base !== './') return `${base}${assetFile}`;
+  if (base && base !== './') {
+    const prefix = base.endsWith('/') ? base : `${base}/`;
+    return `${prefix}${assetFile}`;
+  }
   const relative = path.posix.relative(path.posix.dirname(htmlFile), assetFile);
   return relative.startsWith('.') ? relative : `./${relative}`;
 }

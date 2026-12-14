@@ -10,6 +10,21 @@ import { readLocale, writeLocale } from '../src/manual-translations';
 import { createLocalePackets } from '../src/locale-packets';
 import type { AiI18nOptions } from '../src/options';
 
+const runtimeResolve = {
+  alias: {
+    '@ai-i18n/vite/runtime': path.resolve('packages/vite/src/runtime.ts'),
+  },
+};
+
+async function readJsFiles(dir: string) {
+  const files = (await fs.readdir(dir)).filter((file) => file.endsWith('.js'));
+  return (
+    await Promise.all(
+      files.map((file) => fs.readFile(path.join(dir, file), 'utf8')),
+    )
+  ).join('\n');
+}
+
 test.each(['auto', 'single', 'custom'])(
   'emits merged locale JSON and embeds the %s loading plan',
   async (mode) => {
@@ -41,13 +56,7 @@ test.each(['auto', 'single', 'custom'])(
           base: './',
           configFile: false,
           logLevel: 'silent',
-          resolve: {
-            alias: {
-              '@ai-i18n/vite/runtime': path.resolve(
-                'packages/vite/src/runtime.ts',
-              ),
-            },
-          },
+          resolve: runtimeResolve,
           plugins: [aiI18n({ dts: false, ...options })],
           build: { minify: true },
         });
@@ -93,10 +102,17 @@ test.each(['auto', 'single', 'custom'])(
         }),
       });
       const folder = path.join(root, 'dist', 'locales', 'en-US');
-      const load = async (name: string) =>
-        JSON.parse(
-          await fs.readFile(path.join(folder, `${name}.json`), 'utf8'),
+      const findHashed = async (group: string) => {
+        const dir = path.join(folder, path.dirname(group));
+        const baseName = path.basename(group);
+        const matches = (await fs.readdir(dir)).filter((file) =>
+          new RegExp(`^${baseName}\\.[0-9a-f]{8}\\.json$`).test(file),
         );
+        expect(matches).toHaveLength(1);
+        return path.join(dir, matches[0]!);
+      };
+      const load = async (group: string) =>
+        JSON.parse(await fs.readFile(await findHashed(group), 'utf8'));
       expect(await load('common')).toMatchObject({
         home: 'Manual!',
         title: 'Title',
@@ -114,14 +130,7 @@ test.each(['auto', 'single', 'custom'])(
       expect(await readLocale(directory, 'en-US')).toMatchObject({
         home: 'Home',
       });
-      const assets = path.join(root, 'dist/assets');
-      const js = (
-        await Promise.all(
-          (await fs.readdir(assets))
-            .filter((f) => f.endsWith('.js'))
-            .map((f) => fs.readFile(path.join(assets, f), 'utf8')),
-        )
-      ).join('\n');
+      const js = await readJsFiles(path.join(root, 'dist/assets'));
       expect(js).not.toContain('__AI_I18N_LOCALE_');
       expect(js).toContain('../locales/');
       expect(js).not.toContain('Manual!');
@@ -159,11 +168,7 @@ test('executes the built entry and activates the JSON packet before the lazy mod
       configFile: false,
       base: './',
       logLevel: 'silent',
-      resolve: {
-        alias: {
-          '@ai-i18n/vite/runtime': path.resolve('packages/vite/src/runtime.ts'),
-        },
-      },
+      resolve: runtimeResolve,
       plugins: [aiI18n({ dts: false })],
       build: {
         modulePreload: false,
@@ -180,13 +185,24 @@ test('executes the built entry and activates the JSON packet before the lazy mod
       ['--input-type=module', '-e', script],
       { cwd: root },
     );
-    expect(JSON.parse(stdout)).toEqual({
+    const result = JSON.parse(stdout) as {
+      state: string;
+      home: string;
+      label: string;
+      before: string[];
+      requests: string[];
+    };
+    expect(result).toEqual({
       state: 'loading',
       home: 'Home',
       label: 'Save',
-      before: ['en-US/common.json'],
-      requests: ['en-US/common.json', 'en-US/async/lazy.json'],
+      before: [expect.stringMatching(/^en-US\/common\.[0-9a-f]{8}\.json$/)],
+      requests: [
+        expect.stringMatching(/^en-US\/common\.[0-9a-f]{8}\.json$/),
+        expect.stringMatching(/^en-US\/async\/lazy\.[0-9a-f]{8}\.json$/),
+      ],
     });
+    expect(result.before[0]).toBe(result.requests[0]);
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
@@ -213,11 +229,7 @@ test('serves custom locale packets using the same URL in preload and runtime', a
     } as const;
     await build({
       ...config,
-      resolve: {
-        alias: {
-          '@ai-i18n/vite/runtime': path.resolve('packages/vite/src/runtime.ts'),
-        },
-      },
+      resolve: runtimeResolve,
       plugins: [
         aiI18n({
           dts: false,
@@ -239,18 +251,145 @@ test('serves custom locale packets using the same URL in preload and runtime', a
       const href = html.match(
         /<link rel="preload" as="fetch" crossorigin href="([^"]+)"/,
       )?.[1];
-      expect(href).toBeTruthy();
+      expect(href).toMatch(/common\.[0-9a-f]{8}\.json$/);
+      const hash = href!.match(/common\.([0-9a-f]{8})\.json$/)![1]!;
       const preloaded = await fetch(new URL(href!, address));
       expect(preloaded.ok).toBe(true);
       expect(await preloaded.json()).toEqual({ title: '标题' });
       const packets = createLocalePackets(
-        {},
+        { groups: {}, hashes: { [locale]: { common: hash } } },
         new URL('locales/', address).href,
       );
       await expect(packets.load(locale)).resolves.toEqual({ title: '标题' });
     } finally {
       await server.close();
     }
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test.each(['/', './', '/app/'] as const)(
+  'emits hashed HTML preload/prefetch hints and updates hashes when translations change (base=%s)',
+  async (base) => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-base-'));
+    try {
+      await fs.writeFile(
+        path.join(root, 'index.html'),
+        '<html><head></head><body><script type="module" src="/main.ts"></script></body></html>',
+      );
+      await fs.writeFile(
+        path.join(root, 'main.ts'),
+        `import { t } from 'virtual:ai-i18n'; document.title = t('home');`,
+      );
+      const directory = path.join(root, 'i18n');
+      await writeLocale(directory, 'en-US', { home: 'Home' });
+      await writeLocale(directory, 'ja-JP', { home: 'ホーム' });
+      const runBuild = () =>
+        build({
+          root,
+          base,
+          configFile: false,
+          logLevel: 'silent',
+          resolve: runtimeResolve,
+          plugins: [
+            aiI18n({
+              dts: false,
+              locales: [
+                { value: 'zh-CN', label: '中文' },
+                { value: 'en-US', label: 'English' },
+                { value: 'ja-JP', label: '日本語' },
+              ],
+              loading: { preload: ['en-US'], prefetch: ['ja-JP'] },
+            }),
+          ],
+        });
+      await runBuild();
+      const firstFile = async (locale: string) =>
+        (await fs.readdir(path.join(root, 'dist', 'locales', locale)))[0]!;
+      const [firstEn, firstJa] = [
+        await firstFile('en-US'),
+        await firstFile('ja-JP'),
+      ];
+      expect(firstEn).toMatch(/^common\.[0-9a-f]{8}\.json$/);
+      expect(firstJa).toMatch(/^common\.[0-9a-f]{8}\.json$/);
+      const html = await fs.readFile(
+        path.join(root, 'dist', 'index.html'),
+        'utf8',
+      );
+      const prefix = base === './' ? './locales/' : `${base}locales/`;
+      expect(html).toContain(
+        `<link rel="preload" as="fetch" crossorigin href="${prefix}en-US/${firstEn}" data-ai-i18n-locale="en-US">`,
+      );
+      expect(html).toContain(
+        `<link rel="prefetch" as="fetch" crossorigin href="${prefix}ja-JP/${firstJa}" data-ai-i18n-locale="ja-JP">`,
+      );
+      const builtJs = await readJsFiles(path.join(root, 'dist', 'assets'));
+      expect(builtJs).toContain(
+        base === './' ? '../locales/' : `${base}locales/`,
+      );
+      expect(builtJs).toContain(
+        firstEn.match(/common\.([0-9a-f]{8})\.json$/)![1]!,
+      );
+
+      // 修改 en-US 译文后重新构建，en-US 哈希变化而 ja-JP 哈希不变。
+      await writeLocale(directory, 'en-US', { home: 'Start' });
+      await runBuild();
+      expect(await firstFile('en-US')).not.toBe(firstEn);
+      expect(await firstFile('ja-JP')).toBe(firstJa);
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test('omits per-module __activateModule TLA when splitChunk is false', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-single-tla-'));
+  try {
+    await fs.writeFile(path.join(root, 'package.json'), '{"type":"module"}');
+    await fs.writeFile(
+      path.join(root, 'main.ts'),
+      `import { t } from 'virtual:ai-i18n'; export { setLang } from 'virtual:ai-i18n'; export const home = () => t('首页'); export const open = () => import('./lazy');`,
+    );
+    await fs.writeFile(
+      path.join(root, 'lazy.ts'),
+      `import { t } from 'virtual:ai-i18n'; export const label = t('保存');`,
+    );
+    await writeLocale(path.join(root, 'i18n'), 'en-US', {
+      首页: 'Home',
+      保存: 'Save',
+    });
+    await build({
+      root,
+      configFile: false,
+      base: './',
+      logLevel: 'silent',
+      resolve: runtimeResolve,
+      plugins: [aiI18n({ dts: false, splitChunk: false })],
+      build: {
+        minify: false,
+        modulePreload: false,
+        lib: {
+          entry: path.join(root, 'main.ts'),
+          formats: ['es'],
+          fileName: () => 'index.js',
+        },
+      },
+    });
+    const builtJs = await readJsFiles(path.join(root, 'dist'));
+    expect(builtJs).not.toContain('await __activateModule(');
+
+    const script = `import fs from 'node:fs/promises'; const requests=[]; globalThis.fetch=async url=>{requests.push(new URL(url).pathname.split('/locales/')[1]);return Response.json(JSON.parse(await fs.readFile(new URL(url),'utf8')))}; const app=await import('./dist/index.js'); await app.setLang('en-US'); const lazy=await app.open(); console.log(JSON.stringify({home:app.home(),label:lazy.label,requests}));`;
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      ['--input-type=module', '-e', script],
+      { cwd: root },
+    );
+    expect(JSON.parse(stdout)).toEqual({
+      home: 'Home',
+      label: 'Save',
+      requests: [expect.stringMatching(/^en-US\/common\.[0-9a-f]{8}\.json$/)],
+    });
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
