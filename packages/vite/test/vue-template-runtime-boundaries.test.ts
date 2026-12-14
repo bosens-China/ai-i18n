@@ -4,7 +4,7 @@ import { analyzeModule, extractMessages } from '../src';
 import {
   extractFrameworkSource,
   frameworkTranslationHooks,
-} from '../src/framework';
+} from '../src/framework/framework';
 import { options, setupPlugin } from './plugin-test-utils';
 
 describe('Vue Options template Runtime boundaries', () => {

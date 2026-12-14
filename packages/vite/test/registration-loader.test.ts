@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
-import { loadRegistration } from '../src/registration-loader';
-import type { FileStore } from '../src/file-store';
-import type { ProjectState } from '../src/project-state';
+import { loadRegistration } from '../src/transform/registration-loader';
+import type { FileStore } from '../src/store/file-store';
+import type { ProjectState } from '../src/state/project-state';
 
 test('registration watches Windows dependency paths without loading the dependency graph', async () => {
   const addWatchFile = vi.fn();

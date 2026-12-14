@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { expect, test } from 'vitest';
 import { cliScript, installPlugin, runCli } from './cli-fixture.js';
-import { ExtractionIndex } from '../src/extraction-index.js';
+import { ExtractionIndex } from '../src/store/extraction-index.js';
 
 const exec = promisify(execFile);
 const plugin = pathToFileURL(path.resolve('packages/vite/dist/index.js')).href;

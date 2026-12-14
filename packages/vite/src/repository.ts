@@ -1,6 +1,6 @@
-export { ExtractionIndex } from './extraction-index.js';
-export { buildTranslationCatalog } from './translation-catalog.js';
+export { ExtractionIndex } from './store/extraction-index.js';
+export { buildTranslationCatalog } from './store/translation-catalog.js';
 export type {
   TranslationCatalog,
   TranslationCatalogEntry,
-} from './translation-adapter.js';
+} from './store/translation-adapter.js';

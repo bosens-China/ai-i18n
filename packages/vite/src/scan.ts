@@ -2,14 +2,14 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import { createServer, type InlineConfig, type PluginOption } from 'vite';
 import { diagnosticMessage } from '@ai-i18n/analyzer';
-import { aiI18nPluginApi, type AiI18nScanConfig } from './plugin-api.js';
-import { ensureScan } from './scan-catalog.js';
-import { loadAiI18nConfig } from './config.js';
+import { aiI18nPluginApi, type AiI18nScanConfig } from './plugin/api.js';
+import { ensureScan } from './scan/catalog.js';
+import { loadAiI18nConfig } from './config/loader.js';
 import {
   analyzeModule,
   findRuntimeImportDeclarations,
   findUnboundReferences,
-} from './yuku-analyzer.js';
+} from './shared/yuku-analyzer.js';
 
 /** Skill 脚本入口：只转换入口依赖，不调用 Vite Build 或执行页面代码。 */
 export async function scanProject(

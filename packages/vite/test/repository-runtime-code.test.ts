@@ -1,6 +1,6 @@
 import { createI18nRuntime } from '@ai-i18n/core';
 import { afterEach, expect, test, vi } from 'vitest';
-import { createLocalePackets } from '../src/locale-packets';
+import { createLocalePackets } from '../src/runtime/packets';
 
 afterEach(() => vi.unstubAllGlobals());
 

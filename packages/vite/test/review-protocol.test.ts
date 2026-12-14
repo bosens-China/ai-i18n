@@ -9,8 +9,8 @@ import {
   resolveAiI18nReviewService,
   type ReviewSnapshot,
 } from '@ai-i18n/vite/review-protocol';
-import { aiI18n } from '../src/plugin.js';
-import { ExtractionIndex } from '../src/extraction-index.js';
+import { aiI18n } from '../src/plugin/plugin.js';
+import { ExtractionIndex } from '../src/store/extraction-index.js';
 
 test('review mutations distinguish committed writes from failures before a write when a snapshot cannot load', async () => {
   const root = await fs.realpath(

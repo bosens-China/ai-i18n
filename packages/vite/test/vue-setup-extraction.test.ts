@@ -6,7 +6,7 @@ import { analyzeModule, extractMessages } from '../src';
 import {
   extractFrameworkSource,
   frameworkTranslationHooks,
-} from '../src/framework';
+} from '../src/framework/framework';
 import { locationOf } from './vue-extraction-test-utils';
 
 describe('Vue setup source extraction', () => {

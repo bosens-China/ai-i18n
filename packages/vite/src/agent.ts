@@ -3,13 +3,13 @@ export const agentContractVersion = 1;
 export { hasSameTemplateTokens, parseMessageId } from '@ai-i18n/core';
 export { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 export { parseProtocolJson } from '@ai-i18n/core/internal/files';
-export { loadAiI18nConfig } from './config.js';
-export { ExtractionIndex } from './extraction-index.js';
-export { normalizeOptions } from './plugin-utils.js';
+export { loadAiI18nConfig } from './config/loader.js';
+export { ExtractionIndex } from './store/extraction-index.js';
+export { normalizeOptions } from './config/normalize.js';
 export {
   readLocaleLayers,
   validateMessages,
   withLocaleWriteLock,
   writeLocale,
-} from './manual-translations.js';
+} from './store/manual-translations.js';
 export { scanConfiguredProject } from './scan.js';

@@ -2,8 +2,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import { RepositoryStore } from '../src/repository-store.js';
-import { readLocale, writeLocale } from '../src/manual-translations.js';
+import { RepositoryStore } from '../src/store/repository-store.js';
+import { readLocale, writeLocale } from '../src/store/manual-translations.js';
 
 it.each(['constructor', 'toString', '__proto__'])(
   'preserves the message key %s in manual and generated locales',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createI18nRuntime } from '@ai-i18n/core';
-import { html, htmlBridgeCode, transformHtml } from '../src/html';
+import { html, htmlBridgeCode, transformHtml } from '../src/html/html';
 
 describe('HTML extractor', () => {
   it('extracts complete text nodes and whitelisted attributes with escaping', () => {

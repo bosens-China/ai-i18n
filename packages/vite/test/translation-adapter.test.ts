@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import {
   validateTranslationSnapshot,
   type TranslationCatalog,
-} from '../src/translation-adapter.js';
+} from '../src/store/translation-adapter.js';
 
 const catalog: TranslationCatalog = {
   sourceLang: 'zh-CN',

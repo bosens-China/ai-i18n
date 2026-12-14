@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { ExtractionIndex } from '../src/extraction-index';
+import { ExtractionIndex } from '../src/store/extraction-index';
 
 test('isolates app indices and fully replaces stale locations', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-index-'));

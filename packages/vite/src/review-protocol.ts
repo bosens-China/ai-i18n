@@ -1,8 +1,8 @@
 import type { ViteDevServer } from 'vite';
 import type { ReviewService } from '@ai-i18n/core';
 import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
-import { aiI18nPluginApi, type AiI18nPluginApi } from './plugin-api.js';
-import { createRepositoryReviewService } from './repository-review-service.js';
+import { aiI18nPluginApi, type AiI18nPluginApi } from './plugin/api.js';
+import { createRepositoryReviewService } from './review/service.js';
 
 export {
   createReviewApiMiddleware,

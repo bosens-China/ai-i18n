@@ -3,9 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { build, createServer } from 'vite';
-import { aiI18n } from '../src/config-plugin';
+import { aiI18n } from '../src/plugin/config-plugin';
 import { loadAiI18nConfig } from '../src/config';
-import { aiI18nPluginApi } from '../src/plugin-api';
+import { aiI18nPluginApi } from '../src/plugin/api';
 import { scanProject, scanConfiguredProject } from '../src/scan';
 
 const roots: string[] = [];

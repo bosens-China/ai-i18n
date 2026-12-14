@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { resolveAnalysisDependencies } from '../src/analysis-dependencies';
-import { ProjectState } from '../src/project-state';
+import { resolveAnalysisDependencies } from '../src/transform/analysis-dependencies';
+import { ProjectState } from '../src/state/project-state';
 
 it('defers refresh for an unloaded target but refreshes loaded and redirected dependencies', async () => {
   const project = new ProjectState('/workspace', {

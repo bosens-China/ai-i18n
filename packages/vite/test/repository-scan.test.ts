@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test, vi } from 'vitest';
-import { aiI18n } from '../src/plugin.js';
+import { aiI18n } from '../src/plugin/plugin.js';
 import { scanProject } from '../src/scan.js';
 
 test('explicit scan refreshes the index and locales without writing extracted shards', async () => {
@@ -53,7 +53,7 @@ test('explicit scan refreshes the index and locales without writing extracted sh
         ),
       ),
     ).toEqual({ 首页: 'Home' });
-    const { ExtractionIndex } = await import('../src/extraction-index');
+    const { ExtractionIndex } = await import('../src/store/extraction-index');
     expect(await new ExtractionIndex(root).load()).toEqual({
       首页: [expect.stringMatching(/^main\.ts:1:\d+$/)],
     });

@@ -3,8 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { createServer } from 'vite';
 import { expect, test, vi } from 'vitest';
-import { aiI18n } from '../src/plugin.js';
-import { ExtractionIndex } from '../src/extraction-index.js';
+import { aiI18n } from '../src/plugin/plugin.js';
+import { ExtractionIndex } from '../src/store/extraction-index.js';
 
 test('Dev transforms annotated calls without writing extraction data', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-dev-new-'));

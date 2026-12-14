@@ -5,10 +5,10 @@ import { build, preview } from 'vite';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { aiI18n } from '../src/plugin';
-import { readLocale, writeLocale } from '../src/manual-translations';
-import { createLocalePackets } from '../src/locale-packets';
-import type { AiI18nOptions } from '../src/options';
+import { aiI18n } from '../src/plugin/plugin';
+import { readLocale, writeLocale } from '../src/store/manual-translations';
+import { createLocalePackets } from '../src/runtime/packets';
+import type { AiI18nOptions } from '../src/config/options';
 
 const runtimeResolve = {
   alias: {

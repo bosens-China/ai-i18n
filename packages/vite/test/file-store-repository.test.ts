@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { FileStore } from '../src/file-store.js';
+import { FileStore } from '../src/store/file-store.js';
 
 test('repository mode does not write extraction or translation data during Dev sync', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-dev-'));

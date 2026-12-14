@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ResolvedConfig } from 'vite';
-import { injectBuiltLocaleHints } from '../src/locale-loading';
-import { planLocaleOutput } from '../src/locale-output';
-import { localePacketFile, localePacketUrl } from '../src/locale-packet-path';
-import { fillRuntimePlan } from '../src/repository-runtime-code';
-import type { PreparedRepository } from '../src/repository-store';
-import type { NormalizedAiI18nOptions } from '../src/project-state';
+import { injectBuiltLocaleHints } from '../src/locale/loading';
+import { planLocaleOutput } from '../src/locale/output';
+import { localePacketFile, localePacketUrl } from '../src/runtime/packet-path';
+import { fillRuntimePlan } from '../src/locale/runtime-code';
+import type { PreparedRepository } from '../src/store/repository-store';
+import type { NormalizedAiI18nOptions } from '../src/state/project-state';
 
 function createPrepared(messages: Record<string, string>): PreparedRepository {
   return {

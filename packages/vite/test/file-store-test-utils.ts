@@ -2,11 +2,11 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach } from 'vitest';
-import { FileStore } from '../src/file-store';
+import { FileStore } from '../src/store/file-store';
 import {
   ProjectState,
   type NormalizedAiI18nOptions,
-} from '../src/project-state';
+} from '../src/state/project-state';
 
 const tempDirs: string[] = [];
 

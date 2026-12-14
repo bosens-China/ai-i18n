@@ -1,14 +1,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { normalizePath, type ViteDevServer } from 'vite';
-import type { AiI18nPluginApi } from '../plugin-api.js';
-import { indexLocations } from '../extraction-index.js';
-import { fileExists } from '../json-files.js';
+import type { AiI18nPluginApi } from '../plugin/api.js';
+import { indexLocations } from '../store/extraction-index.js';
+import { fileExists } from '../store/json-files.js';
 import {
   assertScanDiagnostics,
   scanEntries,
   walkScanGraph,
-} from '../scan-graph.js';
+} from '../scan/graph.js';
 
 export function locationFile(location: string): string {
   return location.replace(/:\d+:\d+$/u, '');

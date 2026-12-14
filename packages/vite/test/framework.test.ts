@@ -7,7 +7,7 @@ import {
   resolveFramework,
   SOURCE_RE,
   writeFrameworkTypes,
-} from '../src/framework';
+} from '../src/framework/framework';
 
 const tempDirs: string[] = [];
 

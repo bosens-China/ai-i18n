@@ -2,8 +2,8 @@ import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs/promises';
 import { expect, test, vi } from 'vitest';
-import { RepositoryStore } from '../src/repository-store';
-import { readLocale, writeLocale } from '../src/manual-translations';
+import { RepositoryStore } from '../src/store/repository-store';
+import { readLocale, writeLocale } from '../src/store/manual-translations';
 
 test('filters both layers before requesting each target and reuses persisted results', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-adapter-'));

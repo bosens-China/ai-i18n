@@ -3,8 +3,8 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import { DuplicateJsonKeyError } from '@ai-i18n/core/internal/files';
 import { setup } from './file-store-test-utils';
-import { readJson } from '../src/json-files';
-import { writeProtocolJson } from '../src/file-store-io';
+import { readJson } from '../src/store/json-files';
+import { writeProtocolJson } from '../src/store/file-store-io';
 
 it('rejects conflicting duplicate keys without changing manual input', async () => {
   const { root } = await setup();
@@ -12,7 +12,7 @@ it('rejects conflicting duplicate keys without changing manual input', async () 
   await fs.mkdir(path.dirname(file), { recursive: true });
   const raw = '{"保存":"Save","保存":"Store"}';
   await fs.writeFile(file, raw);
-  const { readLocale } = await import('../src/manual-translations');
+  const { readLocale } = await import('../src/store/manual-translations');
   await expect(
     readLocale(path.join(root, 'i18n'), 'en-US', true),
   ).rejects.toBeInstanceOf(DuplicateJsonKeyError);

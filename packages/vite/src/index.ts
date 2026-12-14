@@ -3,31 +3,31 @@ export {
   Analyzer,
   analyzeModule,
   extractMessages,
-} from './yuku-analyzer.js';
+} from './shared/yuku-analyzer.js';
 export type {
   ExtractResult,
   ExtractWarning,
   ExtractedMessage,
-} from './yuku-analyzer.js';
-export { aiI18n, type AiI18nPluginOptions } from './config-plugin.js';
+} from './shared/yuku-analyzer.js';
+export { aiI18n, type AiI18nPluginOptions } from './plugin/config-plugin.js';
 export {
   defineConfig,
   type AiI18nConfig,
   type AiI18nConfigExport,
-} from './config.js';
+} from './config/loader.js';
 export type {
   AiI18nDiagnosticsOptions,
   AiI18nLocaleLoadingOptions,
   AiI18nOptions,
   AiI18nPersistOptions,
-} from './options.js';
+} from './config/options.js';
 export type {
   TranslationAdapter,
   TranslationCatalog,
   TranslationSnapshot,
-} from './translation-adapter.js';
-export type { AiI18nFramework } from './framework.js';
-export type { HtmlExtractorOptions } from './html.js';
+} from './store/translation-adapter.js';
+export type { AiI18nFramework } from './framework/framework.js';
+export type { HtmlExtractorOptions } from './html/html.js';
 export type {
   I18nRuntime,
   LangLoadState,

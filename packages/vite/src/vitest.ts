@@ -5,21 +5,22 @@ import {
   resolveFramework,
   SOURCE_RE,
   type AiI18nFramework,
-} from './framework.js';
-import type { AiI18nOptions } from './options.js';
-import { normalizeOptions, shouldIgnoreSource } from './plugin-utils.js';
+} from './framework/framework.js';
+import type { AiI18nOptions } from './config/options.js';
+import { normalizeOptions } from './config/normalize.js';
+import { shouldIgnoreSource } from './transform/source-utils.js';
 import {
   assertDirectDefineI18nMessagesCalls,
   sourceRegistration,
   transformDefineI18nMessages,
-} from './source-registration.js';
-import type { NormalizedAiI18nOptions } from './project-state.js';
+} from './transform/source-registration.js';
+import type { NormalizedAiI18nOptions } from './state/project-state.js';
 import {
   AI_I18N_VIRTUAL_MODULE_ID,
   analyzeModule,
   findDefineI18nMessagesCalls,
   findUnboundReferences,
-} from './yuku-analyzer.js';
+} from './shared/yuku-analyzer.js';
 
 const TEST_RUNTIME_ID = '\0virtual:ai-i18n:vitest';
 

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { normalizeOptions } from '../src/plugin-utils';
+import { normalizeOptions } from '../src/config/normalize';
 
 it.each([
   ['en-US', 'en-us'],

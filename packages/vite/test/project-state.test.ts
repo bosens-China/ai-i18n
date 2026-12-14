@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ProjectState } from '../src/project-state';
+import { ProjectState } from '../src/state/project-state';
 
 const options = {
   sourceLang: 'zh-CN',
