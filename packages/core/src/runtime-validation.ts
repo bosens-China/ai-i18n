@@ -1,9 +1,87 @@
 import { diagnosticMessage } from './diagnostics.js';
+import {
+  TranslationConflictError,
+  type LangOption,
+  type TranslationValue,
+} from './schema.js';
 import type {
   LocaleLoader,
   LocaleMessages,
   ModuleMessages,
 } from './runtime.js';
+
+export function assertModuleId(moduleId: string): void {
+  if (!moduleId) {
+    throw new Error(
+      diagnosticMessage(
+        '[ai-i18n] moduleId 不能为空。',
+        '[ai-i18n] moduleId must not be empty.',
+      ),
+    );
+  }
+}
+
+export function applyModuleMessages(
+  targetCatalog: Map<string, Map<string, TranslationValue>>,
+  moduleId: string,
+  moduleMessages: ModuleMessages,
+  allowedLocales: Set<string>,
+  localeCount: number,
+  atomic = false,
+): void {
+  validateModule(moduleId, moduleMessages, allowedLocales, localeCount);
+  const pending: [Map<string, TranslationValue>, string, TranslationValue][] =
+    [];
+  for (const [locale, messages] of Object.entries(moduleMessages)) {
+    const localeMessages = targetCatalog.get(locale)!;
+    for (const [id, value] of Object.entries(messages)) {
+      const previous = localeMessages.get(id);
+      if (previous != null && value != null && previous !== value) {
+        throw new TranslationConflictError(id, locale);
+      }
+      if (previous == null || value !== null) {
+        if (atomic) pending.push([localeMessages, id, value]);
+        else localeMessages.set(id, value);
+      }
+    }
+  }
+  for (const [localeMessages, id, value] of pending) {
+    localeMessages.set(id, value);
+  }
+}
+
+export function validateRuntimeOptions(
+  locales: readonly LangOption[],
+  sourceLang: string,
+  defaultLang: string,
+): Set<string> {
+  const localeValues = new Set(locales.map((locale) => locale.value));
+  if (localeValues.size !== locales.length) {
+    throw new Error(
+      diagnosticMessage(
+        '[ai-i18n] locale 的 value 不能重复。',
+        '[ai-i18n] locale values must be unique.',
+      ),
+    );
+  }
+  if (!localeValues.has(sourceLang)) {
+    throw new Error(
+      diagnosticMessage(
+        '[ai-i18n] sourceLang 必须匹配 locales 中的某个 value。',
+        '[ai-i18n] sourceLang must match a value in locales.',
+      ),
+    );
+  }
+  if (!localeValues.has(defaultLang)) {
+    throw new Error(
+      diagnosticMessage(
+        '[ai-i18n] defaultLang 必须匹配 locales 中的某个 value。',
+        '[ai-i18n] defaultLang must match a value in locales.',
+      ),
+    );
+  }
+  return localeValues;
+}
 
 export function validateLocaleMessages(
   locale: string,

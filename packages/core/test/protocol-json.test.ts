@@ -59,3 +59,8 @@ it('retains native JSON syntax validation', () => {
     );
   }
 });
+
+it('rejects excessively nested JSON to prevent stack overflow', () => {
+  const deep = `${'['.repeat(260)}0${']'.repeat(260)}`;
+  expect(() => parseProtocolJson(deep, 'deep.json')).toThrowError(SyntaxError);
+});

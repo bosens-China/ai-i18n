@@ -318,11 +318,52 @@ describe('@ai-i18n/core runtime', () => {
 
     expect(() =>
       runtime.registerModule('src/b.ts', {
-        'zh-CN': { 保存: '保存' },
-        'en-US': { 保存: 'Store' },
+        'zh-CN': { 取消: '取消', 保存: '保存' },
+        'en-US': { 取消: 'Cancel', 保存: 'Store' },
       }),
     ).toThrow(TranslationConflictError);
     expect(runtime.t('保存')).toBe('Save');
+    // 新增模块冲突时，同一模块中先出现的键也不能泄露进目录。
+    expect(runtime.t('取消')).toBe('取消');
+  });
+
+  it('registers distinct modules incrementally and replaces existing ones cleanly', () => {
+    const runtime = createI18nRuntime({
+      sourceLang: 'zh-CN',
+      defaultLang: 'en-US',
+      locales,
+    });
+    for (let i = 0; i < 50; i++) {
+      const key = `项${i}`;
+      runtime.registerModule(`src/m${i}.ts`, {
+        'zh-CN': { [key]: key },
+        'en-US': { [key]: `Item ${i}` },
+      });
+    }
+    expect(runtime.t('项0')).toBe('Item 0');
+    expect(runtime.t('项49')).toBe('Item 49');
+    // 再次 registerModule 同一 id 应回退到替换语义并清除旧键。
+    runtime.registerModule('src/m0.ts', {
+      'zh-CN': { 新项: '新项' },
+      'en-US': { 新项: 'New item' },
+    });
+    expect(runtime.t('项0')).toBe('项0');
+    expect(runtime.t('新项')).toBe('New item');
+  });
+
+  it('translates explicit fallback IDs and skips empty fallbacks', () => {
+    const runtime = createI18nRuntime({
+      sourceLang: 'zh-CN',
+      defaultLang: 'en-US',
+      locales,
+    });
+    runtime.registerModule('src/a.ts', {
+      'zh-CN': { 保存: '保存' },
+      'en-US': { 保存: 'Save' },
+    });
+    expect(runtime.translate('保存#按钮', '保存', '保存')).toBe('Save');
+    expect(runtime.translate('保存#按钮', '保存', '')).toBe('保存');
+    expect(runtime.translate('未翻译', '未翻译')).toBe('未翻译');
   });
 
   it('notifies subscribers for language and module changes', async () => {

@@ -151,4 +151,38 @@ describe('@ai-i18n/core runtime locale loading', () => {
       error,
     );
   });
+
+  it('preserves concurrent replaceLocale updates and notifies on synchronous fresh loads', async () => {
+    let finish!: (messages: Record<string, string>) => void;
+    const runtime = createI18nRuntime({
+      sourceLang: 'zh-CN',
+      defaultLang: 'zh-CN',
+      locales,
+      loadActiveLocale: () =>
+        new Promise<Record<string, string>>((resolve) => {
+          finish = resolve;
+        }),
+    });
+    runtime.registerModule('src/app.ts', { 'zh-CN': { 保存: '保存' } });
+    const loading = runtime.setLang('en-US');
+    runtime.replaceLocale('en-US', { 保存: 'Hot Save' });
+    finish({ 保存: 'Stale Save' });
+    await loading;
+    expect(runtime.t('保存')).toBe('Hot Save');
+
+    let step = 0;
+    const syncRuntime = createI18nRuntime({
+      sourceLang: 'zh-CN',
+      defaultLang: 'zh-CN',
+      locales,
+      loadActiveLocale: () => ({ 保存: step++ === 0 ? 'Save 1' : 'Save 2' }),
+    });
+    syncRuntime.registerModule('src/app.ts', { 'zh-CN': { 保存: '保存' } });
+    await syncRuntime.setLang('en-US');
+    const listener = vi.fn();
+    syncRuntime.subscribe(listener);
+    await syncRuntime.refreshLang();
+    expect(syncRuntime.t('保存')).toBe('Save 2');
+    expect(listener).toHaveBeenCalledOnce();
+  });
 });

@@ -1,3 +1,5 @@
+import { diagnosticMessage } from './diagnostics.js';
+
 export type MessageTreeValue =
   | string
   | number
@@ -71,4 +73,3 @@ function mapMessageTree(
     ancestors.delete(value);
   }
 }
-import { diagnosticMessage } from './diagnostics.js';

@@ -1,3 +1,5 @@
+import { diagnosticMessage } from './diagnostics.js';
+
 export type TranslationValue = string | null;
 
 export interface LangOption {
@@ -25,8 +27,8 @@ export interface LocaleFileV1 {
 }
 
 export class AiI18nSchemaError extends Error {
-  constructor(message: string) {
-    super(`[ai-i18n] ${message}`);
+  constructor(chinese: string, english = chinese) {
+    super(`[ai-i18n] ${diagnosticMessage(chinese, english)}`);
     this.name = 'AiI18nSchemaError';
   }
 }
@@ -37,7 +39,10 @@ export class TranslationConflictError extends Error {
     readonly locale: string,
   ) {
     super(
-      `[ai-i18n] message "${messageId}" has conflicting non-null translations for locale "${locale}"`,
+      diagnosticMessage(
+        `[ai-i18n] 消息“${messageId}”在语言“${locale}”存在冲突的非空译文。`,
+        `[ai-i18n] message "${messageId}" has conflicting non-null translations for locale "${locale}"`,
+      ),
     );
     this.name = 'TranslationConflictError';
   }
@@ -48,7 +53,8 @@ export function parseExtractedFile(value: unknown): ExtractedFile {
   exactKeys(root, ['version', 'source', 'messages'], 'extracted');
   exactVersion(root, 'extracted', 1);
   string(root.source, 'extracted.source');
-  if (!Array.isArray(root.messages)) fail('extracted.messages', 'an array');
+  if (!Array.isArray(root.messages))
+    fail('extracted.messages', '数组', 'an array');
   root.messages.forEach((message, index) => {
     const path = `extracted.messages.${index}`;
     const entry = record(message, path);
@@ -56,7 +62,8 @@ export function parseExtractedFile(value: unknown): ExtractedFile {
     string(entry.id, `${path}.id`);
     string(entry.source, `${path}.source`);
     if (entry.comment !== undefined) string(entry.comment, `${path}.comment`);
-    if (!Array.isArray(entry.locations)) fail(`${path}.locations`, 'an array');
+    if (!Array.isArray(entry.locations))
+      fail(`${path}.locations`, '数组', 'an array');
     entry.locations.forEach((location, locationIndex) => {
       const locationPath = `${path}.locations.${locationIndex}`;
       const item = record(location, locationPath);
@@ -84,7 +91,7 @@ function translations(value: unknown, path: string): void {
   const entries = record(value, path);
   for (const [locale, translation] of Object.entries(entries)) {
     if (typeof translation !== 'string' && translation !== null) {
-      fail(`${path}.${locale}`, 'a string or null');
+      fail(`${path}.${locale}`, '字符串或 null', 'a string or null');
     }
   }
 }
@@ -97,7 +104,10 @@ function exactKeys(
   const allowed = new Set(expected);
   const unknown = Object.keys(value).find((key) => !allowed.has(key));
   if (unknown) {
-    throw new AiI18nSchemaError(`${path}.${unknown} is not part of the schema`);
+    throw new AiI18nSchemaError(
+      `${path}.${unknown} 不属于 schema 定义字段。`,
+      `${path}.${unknown} is not part of the schema`,
+    );
   }
 }
 
@@ -108,6 +118,7 @@ function exactVersion(
 ): void {
   if (value.version !== expected) {
     throw new AiI18nSchemaError(
+      `${schema} schema 版本必须为 ${expected}；实际收到 ${String(value.version)}。`,
       `${schema} schema version must be ${expected}; received ${String(value.version)}`,
     );
   }
@@ -115,21 +126,24 @@ function exactVersion(
 
 function record(value: unknown, path: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    fail(path, 'an object');
+    fail(path, '对象', 'an object');
   }
   return value as Record<string, unknown>;
 }
 
 function string(value: unknown, path: string): asserts value is string {
-  if (typeof value !== 'string') fail(path, 'a string');
+  if (typeof value !== 'string') fail(path, '字符串', 'a string');
 }
 
 function integer(value: unknown, path: string, minimum: number): void {
   if (!Number.isInteger(value) || (value as number) < minimum) {
-    fail(path, `an integer >= ${minimum}`);
+    fail(path, `>= ${minimum} 的整数`, `an integer >= ${minimum}`);
   }
 }
 
-function fail(path: string, expected: string): never {
-  throw new AiI18nSchemaError(`${path} must be ${expected}`);
+function fail(path: string, expectedZh: string, expectedEn: string): never {
+  throw new AiI18nSchemaError(
+    `${path} 必须是${expectedZh}。`,
+    `${path} must be ${expectedEn}`,
+  );
 }

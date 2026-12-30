@@ -4,13 +4,14 @@ import {
   writePersistedLang,
 } from './runtime-persistence.js';
 import {
+  applyModuleMessages,
+  assertModuleId,
   validateLocaleMessages,
   validateLocaleLoaders,
-  validateModule,
+  validateRuntimeOptions,
 } from './runtime-validation.js';
 import type { LangOption, TranslationValue } from './schema.js';
 import { diagnosticMessage } from './diagnostics.js';
-import { TranslationConflictError } from './schema.js';
 import { hasSameTemplateTokens } from './template.js';
 import { createTranslate, type Translate } from './translate.js';
 import { createMessageId } from './message-id.js';
@@ -59,31 +60,11 @@ export interface I18nRuntime {
 
 export function createI18nRuntime(options: I18nRuntimeOptions): I18nRuntime {
   const locales = options.locales.map((locale) => ({ ...locale }));
-  const localeValues = new Set(locales.map((locale) => locale.value));
-  if (localeValues.size !== locales.length) {
-    throw new Error(
-      diagnosticMessage(
-        '[ai-i18n] locale 的 value 不能重复。',
-        '[ai-i18n] locale values must be unique.',
-      ),
-    );
-  }
-  if (!localeValues.has(options.sourceLang)) {
-    throw new Error(
-      diagnosticMessage(
-        '[ai-i18n] sourceLang 必须匹配 locales 中的某个 value。',
-        '[ai-i18n] sourceLang must match a value in locales.',
-      ),
-    );
-  }
-  if (!localeValues.has(options.defaultLang)) {
-    throw new Error(
-      diagnosticMessage(
-        '[ai-i18n] defaultLang 必须匹配 locales 中的某个 value。',
-        '[ai-i18n] defaultLang must match a value in locales.',
-      ),
-    );
-  }
+  const localeValues = validateRuntimeOptions(
+    locales,
+    options.sourceLang,
+    options.defaultLang,
+  );
   const listeners = new Set<() => void>();
   const localeLoaders = options.localeLoaders;
   const lazy =
@@ -93,10 +74,15 @@ export function createI18nRuntime(options: I18nRuntimeOptions): I18nRuntime {
     readPersistedLang(persistenceKey, localeValues) ?? options.defaultLang;
   const loadedLocales = new Map<string, LocaleMessages>();
   const pendingLocaleUpdates = new Map<string, LocaleMessages>();
+  const localeUpdateVersions = new Map<string, number>();
   const localeLoads = new Map<string, Promise<LocaleMessages>>();
   const templateWarnings = new Set<string>();
+  const allowedLocales = lazy ? new Set([options.sourceLang]) : localeValues;
+  const expectedLocaleCount = lazy ? 1 : locales.length;
   let modules = new Map<string, ModuleMessages>();
-  let catalog = new Map<string, Map<string, TranslationValue>>();
+  let catalog = new Map<string, Map<string, TranslationValue>>(
+    locales.map((locale) => [locale.value, new Map()]),
+  );
   let currentLang = lazy ? options.sourceLang : initialLang;
   let langLoadState: LangLoadState = idleLangLoadState;
   let languageRequest = 0;
@@ -107,43 +93,41 @@ export function createI18nRuntime(options: I18nRuntimeOptions): I18nRuntime {
   validateLocaleLoaders(localeLoaders, localeValues, options.sourceLang);
 
   function rebuild(nextModules: Map<string, ModuleMessages>) {
-    const nextCatalog = new Map<string, Map<string, TranslationValue>>();
-    for (const locale of locales) nextCatalog.set(locale.value, new Map());
-
-    for (const [moduleId, moduleMessages] of nextModules) {
-      validateModule(
-        moduleId,
-        moduleMessages,
-        lazy ? new Set([options.sourceLang]) : localeValues,
-        lazy ? 1 : locales.length,
+    const nextCatalog = new Map<string, Map<string, TranslationValue>>(
+      locales.map((locale) => [locale.value, new Map()]),
+    );
+    for (const [id, data] of nextModules)
+      applyModuleMessages(
+        nextCatalog,
+        id,
+        data,
+        allowedLocales,
+        expectedLocaleCount,
       );
-      for (const [locale, messages] of Object.entries(moduleMessages)) {
-        const localeMessages = nextCatalog.get(locale)!;
-        for (const [id, value] of Object.entries(messages)) {
-          const previous = localeMessages.get(id);
-          if (previous != null && value != null && previous !== value) {
-            throw new TranslationConflictError(id, locale);
-          }
-          if (previous == null || value !== null) localeMessages.set(id, value);
-        }
-      }
-    }
-    for (const [locale, messages] of loadedLocales) {
+    for (const [locale, messages] of loadedLocales)
       nextCatalog.set(locale, new Map(Object.entries(messages)));
-    }
     modules = nextModules;
     catalog = nextCatalog;
   }
 
-  function updateModule(moduleId: string, messages: ModuleMessages) {
-    if (!moduleId) {
-      throw new Error(
-        diagnosticMessage(
-          '[ai-i18n] moduleId 不能为空。',
-          '[ai-i18n] moduleId must not be empty.',
-        ),
-      );
-    }
+  function registerModule(moduleId: string, messages: ModuleMessages) {
+    assertModuleId(moduleId);
+    // 已注册模块可能删改旧键，回退到全量重建以保持语义一致。
+    if (modules.has(moduleId)) return replaceModule(moduleId, messages);
+    applyModuleMessages(
+      catalog,
+      moduleId,
+      messages,
+      allowedLocales,
+      expectedLocaleCount,
+      true,
+    );
+    modules.set(moduleId, messages);
+    notify();
+  }
+
+  function replaceModule(moduleId: string, messages: ModuleMessages) {
+    assertModuleId(moduleId);
     const nextModules = new Map(modules);
     nextModules.set(moduleId, messages);
     rebuild(nextModules);
@@ -169,13 +153,17 @@ export function createI18nRuntime(options: I18nRuntimeOptions): I18nRuntime {
   function translate(
     messageId: string,
     sourceFallback: string,
-    fallbackMessageId = createMessageId(sourceFallback),
+    fallbackMessageId?: string,
   ) {
     const messages = catalog.get(currentLang);
     let value = messages?.get(messageId);
-    if ((value === null || value === undefined) && fallbackMessageId) {
-      messageId = fallbackMessageId;
-      value = messages?.get(messageId);
+    if (value === null || value === undefined) {
+      // 仅在未命中时按需计算全局回退键，且回退键不同才二次查表。
+      const nextId = fallbackMessageId ?? createMessageId(sourceFallback);
+      if (nextId && nextId !== messageId) {
+        messageId = nextId;
+        value = messages?.get(messageId);
+      }
     }
     if (value !== null && value !== undefined) {
       if (!hasSameTemplateTokens(sourceFallback, value)) {
@@ -251,21 +239,33 @@ export function createI18nRuntime(options: I18nRuntimeOptions): I18nRuntime {
     ) {
       notify();
     }
+    let localeChanged = false;
     try {
       if (active) {
+        const updateVersion = localeUpdateVersions.get(value) ?? 0;
         let messages = active instanceof Promise ? await active : active;
         // 切换期间若新页面激活，原 setLang 和页面加载共同等待最新一组资源。
         while (request === languageRequest && revision !== activeRevision) {
           revision = activeRevision;
           messages = await options.loadActiveLocale!(value);
         }
-        if (
-          request === languageRequest &&
-          loadedLocales.get(value) !== messages
-        ) {
-          validateLocaleMessages(value, messages);
-          loadedLocales.set(value, messages);
-          rebuild(modules);
+        if (request === languageRequest) {
+          if (pendingLocaleUpdates.has(value)) {
+            // 优先保留等待期间到达的 HMR 更新，避免被在途旧响应覆盖。
+            const updated = pendingLocaleUpdates.get(value)!;
+            pendingLocaleUpdates.delete(value);
+            loadedLocales.set(value, updated);
+            rebuild(modules);
+            localeChanged = true;
+          } else if (
+            (localeUpdateVersions.get(value) ?? 0) === updateVersion &&
+            loadedLocales.get(value) !== messages
+          ) {
+            validateLocaleMessages(value, messages);
+            loadedLocales.set(value, messages);
+            rebuild(modules);
+            localeChanged = true;
+          }
         }
       } else if (needsLoad) await loadLocale(value);
     } catch (error: unknown) {
@@ -286,7 +286,7 @@ export function createI18nRuntime(options: I18nRuntimeOptions): I18nRuntime {
     currentLang = value;
     if (persist) writePersistedLang(persistenceKey, value);
     const stateChanged = updateLangLoadState(idleLangLoadState);
-    if (changed || stateChanged) {
+    if (changed || stateChanged || localeChanged) {
       notify();
     }
   }
@@ -335,8 +335,8 @@ export function createI18nRuntime(options: I18nRuntimeOptions): I18nRuntime {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    registerModule: updateModule,
-    replaceModule: updateModule,
+    registerModule,
+    replaceModule,
     unregisterModule(moduleId) {
       if (!modules.has(moduleId)) return;
       const nextModules = new Map(modules);
@@ -354,6 +354,10 @@ export function createI18nRuntime(options: I18nRuntimeOptions): I18nRuntime {
         );
       }
       validateLocaleMessages(locale, messages);
+      localeUpdateVersions.set(
+        locale,
+        (localeUpdateVersions.get(locale) ?? 0) + 1,
+      );
       if (!loadedLocales.has(locale)) {
         // HMR 不主动加载 locale；首次真正请求时用更新后的数据覆盖预取缓存。
         pendingLocaleUpdates.set(locale, messages);

@@ -18,6 +18,8 @@ export class DuplicateJsonKeyError extends SyntaxError {
   }
 }
 
+const MAX_JSON_DEPTH = 256;
+
 /** 原生解析负责语法；逐对象检查键，避免 JSON.parse 丢弃重复项后才开始校验。 */
 export function parseProtocolJson(text: string, file: string) {
   const value: unknown = JSON.parse(text);
@@ -60,7 +62,16 @@ export function parseProtocolJson(text: string, file: string) {
       column: clamped - lineStarts[low]! + 1,
     };
   };
-  function inspect(pointer: string): string {
+  function inspect(pointer: string, depth: number): string {
+    // 限制递归深度，避免极端嵌套 JSON 触发调用栈溢出（RangeError）。
+    if (depth > MAX_JSON_DEPTH) {
+      throw new SyntaxError(
+        diagnosticMessage(
+          `[ai-i18n] JSON 文件“${file}”嵌套深度超过 ${MAX_JSON_DEPTH}。`,
+          `[ai-i18n] JSON file "${file}" exceeds maximum nesting depth of ${MAX_JSON_DEPTH}.`,
+        ),
+      );
+    }
     const literal = token[0];
     advance();
     if (literal === '{') {
@@ -71,7 +82,7 @@ export function parseProtocolJson(text: string, file: string) {
         advance(); // 冒号
         advance();
         const child = `${pointer}/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`;
-        const normalized = inspect(child);
+        const normalized = inspect(child, depth + 1);
         const previous = members.get(key);
         if (previous) {
           if (previous.normalized !== normalized) {
@@ -99,7 +110,7 @@ export function parseProtocolJson(text: string, file: string) {
     if (literal === '[') {
       const items: string[] = [];
       while (token[0] !== ']') {
-        items.push(inspect(`${pointer}/${items.length}`));
+        items.push(inspect(`${pointer}/${items.length}`, depth + 1));
         if (token[0] === ',') advance();
       }
       advance();
@@ -110,6 +121,6 @@ export function parseProtocolJson(text: string, file: string) {
       ? JSON.stringify(JSON.parse(literal))
       : literal;
   }
-  inspect('');
+  inspect('', 0);
   return { value, duplicateCount };
 }
