@@ -9,10 +9,13 @@ import { readJson } from './json-files.js';
 export type Messages = Record<string, string>;
 
 export function validateMessages(value: unknown, name: string): Messages {
+  const prototype =
+    value && typeof value === 'object' ? Object.getPrototypeOf(value) : null;
   if (
     !value ||
     typeof value !== 'object' ||
     Array.isArray(value) ||
+    (prototype !== Object.prototype && prototype !== null) ||
     Object.values(value).some((item) => typeof item !== 'string')
   ) {
     throw new TypeError(
@@ -74,13 +77,21 @@ export async function withLocaleWriteLock<T>(
   }
 }
 
+export interface WriteLocaleOptions {
+  /** 调用方已在当前写锁内校验过目标文件时跳过重复解析。 */
+  validated?: boolean;
+}
+
 export async function writeLocale(
   directory: string,
   locale: string,
   messages: Messages,
   manual = false,
+  options?: WriteLocaleOptions,
 ): Promise<void> {
   const file = localePath(directory, locale, manual);
   await fs.mkdir(path.dirname(file), { recursive: true });
-  await writeProtocolJson(file, messages);
+  await writeProtocolJson(file, messages, {
+    skipValidation: options?.validated,
+  });
 }

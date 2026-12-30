@@ -20,7 +20,7 @@ it('rejects conflicting duplicate keys without changing manual input', async () 
 });
 
 it('blocks generated-file replacement when existing keys conflict', async () => {
-  const { root, store } = await setup();
+  const { root } = await setup();
   const file = path.join(root, 'source.json');
   const raw = '{"messages":{"key":"First","key":"Last"}}';
   await fs.writeFile(file, raw);
@@ -29,5 +29,4 @@ it('blocks generated-file replacement when existing keys conflict', async () => 
     writeProtocolJson(file, { messages: { key: 'New' } }),
   ).rejects.toBeInstanceOf(DuplicateJsonKeyError);
   expect(await fs.readFile(file, 'utf8')).toBe(raw);
-  await store.close();
 });

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { ResolvedConfig } from 'vite';
-import { injectBuiltLocaleHints } from '../src/locale/loading';
+import {
+  injectBuiltLocaleHints,
+  localeFromRequest,
+} from '../src/locale/loading';
+import { createLocalePackets } from '../src/runtime/packets';
 import { planLocaleOutput } from '../src/locale/output';
 import { localePacketFile, localePacketUrl } from '../src/runtime/packet-path';
 import { fillRuntimePlan } from '../src/locale/runtime-code';
@@ -152,4 +156,82 @@ describe('locale packet content hashing', () => {
       );
     },
   );
+
+  it('escapes HTML attributes, avoids replace $ expansion, and handles malformed locale URIs', () => {
+    const htmlAsset = {
+      type: 'asset' as const,
+      fileName: 'index.html',
+      source: '<html><head></head><body></body></html>',
+    };
+    const weirdLocale = 'en"x$&<y>';
+    const options: NormalizedAiI18nOptions = {
+      sourceLang: 'zh-CN',
+      defaultLang: 'zh-CN',
+      locales: [
+        { value: 'zh-CN', label: '中文' },
+        { value: weirdLocale, label: 'Weird' },
+      ],
+      persist: { key: 'ai-i18n:lang' },
+      loading: { preload: [weirdLocale], prefetch: [] },
+    };
+    injectBuiltLocaleHints(
+      { 'index.html': htmlAsset } as unknown as Parameters<
+        typeof injectBuiltLocaleHints
+      >[0],
+      { base: '/$app/' } as ResolvedConfig,
+      options,
+      { [weirdLocale]: { common: '12345678' } },
+    );
+    expect(htmlAsset.source).toContain(
+      'data-ai-i18n-locale="en&quot;x$&amp;&lt;y&gt;"',
+    );
+    expect(htmlAsset.source).not.toContain('</head><y>');
+    expect(localeFromRequest('/@ai-i18n/locale/%E0%A4%A.js')).toBeUndefined();
+    expect(localeFromRequest('virtual:ai-i18n/locale/%')).toBeUndefined();
+  });
+
+  it('prevents out-of-order packet loads from overwriting newer cache entries', async () => {
+    const resolvers = new Map<
+      string,
+      (value: Record<string, string>) => void
+    >();
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: string) =>
+      new Promise<Response>((resolve) => {
+        resolvers.set(url, (payload) =>
+          resolve(new Response(JSON.stringify(payload), { status: 200 })),
+        );
+      })) as typeof fetch;
+    try {
+      const packets = createLocalePackets(
+        {
+          groups: { 'en-US': { 'a.ts': ['async/a'], 'b.ts': ['async/b'] } },
+          hashes: {
+            'en-US': {
+              common: '11111111',
+              'async/a': '22222222',
+              'async/b': '33333333',
+            },
+          },
+        },
+        '/locales/',
+      );
+      packets.activate('a.ts');
+      const loadA = packets.load('en-US');
+      packets.activate('b.ts');
+      const loadAB = packets.load('en-US');
+      resolvers.get('/locales/en-US/common.11111111.json')!({ c: 'C' });
+      resolvers.get('/locales/en-US/async/b.33333333.json')!({ b: 'B' });
+      // 先完成后发起的大集合，再完成先发起的小集合。
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      resolvers.get('/locales/en-US/async/a.22222222.json')!({ a: 'A' });
+      const [first, second] = await Promise.all([loadA, loadAB]);
+      expect(first).toEqual({ c: 'C', a: 'A' });
+      expect(second).toEqual({ c: 'C', a: 'A', b: 'B' });
+      // 缓存必须仍为最新的 {common, a, b} 集合，直接同步命中。
+      expect(packets.load('en-US')).toEqual({ c: 'C', a: 'A', b: 'B' });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });

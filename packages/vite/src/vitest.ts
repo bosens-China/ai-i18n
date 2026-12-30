@@ -2,7 +2,6 @@ import path from 'node:path';
 import { normalizePath, type ConfigEnv, type Plugin } from 'vite';
 import {
   extractFrameworkSource,
-  frameworkAutoImports,
   resolveFramework,
   SOURCE_RE,
   type AiI18nFramework,
@@ -10,19 +9,20 @@ import {
 import { findAiI18nConfigFile, loadAiI18nConfig } from './config/loader.js';
 import type { AiI18nOptions } from './config/options.js';
 import { normalizeOptions } from './config/normalize.js';
+import { frameworkAdapterCode } from './locale/runtime-code.js';
 import { shouldIgnoreSource } from './transform/source-utils.js';
 import {
   assertDirectDefineI18nMessagesCalls,
   sourceRegistration,
   transformDefineI18nMessages,
 } from './transform/source-registration.js';
+import { resolveAutoAndTemplateImports } from './transform/source-transform.js';
 import type { NormalizedAiI18nOptions } from './state/project-state.js';
 import {
   AI_I18N_VIRTUAL_MODULE_ID,
   analyzeModule,
   findDefineI18nMessagesCalls,
-  findUnboundReferences,
-} from './shared/yuku-analyzer.js';
+} from '@ai-i18n/analyzer';
 
 const TEST_RUNTIME_ID = '\0virtual:ai-i18n:vitest';
 const VITEST_VIRTUAL_RE = /^virtual:ai-i18n$/;
@@ -65,9 +65,56 @@ function pickVitestOptions(
   return picked;
 }
 
+/**
+ * 合并配置文件与内联覆盖项：
+ * 1. 测试环境默认关闭 localStorage 持久化（`persist: false`），避免跨用例状态污染；显式传入 `persist` 时尊重用户值。
+ * 2. 内联覆写 `sourceLang` 或 `locales` 时，自动清理与之冲突的继承项，避免无意触发校验失败。
+ */
+function mergeVitestOptions(
+  loaded: VitestRuntimeConfig | undefined,
+  overrides: VitestRuntimeConfig,
+): VitestRuntimeConfig {
+  const merged: VitestRuntimeConfig = {
+    ...loaded,
+    ...overrides,
+    persist: overrides.persist ?? false,
+  };
+  if (
+    overrides.sourceLang !== undefined &&
+    overrides.locales === undefined &&
+    merged.locales &&
+    !merged.locales.some((item) => item.value === overrides.sourceLang)
+  ) {
+    delete merged.locales;
+  }
+  if (
+    overrides.locales !== undefined &&
+    overrides.locales.length > 0 &&
+    overrides.sourceLang === undefined
+  ) {
+    const candidateSource = merged.sourceLang ?? 'zh-CN';
+    if (!overrides.locales.some((item) => item.value === candidateSource)) {
+      merged.sourceLang = overrides.locales[0]!.value;
+    }
+  }
+  if (overrides.defaultLang === undefined && merged.defaultLang !== undefined) {
+    const effectiveSource = merged.sourceLang ?? 'zh-CN';
+    const effectiveLocales =
+      merged.locales?.map((item) => item.value) ??
+      (effectiveSource === 'zh-CN' ? ['zh-CN', 'en-US'] : [effectiveSource]);
+    if (!effectiveLocales.includes(merged.defaultLang)) {
+      delete merged.defaultLang;
+    }
+  }
+  return merged;
+}
+
 export function aiI18nVitest(options: AiI18nVitestOptions = {}): Plugin {
   const inlineOverrides = pickVitestOptions(options);
-  let effectiveOptions: VitestRuntimeConfig = { ...inlineOverrides };
+  let effectiveOptions: VitestRuntimeConfig = mergeVitestOptions(
+    undefined,
+    inlineOverrides,
+  );
   let normalized: NormalizedAiI18nOptions | undefined;
   let framework: AiI18nFramework = effectiveOptions.framework ?? 'vanilla';
   let loadedDependencies: string[] = [];
@@ -81,14 +128,14 @@ export function aiI18nVitest(options: AiI18nVitestOptions = {}): Plugin {
         ? path.resolve(root, options.configFile)
         : await findAiI18nConfigFile(root);
     if (!selected) {
-      effectiveOptions = { ...inlineOverrides };
+      effectiveOptions = mergeVitestOptions(undefined, inlineOverrides);
       loadedDependencies = [];
     } else {
       const loaded = await loadAiI18nConfig(selected, env);
-      effectiveOptions = {
-        ...pickVitestOptions(loaded.options),
-        ...inlineOverrides,
-      };
+      effectiveOptions = mergeVitestOptions(
+        pickVitestOptions(loaded.options),
+        inlineOverrides,
+      );
       loadedDependencies = loaded.dependencies;
     }
     normalized = normalizeOptions(effectiveOptions);
@@ -161,28 +208,13 @@ export function aiI18nVitest(options: AiI18nVitestOptions = {}): Plugin {
         assertDirectDefineI18nMessagesCalls(module);
         const calls =
           extraction?.macroCalls ?? findDefineI18nMessagesCalls(module);
-        const supported = frameworkAutoImports(framework);
-        const autoImportModule =
-          !autoImport || extraction?.autoImportCode === undefined
-            ? module
-            : analyzeModule(
-                extraction.autoImportCode,
-                `${id.split('?')[0] ?? id}?auto-import`,
-                undefined,
-                extraction.autoImportLang,
-              );
-        const unbound = autoImport
-          ? new Set(findUnboundReferences(autoImportModule, new Set(supported)))
-          : new Set<string>();
-        const autoImports = autoImport
-          ? supported.filter((name) => unbound.has(name))
-          : [];
-        const templateImports = [
-          ...(extraction?.templateImports ?? []),
-          ...(autoImport
-            ? (extraction?.templateAutoImportCandidates ?? [])
-            : []),
-        ];
+        const { autoImports, templateImports } = resolveAutoAndTemplateImports(
+          module,
+          extraction,
+          id,
+          framework,
+          autoImport,
+        );
         if (!autoImport && !templateImports.length) {
           return transformDefineI18nMessages(code, id, calls);
         }
@@ -192,8 +224,6 @@ export function aiI18nVitest(options: AiI18nVitestOptions = {}): Plugin {
         return sourceRegistration({
           code,
           id,
-          moduleId: '',
-          registerPrefix: '',
           module,
           ...(extraction?.registration
             ? { registration: extraction.registration }
@@ -203,7 +233,6 @@ export function aiI18nVitest(options: AiI18nVitestOptions = {}): Plugin {
             : {}),
           autoImports,
           templateImports,
-          needsRegistration: false,
           macroCalls: calls,
         });
       },
@@ -215,24 +244,12 @@ function vitestRuntimeCode(
   options: NormalizedAiI18nOptions,
   framework: AiI18nFramework,
 ): string {
-  const adapter =
-    framework === 'vue'
-      ? `import { createVueI18nAdapter } from '@ai-i18n/vite/vue';`
-      : framework === 'react'
-        ? `import { createReactI18n } from '@ai-i18n/vite/react';`
-        : '';
-  const publicApi =
-    framework === 'vue'
-      ? `export const { t, useI18n, tRef, i18nComputed, tComputed } = createVueI18nAdapter(runtime);`
-      : framework === 'react'
-        ? `export const t = runtime.t;
-export const useI18n = createReactI18n(runtime);`
-        : `export const t = runtime.t;`;
+  const { adapterImport, exports } = frameworkAdapterCode(framework);
   return `
 import { createI18nRuntime } from '@ai-i18n/vite/runtime';
-${adapter}
+${adapterImport}
 const runtime = createI18nRuntime(${JSON.stringify(options)});
-${publicApi}
+${exports}
 export const setLang = runtime.setLang;
 export const getLang = runtime.getLang;
 export const getLangs = runtime.getLangs;

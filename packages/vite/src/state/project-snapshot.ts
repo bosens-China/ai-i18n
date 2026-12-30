@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { ExtractedFile } from '@ai-i18n/core';
-import { diagnosticMessage } from '@ai-i18n/analyzer';
-import type { ExtractResult } from '../shared/yuku-analyzer.js';
+import { diagnosticMessage, type ExtractResult } from '@ai-i18n/analyzer';
 import type { SourceLocation } from '../shared/extractor.js';
 import type { NormalizedAiI18nOptions } from './project-state-types.js';
 

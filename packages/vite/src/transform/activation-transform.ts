@@ -6,7 +6,7 @@ import {
   AI_I18N_VIRTUAL_MODULE_ID,
   analyzeModule,
   type Module,
-} from '../shared/yuku-analyzer.js';
+} from '@ai-i18n/analyzer';
 import {
   registrationImportOffset,
   shouldIgnoreActivationSource,

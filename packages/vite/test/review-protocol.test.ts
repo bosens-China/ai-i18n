@@ -8,7 +8,7 @@ import {
   createReviewApiMiddleware,
   resolveAiI18nReviewService,
   type ReviewSnapshot,
-} from '@ai-i18n/vite/review-protocol';
+} from '../src/review-protocol.js';
 import { aiI18n } from '../src/plugin/plugin.js';
 import { ExtractionIndex } from '../src/store/extraction-index.js';
 
@@ -266,6 +266,57 @@ test('custom review plugin serves the protocol directly and edits both locale la
       (await post('set', { ...target, value: 'Bad' }, 'http://other.test'))
         .status,
     ).toBe(403);
+    expect(
+      (
+        await fetch(`${api}/snapshot?locale=fr`, {
+          headers: { origin: 'http://other.test' },
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await fetch(`${api}/snapshot?locale=fr`, {
+          headers: { 'sec-fetch-site': 'cross-site' },
+        })
+      ).status,
+    ).toBe(403);
+    const sameOriginSnapshot = await fetch(`${api}/snapshot?locale=fr`);
+    expect(sameOriginSnapshot.status).toBe(200);
+    expect(sameOriginSnapshot.headers.get('access-control-allow-origin')).toBe(
+      null,
+    );
+    expect(sameOriginSnapshot.headers.get('vary')).toContain('Origin');
+    // 非法/非回环 Host（DNS Rebinding）在未显式配置 origin 时必须拒绝。
+    const { request: httpRequest } = await import('node:http');
+    const port = (server.httpServer!.address() as AddressInfo).port;
+    const rebindStatus = await new Promise<number>((resolve, reject) => {
+      const req = httpRequest(
+        {
+          hostname: '127.0.0.1',
+          port,
+          path: '/custom/api/snapshot?locale=fr',
+          headers: { host: `evil.test:${port}` },
+        },
+        (res) => {
+          res.resume();
+          res.on('end', () => resolve(res.statusCode ?? 0));
+        },
+      );
+      req.on('error', reject);
+      req.end();
+    });
+    expect(rebindStatus).toBe(403);
+    // 超过 64 KiB 必须返回 413 并标记 Connection: close。
+    const tooLarge = await fetch(`${api}/set`, {
+      method: 'POST',
+      headers: { origin, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        ...target,
+        value: 'x'.repeat(70 * 1024),
+      }),
+    });
+    expect(tooLarge.status).toBe(413);
+    expect(tooLarge.headers.get('connection')?.toLowerCase()).toBe('close');
     expect((await fetch(`${api}/snapshot?locale=unknown`)).status).toBe(400);
     await fs.writeFile(path.join(root, 'main.ts'), 'export const empty = true');
     expect((await post('set', { ...target, value: 'Stale' })).status).toBe(400);
@@ -274,5 +325,55 @@ test('custom review plugin serves the protocol directly and edits both locale la
   } finally {
     await server.close();
     await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test('logs unexpected errors before returning a 500 review API response', async () => {
+  const cause = new Error('disk EACCES');
+  const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const middleware = createReviewApiMiddleware({
+    getSnapshot: async () => {
+      throw cause;
+    },
+    scan: async () => {
+      throw cause;
+    },
+    set: async () => {
+      throw cause;
+    },
+    remove: async () => {
+      throw cause;
+    },
+  });
+  let status = 0;
+  let body = '';
+  const response = {
+    removeHeader() {},
+    setHeader() {},
+    writeHead(code: number) {
+      status = code;
+    },
+    end(payload: string) {
+      body = payload;
+    },
+  };
+  try {
+    await middleware(
+      {
+        url: '/__ai-i18n/api/snapshot',
+        method: 'GET',
+        headers: { host: '127.0.0.1:5173' },
+        socket: {},
+      } as never,
+      response as never,
+      () => {},
+    );
+    expect(status).toBe(500);
+    expect(JSON.parse(body)).toMatchObject({
+      error: { code: 'INTERNAL_ERROR' },
+    });
+    expect(errorSpy).toHaveBeenCalledWith(expect.any(String), cause);
+  } finally {
+    errorSpy.mockRestore();
   }
 });

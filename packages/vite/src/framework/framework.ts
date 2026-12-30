@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  AI_I18N_VIRTUAL_MODULE_ID,
   diagnosticMessage,
   type TranslationRuntimeApi,
 } from '@ai-i18n/analyzer';
@@ -11,7 +12,6 @@ import type {
   TranslationHookBinding,
 } from '../shared/extractor.js';
 import { FRAMEWORK_AUTO_IMPORTS, type AiI18nFramework } from './dts.js';
-import { AI_I18N_VIRTUAL_MODULE_ID } from '../shared/yuku-analyzer.js';
 
 export type { AiI18nFramework } from './dts.js';
 export { writeFrameworkTypes } from './dts.js';

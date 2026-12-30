@@ -3,7 +3,7 @@ import {
   AI_I18N_VIRTUAL_MODULE_ID,
   type ExtractResult,
   type Module,
-} from '../shared/yuku-analyzer.js';
+} from '@ai-i18n/analyzer';
 import type { NormalizedAiI18nOptions } from './project-state-types.js';
 
 /** 判断模块是否存在可能影响跨文件静态求值的值导出（变量、重导出或匿名默认导出）。 */

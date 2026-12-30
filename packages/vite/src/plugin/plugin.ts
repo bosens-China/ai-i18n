@@ -130,6 +130,7 @@ export function aiI18n(options: AiI18nOptions): [AiI18nPlugin, Plugin] {
   const transformIndexHtml = createHtmlTransformHandler({
     ...(htmlExtractor ? { extractor: htmlExtractor } : {}),
     options: normalized,
+    splitChunk: options.splitChunk,
     config: () => config,
     ready: () => ready,
     state: currentState,

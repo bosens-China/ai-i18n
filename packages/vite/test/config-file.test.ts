@@ -171,12 +171,32 @@ it('reports exact invalid field names/indices while accepting export default {}'
       /loading\.prefetch\[1\]/,
     ],
     ['export default { dts: true };', /\bdts\b/],
+    ["export default { persist: 'my-key' };", /\bpersist\b/],
+    ['export default { persist: {} };', /\bpersist\b/],
+    ["export default { framework: 'svelte' };", /\bframework\b/],
+    ["export default { autoImport: 'true' };", /\bautoImport\b/],
+    [
+      "export default { failOnMissingTranslations: 'false' };",
+      /\bfailOnMissingTranslations\b/,
+    ],
+    ['export default { splitChunk: true };', /\bsplitChunk\b/],
+    ['export default { adapter: {} };', /\badapter\b/],
+    ['export default { transformLocale: 1 };', /\btransformLocale\b/],
+    [
+      "export default { diagnostics: { buildSummary: 'yes' } };",
+      /diagnostics\.buildSummary/,
+    ],
+    ["export default { html: { attributes: 'title' } };", /html\.attributes/],
+    ["export default { root: './does-not-exist-dir' };", /\broot\b/],
   ];
   for (const [index, [content, pattern]] of cases.entries()) {
     const file = path.join(root, `invalid-${index}.config.ts`);
     await fs.writeFile(file, content);
     await expect(loadAiI18nConfig(file)).rejects.toThrow(pattern);
   }
+
+  expect(() => aiI18n({ configFile: '' })).toThrow(/configFile/);
+  expect(() => aiI18n({ configFile: '   ' })).toThrow(/configFile/);
 });
 
 it('declares static hooks upfront and reuses preloaded scan config without reloading', async () => {

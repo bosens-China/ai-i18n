@@ -47,8 +47,9 @@ t('保存', { comment: '按钮' }); // 带语境注解的独立 key：保存#按
 ### TypeScript 声明与 `autoImport`
 
 - 默认在 `vite dev` 和 `vite build` 时自动生成 `src/ai-i18n.d.ts`（可通过 `dts` 修改路径或设为 `false` 关闭），并同步反映当前框架与 `autoImport` 配置。
-- Vue + `autoImport: true` 还会生成同级 `.vue.d.ts` 为模板声明 `t()`。
-- 建议将 `ai-i18n.config.ts` 加入项目的 `tsconfig.node.json`（或 Vanilla 的 `tsconfig.json`）。
+- Vue + `autoImport: true` 还会生成同级 `.vue.d.ts` 通过 `ComponentCustomProperties` 为 `<template>` 声明 `t()`；该声明仅供模板使用，请勿在 `<script>` 中调用 `this.t()`（应直接调用词法作用域的 `t()`）。
+- `@ai-i18n/vite/client` 仅作为 `dts: false` 时的极简 Vanilla 兜底类型（不含 Vue/React 扩展 API），常规项目直接使用自动生成的 `src/ai-i18n.d.ts` 即可。
+- 建议将 `ai-i18n.config.ts` 加入项目的 `tsconfig.node.json`（或 Vanilla 的 `tsconfig.json`），且在 `ai-i18n.config.ts` 中优先从 `@ai-i18n/vite/config` 导入 `defineConfig` 以避免加载完整插件依赖。
 
 ### Vitest 单元测试
 
@@ -62,11 +63,11 @@ export default defineConfig({
 });
 ```
 
-`aiI18nVitest()` 会自动读取 Vite root 下的 `ai-i18n.config.*`（未找到时回退到默认配置），也可传入 `configFile` 或内联选项覆盖语言、框架与 `autoImport`。
+`aiI18nVitest()` 会自动读取 Vite root 下的 `ai-i18n.config.*`（未找到时回退到默认配置），也可传入 `configFile` 或内联选项覆盖语言、框架、`persist` 与 `autoImport`。测试插件使用独立内存 Runtime：**不读取项目 `i18n/locales/*.json`**、调用 `setLang()` 后 `t()` 仍返回源文/源文案树，且默认 `persist: false` 以避免跨用例 `localStorage` 状态污染（如需测试持久化可显式传 `persist: true`）。
 
 ### 浏览器目标与 Top-Level Await
 
-生产构建在启用按需拆包（默认行为）时，会使用原生 ES 模块的 **Top-Level `await`** 在懒加载模块执行前激活对应语言包，要求现代 ESM 浏览器 `build.target`（符合 Vite 8 默认目标）。如需关闭分包与逐模块 TLA，可在 `ai-i18n.config.ts` 中设置 `splitChunk: false`。
+生产构建在启用按需拆包（默认行为）时，会使用原生 ES 模块的 **Top-Level `await`** 在懒加载模块与 HTML 桥接脚本执行前激活对应语言包，要求现代 ESM 浏览器 `build.target`（符合 Vite 8 默认目标）。设置 `splitChunk: false` 可关闭分包与逐模块 / HTML 桥接的 `await __activateModule(...)` TLA；`virtual:ai-i18n` 入口初始化仍会保留顶层 `await runtime.ready`（在 `defaultLang !== sourceLang` 时等待初始语言包就绪）。
 
 ## 译文文件与拆包
 

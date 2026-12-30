@@ -1,5 +1,6 @@
 import MagicString from 'magic-string';
 import {
+  AI_I18N_VIRTUAL_MODULE_ID,
   diagnosticMessage,
   findInvalidDefineI18nMessagesReferences,
   type DefineI18nMessagesCall,
@@ -7,19 +8,15 @@ import {
 } from '@ai-i18n/analyzer';
 import type { RegistrationInsertion } from '../shared/extractor.js';
 import { registrationImportOffset } from './source-utils.js';
-import { AI_I18N_VIRTUAL_MODULE_ID } from '../shared/yuku-analyzer.js';
 
 interface SourceRegistrationOptions {
   code: string;
   id: string;
-  moduleId: string;
-  registerPrefix: string;
   module: Module;
   registration?: RegistrationInsertion;
   templateRegistration?: RegistrationInsertion;
   autoImports: readonly string[];
   templateImports: readonly string[];
-  needsRegistration: boolean;
   macroCalls: readonly DefineI18nMessagesCall[];
 }
 
@@ -59,11 +56,6 @@ export function sourceRegistration(options: SourceRegistrationOptions) {
   ];
   const primaryLines = [
     ...runtimeImportLines(primarySpecifiers),
-    ...(options.needsRegistration
-      ? [
-          `import ${JSON.stringify(`${options.registerPrefix}${encodeURIComponent(options.moduleId)}`)};`,
-        ]
-      : []),
     ...(sharesTarget
       ? templateBindings.map(({ alias, name }) => `const ${name} = ${alias};`)
       : []),

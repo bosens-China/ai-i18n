@@ -3,7 +3,15 @@ import path from 'node:path';
 import { localePath } from './file-store-paths.js';
 import type { FileStoreOptions } from './file-store-types.js';
 import { readLocaleLayers } from './manual-translations.js';
+import { canonicalPath } from './repository-paths.js';
 import { RepositoryStore } from './repository-store.js';
+
+function normalizeFsPath(target: string): string {
+  const canonical = canonicalPath(target);
+  return process.platform === 'win32' || process.platform === 'darwin'
+    ? canonical.toLowerCase()
+    : canonical;
+}
 
 export class FileStore {
   readonly directory: string;
@@ -19,12 +27,13 @@ export class FileStore {
   }
 
   managedLocale(file: string): string | undefined {
-    const name = path.resolve(file);
+    const name = normalizeFsPath(file);
     return this.options.locales.find(
       ({ value }) =>
         value !== this.options.sourceLang &&
         [false, true].some(
-          (manual) => localePath(this.directory, value, manual) === name,
+          (manual) =>
+            normalizeFsPath(localePath(this.directory, value, manual)) === name,
         ),
     )?.value;
   }
@@ -47,5 +56,4 @@ export class FileStore {
         localePath(this.directory, value, true),
       ]);
   }
-  async close(): Promise<void> {}
 }

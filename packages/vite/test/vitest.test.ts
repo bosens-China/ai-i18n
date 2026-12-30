@@ -477,6 +477,64 @@ test('aiI18nVitest() detects framework from nearest package.json when no Vite fr
   expect(overrideCode).toContain('export const t = runtime.t;');
 });
 
+test('aiI18nVitest() defaults persist to false and reconciles inline sourceLang/locales overrides', async () => {
+  const root = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-vitest-persist-')),
+  );
+  tempDirs.push(root);
+  await fs.writeFile(
+    path.join(root, 'ai-i18n.config.ts'),
+    `export default {
+      sourceLang: 'zh-CN',
+      defaultLang: 'en-US',
+      persist: true,
+      locales: [
+        { value: 'zh-CN', label: '中文' },
+        { value: 'en-US', label: 'English' },
+      ],
+    };`,
+  );
+
+  const loadCode = async (options?: Parameters<typeof aiI18nVitest>[0]) => {
+    const plugin = aiI18nVitest(options);
+    await callHook<Promise<void>>(
+      plugin.config,
+      { root } as UserConfig,
+      { command: 'serve', mode: 'test' } as ConfigEnv,
+    );
+    await callHook<Promise<void>>(plugin.configResolved, {
+      root,
+      plugins: [plugin],
+      configFileDependencies: [],
+    } as unknown as ResolvedConfig);
+    return callHook<string>(
+      plugin.load,
+      callHook<string>(plugin.resolveId, 'virtual:ai-i18n'),
+    );
+  };
+
+  // 默认关闭 persist，避免跨用例污染 localStorage。
+  const defaultCode = await loadCode();
+  expect(defaultCode).not.toContain('"persist"');
+
+  // 显式开启 persist 时予以尊重。
+  const explicitPersist = await loadCode({ persist: true });
+  expect(explicitPersist).toContain('"persist":{"key":"ai-i18n:lang"}');
+
+  // 覆盖 sourceLang 且未传 locales 时自动回退到新 sourceLang，不因旧 locales 抛错。
+  const overriddenSource = await loadCode({ sourceLang: 'fr-FR' });
+  expect(overriddenSource).toContain('"sourceLang":"fr-FR"');
+  expect(overriddenSource).toContain('"defaultLang":"fr-FR"');
+  expect(overriddenSource).toContain('"value":"fr-FR"');
+
+  // 覆盖 locales 且未传 defaultLang 时自动清理不在列表内的继承 defaultLang。
+  const overriddenLocales = await loadCode({
+    locales: [{ value: 'zh-CN', label: '中文' }],
+  });
+  expect(overriddenLocales).toContain('"sourceLang":"zh-CN"');
+  expect(overriddenLocales).toContain('"defaultLang":"zh-CN"');
+});
+
 function callHook<T>(hook: Plugin[keyof Plugin], ...args: unknown[]): T {
   const handler =
     typeof hook === 'function'

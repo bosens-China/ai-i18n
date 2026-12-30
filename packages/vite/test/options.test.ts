@@ -49,3 +49,15 @@ it('explains that defaultLang is automatically preloaded when placed in loading.
     }),
   ).toThrow(/defaultLang.*preload.*loading\.prefetch/u);
 });
+
+it('rejects malformed persist options with clear bilingual errors', () => {
+  expect(() => normalizeOptions({ persist: 'my-key' as never })).toThrow(
+    /persist.*\{ key: string \}/u,
+  );
+  expect(() => normalizeOptions({ persist: {} as never })).toThrow(
+    /persist.*\{ key: string \}/u,
+  );
+  expect(() => normalizeOptions({ persist: { key: '   ' } })).toThrow(
+    /persist\.key/u,
+  );
+});

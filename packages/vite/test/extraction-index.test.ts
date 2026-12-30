@@ -32,6 +32,19 @@ test('isolates app indices and fully replaces stale locations', async () => {
     await a.write([]);
     expect(await a.load()).toEqual({});
     expect(await b.load()).toEqual({ '提交#Git': ['src/view.ts:2:0'] });
+
+    // 损坏的缓存文件应可直接被重建覆盖，不再阻塞 scan/build。
+    await fs.writeFile(a.filename, '{broken json');
+    await a.write(files);
+    expect(await a.load()).toEqual({ '提交#Git': ['src/view.ts:2:0'] });
+
+    // 符号链接根目录应与真实路径映射到同一缓存文件。
+    await fs.mkdir(path.join(root, 'a'), { recursive: true });
+    const link = path.join(root, 'a-link');
+    await fs.symlink(path.join(root, 'a'), link);
+    expect(new ExtractionIndex(link).filename).toBe(
+      new ExtractionIndex(path.join(root, 'a')).filename,
+    );
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }

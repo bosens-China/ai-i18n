@@ -1,15 +1,4 @@
 import type { AiI18nFramework } from '../framework/framework.js';
-import type { NormalizedAiI18nOptions } from '../state/project-state.js';
-import { repositoryRuntimeCode } from '../locale/runtime-code.js';
-
-export function runtimeCode(
-  options: NormalizedAiI18nOptions,
-  framework: AiI18nFramework,
-  build = false,
-  base = '/',
-): string {
-  return repositoryRuntimeCode(options, framework, build, base);
-}
 
 export function runtimeStubCode(framework: AiI18nFramework): string {
   const adapter =
@@ -33,7 +22,9 @@ ${adapter}
 const runtimeT = (source, ...values) =>
   typeof source === 'string'
     ? source
-    : source.reduce((message, part, index) => message + part + (index < values.length ? String(values[index]) : ''), '');
+    : Array.isArray(source) && Array.isArray(source.raw)
+      ? source.reduce((message, part, index) => message + part + (index < values.length ? String(values[index]) : ''), '')
+      : source;
 ${exportedT}
 export const setLang = async () => {};
 export const getLang = () => '';

@@ -80,3 +80,12 @@ test('scanReviewLocations matches HTML and JS entries when root and input use sy
     await fs.rm(base, { recursive: true, force: true });
   }
 });
+
+test('ExtractionIndex.loadOptional returns undefined when the index file does not exist', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-i18n-missing-idx-'));
+  try {
+    expect(await new ExtractionIndex(root).loadOptional()).toBeUndefined();
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});

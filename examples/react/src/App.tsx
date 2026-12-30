@@ -21,7 +21,11 @@ function App() {
             <select
               className="demo-select"
               value={currentLang}
-              onChange={(event) => void setLang(event.target.value)}
+              onChange={(event) => {
+                void setLang(event.target.value).catch(() => {
+                  // 语言包加载失败时由 Runtime 维护错误状态并保留原语言，避免未捕获的 Promise Rejection。
+                });
+              }}
             >
               {langs.map(({ value, label }) => (
                 <option key={value} value={value}>

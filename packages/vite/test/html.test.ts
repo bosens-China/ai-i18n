@@ -7,7 +7,10 @@ import {
   isTransformedHtml,
   transformHtml,
 } from '../src/html/html';
+import { extractHtmlExpression } from '../src/html/expression';
 import { aiI18nPluginApi } from '../src/plugin/api';
+import { aiI18n } from '../src/plugin/plugin';
+import type { ResolvedConfig } from 'vite';
 import { callHook, setupPlugin } from './plugin-test-utils';
 
 describe('HTML extractor', () => {
@@ -283,5 +286,89 @@ describe('HTML extractor', () => {
       '提示',
       '正文',
     ]);
+  });
+
+  it('distinguishes mixed t() text from dynamic args, validates attributes, and avoids prototype lookup', () => {
+    const mixed = transformHtml(
+      `<p>t('Hi') world</p><input title="t('A') + 'B'" />`,
+      '/workspace/index.html',
+      html(),
+    );
+    expect(mixed.messages).toEqual([]);
+    expect(mixed.warnings).toHaveLength(2);
+    expect(mixed.warnings[0]?.message).toContain('standalone t()');
+    expect(mixed.warnings[1]?.message).toContain('standalone t()');
+
+    // 原型键（如 toString）不应被误当作初始译文。
+    const protoSafe = transformHtml(
+      `<p>t('toString')</p>`,
+      '/workspace/index.html',
+      html(),
+      {},
+    );
+    expect(protoSafe.code).toContain('>toString</p>');
+
+    expect(() => html({ attributes: 'title' as never })).toThrow(
+      /html\.attributes/u,
+    );
+  });
+
+  it('extractHtmlExpression handles parentheses in comments and classifies mixed trailing text accurately', () => {
+    const commented = extractHtmlExpression(
+      "t('Hi', /* ) */ { comment: 'nav' })",
+      '/workspace/index.html',
+    );
+    expect(commented.reason).toBeUndefined();
+    expect(commented.message).toMatchObject({
+      id: 'Hi#nav',
+      source: 'Hi',
+      comment: 'nav',
+    });
+
+    expect(
+      extractHtmlExpression("t('Hi') world", '/workspace/index.html'),
+    ).toEqual({ message: null, reason: 'mixed' });
+    expect(
+      extractHtmlExpression(
+        "t('Hi', /* ) */ { comment: 'nav' }) world",
+        '/workspace/index.html',
+      ),
+    ).toEqual({ message: null, reason: 'mixed' });
+    expect(
+      extractHtmlExpression("t('A') + 'B'", '/workspace/index.html'),
+    ).toEqual({ message: null, reason: 'mixed' });
+    expect(
+      extractHtmlExpression('t(props.title)', '/workspace/index.html'),
+    ).toEqual({ message: null, reason: 'invalid-args' });
+  });
+
+  it('omits await __activateModule in HTML bridge when splitChunk is false', async () => {
+    const runBuildHtml = async (splitChunk?: false) => {
+      const [plugin] = aiI18n({ dts: false, splitChunk });
+      callHook<void>(plugin.configResolved, {
+        root: '/workspace',
+        command: 'build',
+        build: { watch: null },
+        plugins: [],
+        logger: { info: () => {} },
+      } as unknown as ResolvedConfig);
+      const result = await callHook<
+        Promise<{ html: string; tags?: Array<{ children?: string }> } | void>
+      >(plugin.transformIndexHtml, `<title>t('标题')</title>`, {
+        filename: '/workspace/index.html',
+      });
+      return result && 'tags' in result
+        ? (result.tags?.find((tag) => typeof tag.children === 'string')
+            ?.children ?? '')
+        : '';
+    };
+
+    const singleScript = await runBuildHtml(false);
+    expect(singleScript).toBeTruthy();
+    expect(singleScript).not.toContain('__activateModule');
+    expect(singleScript).toContain('CSS.escape');
+
+    const splitScript = await runBuildHtml();
+    expect(splitScript).toContain('await __activateModule(');
   });
 });

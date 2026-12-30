@@ -6,6 +6,7 @@ import type {
   ResolvedConfig,
 } from 'vite';
 import type { DevStateTaskRunner } from '../state/dev-state-queue.js';
+import type { AiI18nOptions } from '../config/options.js';
 import {
   htmlBridgeCode,
   isTransformedHtml,
@@ -21,6 +22,7 @@ import type {
 interface HtmlTransformDependencies {
   extractor?: HtmlExtractor;
   options: NormalizedAiI18nOptions;
+  splitChunk?: AiI18nOptions['splitChunk'];
   config(): ResolvedConfig | undefined;
   ready(): Promise<void>;
   state(): ProjectState;
@@ -75,7 +77,7 @@ export function createHtmlTransformHandler(
           children: htmlBridgeCode(
             committed.moduleId,
             result.bindings,
-            config?.command === 'build',
+            config?.command === 'build' && dependencies.splitChunk !== false,
           ),
           injectTo: 'body',
         },

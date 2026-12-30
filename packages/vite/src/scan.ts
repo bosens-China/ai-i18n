@@ -1,15 +1,11 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { createServer, type InlineConfig, type PluginOption } from 'vite';
-import { diagnosticMessage } from '@ai-i18n/analyzer';
+import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import { aiI18nPluginApi, type AiI18nScanConfig } from './plugin/api.js';
 import { ensureScan } from './scan/catalog.js';
+import { assertNoInlineScriptTranslation } from './scan/graph.js';
 import { loadAiI18nConfig } from './config/loader.js';
-import {
-  analyzeModule,
-  findRuntimeImportDeclarations,
-  findUnboundReferences,
-} from './shared/yuku-analyzer.js';
 
 type LoadedAiI18nConfig = Awaited<ReturnType<typeof loadAiI18nConfig>>;
 
@@ -75,27 +71,7 @@ export async function scanProject(
           filter: { id: /[?&]html-proxy(?:&|$)/ },
           handler(code, id) {
             if (!id.endsWith('.js')) return;
-            const module = analyzeModule(code, `${id}.js`);
-            if (
-              findRuntimeImportDeclarations(module).length ||
-              findUnboundReferences(
-                module,
-                new Set([
-                  't',
-                  'tRef',
-                  'tComputed',
-                  'useI18n',
-                  'defineI18nMessages',
-                ]),
-              ).length
-            ) {
-              throw new Error(
-                diagnosticMessage(
-                  `[ai-i18n] 内联 HTML 脚本的翻译调用暂不参与源码提取，请将 ai-i18n 调用移到独立 JS/TS 模块：${id}。清单未提交。`,
-                  `[ai-i18n] Inline HTML script translation calls are not extracted. Move ai-i18n calls to a separate JS/TS module: ${id}. Catalog was not committed.`,
-                ),
-              );
-            }
+            assertNoInlineScriptTranslation(code, id);
           },
         },
         configResolved(resolved) {
@@ -146,11 +122,14 @@ export async function scanConfiguredProject(
   config: InlineConfig = {},
   entries?: readonly string[],
   useAdapter = true,
+  preloadedConfig?: LoadedAiI18nConfig,
 ) {
-  const loaded = await loadAiI18nConfig(configFile, {
-    command: 'serve',
-    mode: config.mode ?? 'development',
-  });
+  const loaded =
+    preloadedConfig ??
+    (await loadAiI18nConfig(configFile, {
+      command: 'serve',
+      mode: config.mode ?? 'development',
+    }));
   return scanProject(
     {
       ...config,

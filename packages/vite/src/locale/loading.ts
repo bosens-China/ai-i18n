@@ -7,6 +7,7 @@ import type {
 } from 'vite';
 import type { NormalizedAiI18nOptions } from '../state/project-state.js';
 import { localePacketUrl } from '../runtime/packet-path.js';
+import { escapeHtmlAttribute } from '../shared/html-escape.js';
 
 const VIRTUAL_LOCALE_PREFIX = 'virtual:ai-i18n/locale/';
 const DEV_LOCALE_WRAPPER_PREFIX = `${VIRTUAL_LOCALE_PREFIX}__dev_wrapper__/`;
@@ -37,14 +38,22 @@ export function publicLocaleModuleId(locale: string, base = '/'): string {
   return `${prefix}${PUBLIC_LOCALE_PREFIX.slice(1)}${encodeURIComponent(locale)}.js`;
 }
 
+function safeDecodeURIComponent(value: string): string | undefined {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return;
+  }
+}
+
 export function localeFromRequest(id: string): string | undefined {
   const cleanId = id.split('?')[0]!;
   if (cleanId.startsWith(VIRTUAL_LOCALE_PREFIX)) {
-    return decodeURIComponent(cleanId.slice(VIRTUAL_LOCALE_PREFIX.length));
+    return safeDecodeURIComponent(cleanId.slice(VIRTUAL_LOCALE_PREFIX.length));
   }
   const publicIndex = cleanId.indexOf(PUBLIC_LOCALE_PREFIX);
   if (publicIndex < 0 || !cleanId.endsWith('.js')) return;
-  return decodeURIComponent(
+  return safeDecodeURIComponent(
     cleanId.slice(publicIndex + PUBLIC_LOCALE_PREFIX.length, -'.js'.length),
   );
 }
@@ -56,12 +65,12 @@ export function localeFromResolvedId(id: string): string | undefined {
   ) {
     return;
   }
-  return decodeURIComponent(id.slice(RESOLVED_LOCALE_PREFIX.length));
+  return safeDecodeURIComponent(id.slice(RESOLVED_LOCALE_PREFIX.length));
 }
 
 export function localeFromResolvedWrapperId(id: string): string | undefined {
   if (!id.startsWith(RESOLVED_DEV_LOCALE_WRAPPER_PREFIX)) return;
-  return decodeURIComponent(
+  return safeDecodeURIComponent(
     id.slice(RESOLVED_DEV_LOCALE_WRAPPER_PREFIX.length),
   );
 }
@@ -87,7 +96,6 @@ if (import.meta.hot) import.meta.hot.accept();
 
 export function localeLoadersCode(
   options: NormalizedAiI18nOptions,
-  build: boolean,
   base: string,
 ): string {
   if (!options.loading) return 'undefined';
@@ -95,9 +103,7 @@ export function localeLoadersCode(
 ${options.locales
   .filter((locale) => locale.value !== options.sourceLang)
   .map((locale) => {
-    const id = build
-      ? localeModuleId(locale.value)
-      : publicLocaleModuleId(locale.value, base);
+    const id = publicLocaleModuleId(locale.value, base);
     return `${JSON.stringify(locale.value)}: () => import(${JSON.stringify(id)}).then((module) => module.default)`;
   })
   .join(',\n')}
@@ -138,17 +144,22 @@ export function injectBuiltLocaleHints(
     }
     const source = item.source;
     const tags = hints
-      .filter(
-        ({ locale }) => !source.includes(`data-ai-i18n-locale="${locale}"`),
-      )
+      .filter(({ locale }) => {
+        const escapedLocale = escapeHtmlAttribute(locale);
+        return !source.includes(`data-ai-i18n-locale="${escapedLocale}"`);
+      })
       .map(({ locale, fileName, rel }) => {
-        const href = outputUrl(config.base, item.fileName, fileName);
-        return `<link rel="${rel}" as="fetch" crossorigin href="${href}" data-ai-i18n-locale="${locale}">`;
+        const href = escapeHtmlAttribute(
+          outputUrl(config.base, item.fileName, fileName),
+        );
+        const escapedLocale = escapeHtmlAttribute(locale);
+        return `<link rel="${rel}" as="fetch" crossorigin href="${href}" data-ai-i18n-locale="${escapedLocale}">`;
       })
       .join('');
     if (!tags) continue;
+    // 使用函数替换，避免 locale 或 base 中的 $& / $' 触发正则替换模式。
     item.source = /<\/head>/i.test(source)
-      ? source.replace(/<\/head>/i, `${tags}</head>`)
+      ? source.replace(/<\/head>/i, () => `${tags}</head>`)
       : `${tags}${source}`;
   }
 }

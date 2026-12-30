@@ -16,6 +16,7 @@ export function createLocalePackets(plan: LocalePacketsPlan, base: string) {
     string,
     { signature: string; messages: LocaleMessages }
   >();
+  const loadSeq = new Map<string, number>();
   function packet(locale: string, group: string) {
     const localeHashes =
       hashes && Object.hasOwn(hashes, locale) ? hashes[locale] : undefined;
@@ -65,6 +66,8 @@ export function createLocalePackets(plan: LocalePacketsPlan, base: string) {
       const signature = JSON.stringify([...groups]);
       const current = cache.get(locale);
       if (current?.signature === signature) return current.messages;
+      const seq = (loadSeq.get(locale) ?? 0) + 1;
+      loadSeq.set(locale, seq);
       return Promise.all(
         [...groups].map((group) => packet(locale, group)),
       ).then((values) => {
@@ -72,7 +75,10 @@ export function createLocalePackets(plan: LocalePacketsPlan, base: string) {
           Object.create(null),
           ...values,
         ) as LocaleMessages;
-        cache.set(locale, { signature, messages });
+        // 仅允许最新一次请求写入缓存，避免乱序返回的旧子集覆盖新分包集合。
+        if (loadSeq.get(locale) === seq) {
+          cache.set(locale, { signature, messages });
+        }
         return messages;
       });
     },

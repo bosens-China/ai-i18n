@@ -441,7 +441,7 @@ test('failOnMissingTranslations reports all incomplete locales, truncation count
       build: { write: false },
     });
     await expect(runBuild).rejects.toThrow(
-      /en-US[\s\S]*i18n\/locales\/en-US\.json[\s\S]*\.\.\. \(\+2 (?:more|条)\)[\s\S]*ja-JP[\s\S]*i18n\/locales\/ja-JP\.json[\s\S]*k12/u,
+      /en-US[\s\S]*i18n\/locales\/en-US\.json[\s\S]*\.\.\. \(\+2 (?:more|条)\)[\s\S]*ja-JP[\s\S]*i18n\/locales\/ja-JP\.json[\s\S]*k12[\s\S]*use-ai-i18n-cli/u,
     );
   } finally {
     await fs.rm(root, { recursive: true, force: true });

@@ -1,14 +1,12 @@
 import type { ModuleMessages, TranslationValue } from '@ai-i18n/core';
-import type { TranslationAutoImports } from '@ai-i18n/analyzer';
 import {
   Analyzer,
   analyzeModule,
   extractMessages,
-} from '../shared/yuku-analyzer.js';
-import type {
-  ExtractResult,
-  ExtractedMessage,
-} from '../shared/yuku-analyzer.js';
+  type ExtractResult,
+  type ExtractedMessage,
+  type TranslationAutoImports,
+} from '@ai-i18n/analyzer';
 import type {
   SourceExtraction,
   SourceLocation,
@@ -346,8 +344,10 @@ export class ProjectState {
     const initial = new Set(moduleIds);
     const queue = [...initial];
     const visited = new Set<string>();
-    while (queue.length) {
-      const moduleId = queue.shift()!;
+    // 使用游标出队替代 queue.shift()，避免大规模依赖图 BFS 出现 O(n²) 数组搬移。
+    let cursor = 0;
+    while (cursor < queue.length) {
+      const moduleId = queue[cursor++]!;
       if (visited.has(moduleId)) continue;
       visited.add(moduleId);
       const module = this.analyzer.module(moduleId);

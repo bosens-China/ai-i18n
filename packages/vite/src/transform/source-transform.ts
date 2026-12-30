@@ -25,7 +25,7 @@ import {
   findDefineI18nMessagesCalls,
   findUnboundReferences,
   type Module,
-} from '../shared/yuku-analyzer.js';
+} from '@ai-i18n/analyzer';
 
 interface SourceTransformDependencies {
   ready(): Promise<void>;
@@ -39,7 +39,7 @@ interface SourceTransformDependencies {
 
 type SourceTransformHandler = HookHandler<NonNullable<Plugin['transform']>>;
 
-function resolveAutoAndTemplateImports(
+export function resolveAutoAndTemplateImports(
   module: Module,
   extraction: SourceExtraction | undefined,
   id: string,
@@ -114,8 +114,6 @@ export function createSourceTransformHandler(
       return sourceRegistration({
         code,
         id,
-        moduleId: '',
-        registerPrefix: '',
         module: ssrModule,
         ...(extraction?.registration
           ? { registration: extraction.registration }
@@ -125,7 +123,6 @@ export function createSourceTransformHandler(
           : {}),
         autoImports,
         templateImports,
-        needsRegistration: false,
         macroCalls,
       });
     }
@@ -188,7 +185,9 @@ export function createSourceTransformHandler(
       if (analysisChanged) {
         update = project.refreshModule(moduleId) ?? update;
       }
-      const currentModule = project.analyzer.module(moduleId)!;
+      // 异步解析依赖期间模块可能已被 HMR 删除或因 watch reset 清空，此时直接跳过转换。
+      const currentModule = project.analyzer.module(moduleId);
+      if (!currentModule) return null;
       assertDirectDefineI18nMessagesCalls(currentModule);
       const { result } = update;
       // 仅对 t() 静态求值真实依赖的跨文件模块注册监听，避免 import type 引入伪 HMR 循环。
@@ -225,8 +224,6 @@ export function createSourceTransformHandler(
       return sourceRegistration({
         code,
         id,
-        moduleId,
-        registerPrefix: '',
         module: currentModule,
         ...(extraction?.registration
           ? { registration: extraction.registration }
@@ -236,7 +233,6 @@ export function createSourceTransformHandler(
           : {}),
         autoImports,
         templateImports,
-        needsRegistration: false,
         macroCalls,
       });
     });

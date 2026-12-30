@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { diagnosticMessage } from '@ai-i18n/analyzer';
+import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
+import { escapeHtmlAttribute } from '../shared/html-escape.js';
 
 export type AiI18nFramework = 'vanilla' | 'vue' | 'react';
 
@@ -55,7 +56,7 @@ export async function writeFrameworkTypes(
     framework,
     autoImport,
     vueTemplateAutoImport
-      ? `./${escapeXmlAttribute(path.basename(vueFilename))}`
+      ? `./${escapeHtmlAttribute(path.basename(vueFilename))}`
       : undefined,
   );
   if (vueTemplateAutoImport) {
@@ -138,14 +139,6 @@ function vueTemplateTypesFilename(filename: string): string {
   return filename.endsWith('.d.ts')
     ? `${filename.slice(0, -'.d.ts'.length)}.vue.d.ts`
     : `${filename}.vue.d.ts`;
-}
-
-function escapeXmlAttribute(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('"', '&quot;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
 }
 
 function frameworkTypes(
@@ -253,7 +246,10 @@ import 'vue';
 
 declare module 'vue' {
   interface ComponentCustomProperties {
-    /** Vue template 自动导入的翻译函数。 */
+    /**
+     * 仅供 Vue \`<template>\` 自动导入使用；请勿在 \`<script>\` 中调用 \`this.t()\`，应直接调用词法作用域的 \`t()\`。
+     * For Vue \`<template>\` auto-import only; do NOT call \`this.t()\` in \`<script>\` — call lexical \`t()\` directly instead.
+     */
     readonly t: import('@ai-i18n/vite').I18nRuntime['t'];
   }
 }

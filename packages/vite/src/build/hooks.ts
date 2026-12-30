@@ -65,7 +65,7 @@ export function createPluginBuildHooks(options: BuildDependencies) {
           this.environment.name !== 'client'
         )
           return;
-        await watch.reconcile(this.getModuleIds(), true);
+        watch.reconcile(this.getModuleIds());
         const files = Object.values(options.state().snapshot().extracted);
         timing.stage('提取', 'Extraction');
         const repository = options.store().repository;
@@ -130,8 +130,8 @@ export function createPluginBuildHooks(options: BuildDependencies) {
           );
           throw new Error(
             diagnosticMessage(
-              `[ai-i18n] 共有 ${incompleteLocales.length} 个目标语言缺少译文：\n${linesZh.join('\n')}`,
-              `[ai-i18n] Missing translations in ${incompleteLocales.length} target locale(s):\n${linesEn.join('\n')}`,
+              `[ai-i18n] 共有 ${incompleteLocales.length} 个目标语言缺少译文：\n${linesZh.join('\n')}\n提示：可使用 use-ai-i18n-cli（list --missing / set）补齐译文并运行 check 校验。`,
+              `[ai-i18n] Missing translations in ${incompleteLocales.length} target locale(s):\n${linesEn.join('\n')}\nTip: Use use-ai-i18n-cli (list --missing / set) to fill missing translations and verify with check.`,
             ),
           );
         }

@@ -4,7 +4,7 @@ import {
   TEXT_MARKER,
   type HtmlBinding,
 } from './markers.js';
-import { AI_I18N_VIRTUAL_MODULE_ID } from '../shared/yuku-analyzer.js';
+import { AI_I18N_VIRTUAL_MODULE_ID } from '@ai-i18n/analyzer';
 
 export function htmlBridgeCode(
   moduleId: string,
@@ -20,13 +20,14 @@ const moduleId = ${JSON.stringify(moduleId)};
 ${build ? 'await __activateModule(moduleId);' : ''}
 const sources = ${JSON.stringify(sources)};
 const bindings = ${JSON.stringify(bindings)};
+const esc = (value) => (typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(value) : value);
 const apply = () => {
   for (const binding of bindings) {
     const value = __translate(moduleId, binding.messageId, sources[binding.messageId]);
     if (binding.kind === 'text') {
-      document.querySelectorAll('[${TEXT_MARKER}="' + binding.marker + '"]').forEach((node) => { node.textContent = value; });
+      document.querySelectorAll('[${TEXT_MARKER}="' + esc(binding.marker) + '"]').forEach((node) => { node.textContent = value; });
     } else if (binding.kind === 'attribute') {
-      document.querySelectorAll('[' + ${JSON.stringify(ATTRIBUTE_MARKER_PREFIX)} + binding.attribute + '="' + binding.marker + '"]').forEach((node) => { node.setAttribute(binding.attribute, value); });
+      document.querySelectorAll('[' + ${JSON.stringify(ATTRIBUTE_MARKER_PREFIX)} + binding.attribute + '="' + esc(binding.marker) + '"]').forEach((node) => { node.setAttribute(binding.attribute, value); });
     }
   }
   const comments = new Map(bindings.filter((binding) => binding.kind === 'comment').map((binding) => [${JSON.stringify(COMMENT_MARKER_PREFIX)} + binding.marker, binding]));

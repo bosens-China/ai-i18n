@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { writeFile } from 'atomically';
 import type { ExtractedFile } from '@ai-i18n/core';
 import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
-import { repositoryRoot } from './repository-paths.js';
-import { writeProtocolJson } from './file-store-io.js';
-import { readJson } from './json-files.js';
+import { canonicalPath, repositoryRoot } from './repository-paths.js';
+import { readJson, readText, stableJson } from './json-files.js';
 
 export type Locations = Record<string, string[]>;
 
@@ -28,10 +28,10 @@ export class ExtractionIndex {
   readonly filename: string;
 
   constructor(root: string) {
-    const repository = repositoryRoot(root);
+    const canonicalRoot = canonicalPath(root);
+    const repository = repositoryRoot(canonicalRoot);
     const app =
-      path.relative(repository, path.resolve(root)).split(path.sep).join('/') ||
-      '.';
+      path.relative(repository, canonicalRoot).split(path.sep).join('/') || '.';
     const hash = createHash('sha256').update(app).digest('hex').slice(0, 24);
     this.filename = path.join(
       repository,
@@ -42,15 +42,9 @@ export class ExtractionIndex {
     );
   }
 
-  async load(): Promise<Locations> {
+  async loadOptional(): Promise<Locations | undefined> {
     const value = await readJson(this.filename);
-    if (value === undefined)
-      throw new Error(
-        diagnosticMessage(
-          '[ai-i18n] 未找到位置索引，请先使用 Agent Skill 扫描应用。',
-          '[ai-i18n] Location index missing. Use the Agent Skill to scan the app first.',
-        ),
-      );
+    if (value === undefined) return undefined;
     if (
       !value ||
       typeof value !== 'object' ||
@@ -63,15 +57,35 @@ export class ExtractionIndex {
     )
       throw new Error(
         diagnosticMessage(
-          '[ai-i18n] 位置索引无效，请重新扫描。',
-          '[ai-i18n] Invalid location index. Scan again.',
+          '[ai-i18n] 位置索引无效，请重新运行 scan --json 扫描。',
+          '[ai-i18n] Invalid location index. Run `scan --json` again.',
         ),
       );
     return value as Locations;
   }
 
+  async load(): Promise<Locations> {
+    const value = await this.loadOptional();
+    if (value === undefined)
+      throw new Error(
+        diagnosticMessage(
+          '[ai-i18n] 未找到位置索引，请先运行 use-ai-i18n-cli 的 scan --json 扫描应用。',
+          '[ai-i18n] Location index missing. Run `scan --json` via use-ai-i18n-cli first.',
+        ),
+      );
+    return value;
+  }
+
   async write(files: readonly ExtractedFile[]): Promise<void> {
     await fs.mkdir(path.dirname(this.filename), { recursive: true });
-    await writeProtocolJson(this.filename, indexLocations(files));
+    // 位置索引是可重建缓存，直接原子覆盖，避免损坏的旧缓存阻塞后续 scan/build。
+    const content = stableJson(indexLocations(files));
+    const current = await readText(this.filename);
+    if (current === content) return;
+    await writeFile(this.filename, content, {
+      encoding: 'utf8',
+      chown: false,
+      mode: false,
+    });
   }
 }

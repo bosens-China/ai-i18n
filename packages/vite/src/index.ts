@@ -3,12 +3,12 @@ export {
   Analyzer,
   analyzeModule,
   extractMessages,
-} from './shared/yuku-analyzer.js';
+} from '@ai-i18n/analyzer';
 export type {
   ExtractResult,
   ExtractWarning,
   ExtractedMessage,
-} from './shared/yuku-analyzer.js';
+} from '@ai-i18n/analyzer';
 export { aiI18n, type AiI18nPluginOptions } from './plugin/config-plugin.js';
 export {
   defineConfig,
@@ -24,6 +24,7 @@ export type {
 export type {
   TranslationAdapter,
   TranslationCatalog,
+  TranslationCatalogEntry,
   TranslationSnapshot,
 } from './store/translation-adapter.js';
 export type { AiI18nFramework } from './framework/framework.js';

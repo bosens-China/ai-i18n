@@ -4,6 +4,7 @@ import { normalizePath, type ViteDevServer } from 'vite';
 import type { AiI18nPluginApi } from '../plugin/api.js';
 import { indexLocations } from '../store/extraction-index.js';
 import { fileExists } from '../store/json-files.js';
+import { canonicalPath } from '../store/repository-paths.js';
 import {
   assertScanDiagnostics,
   scanEntries,
@@ -28,17 +29,31 @@ export async function reviewLocations(
   );
   const seenFiles = new Set(seen);
   const index = api.store().repository.index;
-  // 未访问过的页面沿用上轮扫描位置；已访问的文件以本次 Dev 提取为准。
-  if (await fileExists(index.filename)) {
-    for (const [key, values] of Object.entries(await index.load())) {
-      const unseen = values.filter(
-        (value) => !seenFiles.has(locationFile(value)),
-      );
-      if (unseen.length)
-        locations.set(key, [...(locations.get(key) ?? []), ...unseen]);
-    }
+  // 直接读取索引避免先查存在再读取的竞态；索引缺失时按空索引处理。
+  for (const [key, values] of Object.entries(
+    (await index.loadOptional()) ?? {},
+  )) {
+    const unseen = values.filter(
+      (value) => !seenFiles.has(locationFile(value)),
+    );
+    if (unseen.length)
+      locations.set(key, [...(locations.get(key) ?? []), ...unseen]);
   }
   return locations;
+}
+
+function isWithinAllowedDirectories(
+  target: string,
+  allowedDirectories: readonly string[],
+): boolean {
+  const canonicalTarget = canonicalPath(target);
+  return allowedDirectories.some((directory) => {
+    const relative = path.relative(directory, canonicalTarget);
+    return (
+      relative === '' ||
+      (!relative.startsWith('..') && !path.isAbsolute(relative))
+    );
+  });
 }
 
 export async function refreshReviewFiles(
@@ -47,12 +62,19 @@ export async function refreshReviewFiles(
   locations: readonly string[],
 ) {
   const client = server.environments.client!;
+  const allowedDirectories = [
+    server.config.root,
+    ...(server.config.server.fs.allow ?? []),
+  ].map(canonicalPath);
   for (const file of new Set(locations.map(locationFile))) {
     const absolute = path.resolve(server.config.root, file);
+    if (!isWithinAllowedDirectories(absolute, allowedDirectories)) continue;
     if (!(await fileExists(absolute))) {
       await api.runStateTask(() => api.state().remove(absolute));
       continue;
     }
+    const stat = await fs.stat(absolute).catch(() => undefined);
+    if (!stat?.isFile()) continue;
     for (const node of client.moduleGraph.getModulesByFile(absolute) ?? [])
       client.moduleGraph.invalidateModule(node);
     if (file.endsWith('.html'))

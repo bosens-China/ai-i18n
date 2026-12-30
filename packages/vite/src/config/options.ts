@@ -41,8 +41,8 @@ export interface AiI18nPersistOptions {
  */
 export interface AiI18nDiagnosticsOptions {
   /**
-   * 是否在生产构建结束时输出译文覆盖率与阶段耗时摘要。
-   * Whether to print translation coverage and stage timing summary at the end of a production build.
+   * 是否在生产构建结束时输出译文覆盖率与构建总耗时摘要（分阶段耗时需通过环境变量 `DEBUG=ai-i18n` 开启）。
+   * Whether to print the translation coverage and total build duration summary at the end of a production build (use `DEBUG=ai-i18n` for per-stage timings).
    * @default true
    */
   buildSummary?: boolean;
@@ -114,8 +114,8 @@ export interface AiI18nOptions {
    */
   failOnMissingTranslations?: boolean;
   /**
-   * 存放 `locales/` 译文与扫描索引的目录路径（相对配置文件）。
-   * Directory path (relative to the config file) storing `locales/` translations and scan metadata.
+   * 存放 `locales/` 译文文件的目录路径（相对配置文件；本地扫描索引位于 `node_modules/.cache/ai-i18n/`）。
+   * Directory path (relative to the config file) storing `locales/` translation files (the local scan index lives in `node_modules/.cache/ai-i18n/`).
    * @default 'i18n'
    */
   directory?: string;

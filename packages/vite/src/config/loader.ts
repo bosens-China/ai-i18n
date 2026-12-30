@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { loadConfigFromFile, type ConfigEnv } from 'vite';
 import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
+import { html as validateHtmlOptions } from '../html/options.js';
 import type { AiI18nOptions } from './options.js';
 import { normalizeOptions, rejectRemovedOptions } from './normalize.js';
 
@@ -39,16 +40,34 @@ export interface AiI18nConfig extends AiI18nOptions {
 }
 export type AiI18nConfigExport =
   AiI18nConfig | ((env: ConfigEnv) => AiI18nConfig | Promise<AiI18nConfig>);
+/**
+ * 定义 `ai-i18n.config.*` 配置；推荐从 `@ai-i18n/vite/config` 导入以避免加载完整插件依赖。
+ * Define an `ai-i18n.config.*` configuration; prefer importing from `@ai-i18n/vite/config` to avoid loading full plugin dependencies.
+ */
 export function defineConfig(config: AiI18nConfigExport): AiI18nConfigExport {
   return config;
 }
 
-/** 逐项校验配置文件顶层字段，精确定位出错字段名或数组索引。 */
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+
+function assertConfig(
+  condition: boolean,
+  zh: string,
+  en: string,
+): asserts condition {
+  if (!condition) {
+    throw new Error(diagnosticMessage(`[ai-i18n] ${zh}`, `[ai-i18n] ${en}`));
+  }
+}
+
+/** 校验配置文件独有顶层字段；语言/持久化/加载与 HTML 选项分别委托 normalizeOptions 与 html() 单一权威校验。 */
 function validateConfigValue(
   value: unknown,
   configFile: string,
 ): asserts value is AiI18nConfig {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+  if (!isPlainRecord(value)) {
     throw new Error(
       diagnosticMessage(
         `[ai-i18n] 配置文件 ${configFile} 必须默认导出配置对象（例如 export default defineConfig({ ... })）。`,
@@ -56,125 +75,66 @@ function validateConfigValue(
       ),
     );
   }
-  const config = value as Record<string, unknown>;
-  if (
-    config.sourceLang !== undefined &&
-    typeof config.sourceLang !== 'string'
-  ) {
-    throw new Error(
-      diagnosticMessage(
-        '[ai-i18n] 配置项 sourceLang 必须是字符串。',
-        '[ai-i18n] Config option "sourceLang" must be a string.',
-      ),
-    );
-  }
-  if (
-    config.defaultLang !== undefined &&
-    typeof config.defaultLang !== 'string'
-  ) {
-    throw new Error(
-      diagnosticMessage(
-        '[ai-i18n] 配置项 defaultLang 必须是字符串。',
-        '[ai-i18n] Config option "defaultLang" must be a string.',
-      ),
-    );
-  }
-  if (config.locales !== undefined) {
-    if (!Array.isArray(config.locales)) {
-      throw new Error(
-        diagnosticMessage(
-          '[ai-i18n] 配置项 locales 必须是语言选项数组。',
-          '[ai-i18n] Config option "locales" must be an array of locale options.',
-        ),
-      );
-    }
-    for (let index = 0; index < config.locales.length; index++) {
-      const locale = config.locales[index] as Record<string, unknown> | null;
-      if (!locale || typeof locale !== 'object' || Array.isArray(locale)) {
-        throw new Error(
-          diagnosticMessage(
-            `[ai-i18n] 配置项 locales[${index}] 必须是包含 value 与 label 字符串的对象。`,
-            `[ai-i18n] Config option "locales[${index}]" must be an object with string "value" and "label".`,
-          ),
-        );
-      }
-      if (typeof locale.value !== 'string') {
-        throw new Error(
-          diagnosticMessage(
-            `[ai-i18n] 配置项 locales[${index}].value 必须是字符串。`,
-            `[ai-i18n] Config option "locales[${index}].value" must be a string.`,
-          ),
-        );
-      }
-      if (typeof locale.label !== 'string') {
-        throw new Error(
-          diagnosticMessage(
-            `[ai-i18n] 配置项 locales[${index}].label 必须是字符串。`,
-            `[ai-i18n] Config option "locales[${index}].label" must be a string.`,
-          ),
-        );
-      }
-    }
-  }
-  if (config.loading !== undefined) {
-    if (
-      !config.loading ||
-      typeof config.loading !== 'object' ||
-      Array.isArray(config.loading)
-    ) {
-      throw new Error(
-        diagnosticMessage(
-          '[ai-i18n] 配置项 loading 必须是对象。',
-          '[ai-i18n] Config option "loading" must be an object.',
-        ),
-      );
-    }
-    const loading = config.loading as Record<string, unknown>;
-    for (const key of ['preload', 'prefetch'] as const) {
-      const list = loading[key];
-      if (list === undefined) continue;
-      if (!Array.isArray(list)) {
-        throw new Error(
-          diagnosticMessage(
-            `[ai-i18n] 配置项 loading.${key} 必须是字符串数组。`,
-            `[ai-i18n] Config option "loading.${key}" must be an array of strings.`,
-          ),
-        );
-      }
-      for (let index = 0; index < list.length; index++) {
-        if (typeof list[index] !== 'string') {
-          throw new Error(
-            diagnosticMessage(
-              `[ai-i18n] 配置项 loading.${key}[${index}] 必须是字符串。`,
-              `[ai-i18n] Config option "loading.${key}[${index}]" must be a string.`,
-            ),
-          );
-        }
-      }
-    }
-  }
+  const config = value;
   for (const field of ['root', 'directory'] as const) {
     const item = config[field];
-    if (item !== undefined && (typeof item !== 'string' || !item.trim())) {
-      throw new Error(
-        diagnosticMessage(
-          `[ai-i18n] 配置项 ${field} 必须是非空字符串。`,
-          `[ai-i18n] Config option "${field}" must be a non-empty string.`,
-        ),
-      );
-    }
-  }
-  if (
-    config.dts !== undefined &&
-    config.dts !== false &&
-    (typeof config.dts !== 'string' || !config.dts.trim())
-  ) {
-    throw new Error(
-      diagnosticMessage(
-        '[ai-i18n] 配置项 dts 必须是非空字符串或 false。',
-        '[ai-i18n] Config option "dts" must be a non-empty string or false.',
-      ),
+    assertConfig(
+      item === undefined || (typeof item === 'string' && Boolean(item.trim())),
+      `配置项 ${field} 必须是非空字符串。`,
+      `Config option "${field}" must be a non-empty string.`,
     );
+  }
+  assertConfig(
+    config.dts === undefined ||
+      config.dts === false ||
+      (typeof config.dts === 'string' && Boolean(config.dts.trim())),
+    '配置项 dts 必须是非空字符串或 false。',
+    'Config option "dts" must be a non-empty string or false.',
+  );
+  assertConfig(
+    config.framework === undefined ||
+      config.framework === 'vanilla' ||
+      config.framework === 'vue' ||
+      config.framework === 'react',
+    '配置项 framework 必须是“vanilla”、“vue”或“react”。',
+    'Config option "framework" must be "vanilla", "vue", or "react".',
+  );
+  for (const field of ['autoImport', 'failOnMissingTranslations'] as const) {
+    assertConfig(
+      config[field] === undefined || typeof config[field] === 'boolean',
+      `配置项 ${field} 必须是布尔值。`,
+      `Config option "${field}" must be a boolean.`,
+    );
+  }
+  assertConfig(
+    config.splitChunk === undefined ||
+      config.splitChunk === false ||
+      typeof config.splitChunk === 'function',
+    '配置项 splitChunk 必须是 false 或函数。',
+    'Config option "splitChunk" must be false or a function.',
+  );
+  for (const field of ['adapter', 'transformLocale'] as const) {
+    assertConfig(
+      config[field] === undefined || typeof config[field] === 'function',
+      `配置项 ${field} 必须是函数。`,
+      `Config option "${field}" must be a function.`,
+    );
+  }
+  if (config.diagnostics !== undefined) {
+    assertConfig(
+      isPlainRecord(config.diagnostics),
+      '配置项 diagnostics 必须是对象。',
+      'Config option "diagnostics" must be an object.',
+    );
+    assertConfig(
+      config.diagnostics.buildSummary === undefined ||
+        typeof config.diagnostics.buildSummary === 'boolean',
+      '配置项 diagnostics.buildSummary 必须是布尔值。',
+      'Config option "diagnostics.buildSummary" must be a boolean.',
+    );
+  }
+  if (config.html !== undefined && typeof config.html !== 'boolean') {
+    validateHtmlOptions(config.html as never);
   }
 }
 
@@ -197,7 +157,15 @@ export async function loadAiI18nConfig(
   validateConfigValue(value, file);
   rejectRemovedOptions(value);
   const normalized = normalizeOptions(value);
-  const root = await fs.realpath(path.resolve(base, value.root ?? '.'));
+  const resolvedRootPath = path.resolve(base, value.root ?? '.');
+  const root = await fs.realpath(resolvedRootPath).catch(() => {
+    throw new Error(
+      diagnosticMessage(
+        `[ai-i18n] 配置项 root 指向的目录不存在：${resolvedRootPath}。请检查 ${file} 中的 root 设置。`,
+        `[ai-i18n] Config option "root" does not exist: ${resolvedRootPath}. Check the "root" setting in ${file}.`,
+      ),
+    );
+  });
   const options: AiI18nOptions = {
     ...value,
     sourceLang: normalized.sourceLang,

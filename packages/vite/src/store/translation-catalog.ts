@@ -10,7 +10,10 @@ export function buildTranslationCatalog(
   locales: readonly string[],
   files: readonly ExtractedFile[],
 ): TranslationCatalog {
-  const messages = new Map<string, TranslationCatalogEntry>();
+  const messages = new Map<
+    string,
+    { entry: Omit<TranslationCatalogEntry, 'files'>; files: Set<string> }
+  >();
   for (const file of files) {
     for (const message of file.messages) {
       if (createMessageId(message.source, message) !== message.id)
@@ -20,19 +23,26 @@ export function buildTranslationCatalog(
             `[ai-i18n] Message identity in "${file.source}" does not match its source.`,
           ),
         );
-      const entry = messages.get(message.id) ?? {
-        key: message.id,
-        source: message.source,
-        ...(message.comment ? { comment: message.comment } : {}),
-        files: [],
-      };
-      if (!entry.files.includes(file.source)) entry.files.push(file.source);
-      messages.set(message.id, entry);
+      let item = messages.get(message.id);
+      if (!item) {
+        item = {
+          entry: {
+            key: message.id,
+            source: message.source,
+            ...(message.comment ? { comment: message.comment } : {}),
+          },
+          files: new Set<string>(),
+        };
+        messages.set(message.id, item);
+      }
+      item.files.add(file.source);
     }
   }
   return {
     sourceLang,
     locales,
-    messages: [...messages.values()].sort((a, b) => a.key.localeCompare(b.key)),
+    messages: [...messages.values()]
+      .map(({ entry, files }) => ({ ...entry, files: [...files] }))
+      .sort((a, b) => a.key.localeCompare(b.key)),
   };
 }

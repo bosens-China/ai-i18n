@@ -1,7 +1,8 @@
 import MagicString from 'magic-string';
 import { parse, type DefaultTreeAdapterTypes } from 'parse5';
-import { diagnosticMessage } from '@ai-i18n/analyzer';
+import type { ExtractedMessage } from '@ai-i18n/analyzer';
 import { formatTemplateMessage } from '@ai-i18n/core';
+import { escapeHtmlAttribute, escapeHtmlText } from '../shared/html-escape.js';
 import {
   ATTRIBUTE_MARKER_PREFIX,
   COMMENT_MARKER_PREFIX,
@@ -9,38 +10,18 @@ import {
   type HtmlBinding,
 } from './markers.js';
 import {
-  AI_I18N_VIRTUAL_MODULE_ID,
-  analyzeModule,
-  extractMessages,
-  type ExtractedMessage,
-} from '../shared/yuku-analyzer.js';
+  extractHtmlExpression,
+  htmlWarning,
+  ownInitialValue,
+} from './expression.js';
+import type { HtmlExtractor } from './options.js';
 
-const DEFAULT_ATTRIBUTES = [
-  'alt',
-  'aria-label',
-  'placeholder',
-  'title',
-  'content',
-] as const;
 export { htmlBridgeCode } from './bridge.js';
-
-/**
- * HTML 模板 `t()` 提取器选项。
- * Options for extracting `t()` calls from HTML files.
- */
-export interface HtmlExtractorOptions {
-  /**
-   * 允许提取 `t()` 调用的小写 HTML 属性名列表（除文本节点外）。
-   * Lowercase HTML attribute names inspected for `t()` calls in addition to text nodes.
-   * @default ['alt', 'aria-label', 'placeholder', 'title', 'content']
-   */
-  attributes?: readonly string[];
-}
-
-export interface HtmlExtractor {
-  readonly kind: 'html';
-  readonly attributes: readonly string[];
-}
+export {
+  html,
+  type HtmlExtractor,
+  type HtmlExtractorOptions,
+} from './options.js';
 
 export interface HtmlTransformResult {
   code: string;
@@ -50,21 +31,6 @@ export interface HtmlTransformResult {
 }
 
 export type { HtmlBinding } from './markers.js';
-
-export function html(options: HtmlExtractorOptions = {}): HtmlExtractor {
-  const attributes = options.attributes ?? DEFAULT_ATTRIBUTES;
-  for (const attribute of attributes) {
-    if (!/^[a-z][a-z0-9-]*$/.test(attribute)) {
-      throw new Error(
-        diagnosticMessage(
-          `[ai-i18n] HTML 属性“${attribute}”无效。`,
-          `[ai-i18n] Invalid HTML attribute "${attribute}".`,
-        ),
-      );
-    }
-  }
-  return { kind: 'html', attributes: [...new Set(attributes)] };
-}
 
 export function isTransformedHtml(source: string): boolean {
   return (
@@ -100,26 +66,21 @@ export function transformHtml(
       if (!location || !isElement(parent) || shouldSkipElement(parent)) return;
       const expression = node.value.trim();
       if (!looksLikeTranslation(expression)) return;
-      const message = extractExpression(expression, filename);
+      const extracted = extractHtmlExpression(expression, filename);
       const position = locate(location.startOffset + leading(node.value));
-      if (!message) {
-        warnings.push({
-          ...position,
-          message: diagnosticMessage(
-            'HTML 中 t() 的参数必须是可静态提取的字符串。',
-            'HTML t() arguments must be statically extractable strings.',
-          ),
-        });
+      if (!extracted.message) {
+        warnings.push({ ...position, message: htmlWarning(extracted.reason) });
         return;
       }
+      const { message } = extracted;
       addMessage(messages, message, position);
       const initialValue = formatTemplateMessage(
-        initialValues?.[message.id] ?? message.source,
+        ownInitialValue(initialValues, message.id) ?? message.source,
         [],
       );
       const before = node.value.slice(0, leading(node.value));
       const after = node.value.slice(node.value.length - trailing(node.value));
-      const replacement = `${before}${escapeText(initialValue)}${after}`;
+      const replacement = `${before}${escapeHtmlText(initialValue)}${after}`;
       if (
         parent.childNodes.length === 1 &&
         parent.sourceCodeLocation?.startTag
@@ -178,17 +139,12 @@ export function transformHtml(
         location.endOffset,
       );
       const position = locate(valueRange.start);
-      const message = extractExpression(expression, filename);
-      if (!message) {
-        warnings.push({
-          ...position,
-          message: diagnosticMessage(
-            'HTML 中 t() 的参数必须是可静态提取的字符串。',
-            'HTML t() arguments must be statically extractable strings.',
-          ),
-        });
+      const extracted = extractHtmlExpression(expression, filename);
+      if (!extracted.message) {
+        warnings.push({ ...position, message: htmlWarning(extracted.reason) });
         continue;
       }
+      const { message } = extracted;
       addMessage(messages, message, position);
       const marker = encodeURIComponent(message.id);
       insertAttribute(
@@ -197,9 +153,9 @@ export function transformHtml(
         node,
         `${ATTRIBUTE_MARKER_PREFIX}${attribute.name}="${marker}"`,
       );
-      const escapedValue = escapeAttribute(
+      const escapedValue = escapeHtmlAttribute(
         formatTemplateMessage(
-          initialValues?.[message.id] ?? message.source,
+          ownInitialValue(initialValues, message.id) ?? message.source,
           [],
         ),
       );
@@ -230,42 +186,6 @@ export function transformHtml(
     warnings,
     bindings,
   };
-}
-
-function extractExpression(expression: string, filename: string) {
-  const prefix = `import { t } from ${JSON.stringify(AI_I18N_VIRTUAL_MODULE_ID)};\n`;
-  try {
-    const module = analyzeModule(
-      `${prefix}${expression}`,
-      `${filename}?html-expression`,
-    );
-    const body = module.ast.body as Array<{
-      type: string;
-      start: number;
-      end: number;
-      expression?: { type: string; callee?: { type: string; name?: string } };
-    }>;
-    const statement = body[1];
-    if (
-      body.length !== 2 ||
-      statement?.type !== 'ExpressionStatement' ||
-      statement.start !== prefix.length ||
-      statement.end !== prefix.length + expression.length ||
-      statement.expression?.type !== 'CallExpression' ||
-      statement.expression.callee?.type !== 'Identifier' ||
-      statement.expression.callee.name !== 't'
-    ) {
-      return null;
-    }
-    const result = extractMessages(module);
-    return !result.pending &&
-      !result.warnings.length &&
-      result.messages.length === 1
-      ? result.messages[0]!
-      : null;
-  } catch {
-    return null;
-  }
 }
 
 function walk(
@@ -374,15 +294,4 @@ function trailing(value: string): number {
 
 function looksLikeTranslation(value: string): boolean {
   return /^t\s*\(/.test(value);
-}
-
-function escapeText(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
-function escapeAttribute(value: string): string {
-  return escapeText(value).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }

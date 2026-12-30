@@ -1,8 +1,8 @@
-import fs from 'node:fs';
 import type { LangOption } from '@ai-i18n/core';
-import { diagnosticMessage } from '@ai-i18n/analyzer';
+import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import { normalizePath } from 'vite';
 import { localePath } from '../store/file-store-paths.js';
+import { canonicalPath } from '../store/repository-paths.js';
 import type { NormalizedAiI18nOptions } from '../state/project-state-types.js';
 import type { AiI18nLocaleLoadingOptions } from './options.js';
 
@@ -35,6 +35,7 @@ export function rejectRemovedOptions(options: object): void {
   }
 }
 
+/** 校验并规范化核心语言、持久化与按需加载选项（单一权威校验入口）。 */
 export function normalizeOptions(options: {
   sourceLang?: string;
   defaultLang?: string;
@@ -42,6 +43,28 @@ export function normalizeOptions(options: {
   persist?: boolean | { key: string };
   loading?: AiI18nLocaleLoadingOptions;
 }): NormalizedAiI18nOptions {
+  if (
+    options.sourceLang !== undefined &&
+    typeof options.sourceLang !== 'string'
+  ) {
+    throw new TypeError(
+      diagnosticMessage(
+        '[ai-i18n] 配置项 sourceLang 必须是字符串。',
+        '[ai-i18n] Config option "sourceLang" must be a string.',
+      ),
+    );
+  }
+  if (
+    options.defaultLang !== undefined &&
+    typeof options.defaultLang !== 'string'
+  ) {
+    throw new TypeError(
+      diagnosticMessage(
+        '[ai-i18n] 配置项 defaultLang 必须是字符串。',
+        '[ai-i18n] Config option "defaultLang" must be a string.',
+      ),
+    );
+  }
   const sourceLang = options.sourceLang ?? 'zh-CN';
   const defaults =
     sourceLang === 'zh-CN'
@@ -50,9 +73,43 @@ export function normalizeOptions(options: {
           { value: 'en-US', label: 'English' },
         ]
       : [{ value: sourceLang, label: sourceLang }];
-  const locales = (options.locales ?? defaults).map((locale) => ({
-    ...locale,
-  }));
+  const rawLocales = options.locales ?? defaults;
+  if (!Array.isArray(rawLocales)) {
+    throw new TypeError(
+      diagnosticMessage(
+        '[ai-i18n] 配置项 locales 必须是语言选项数组。',
+        '[ai-i18n] Config option "locales" must be an array of locale options.',
+      ),
+    );
+  }
+  const locales = rawLocales.map((entry, index) => {
+    const locale = entry as unknown as Record<string, unknown> | null;
+    if (!locale || typeof locale !== 'object' || Array.isArray(locale)) {
+      throw new TypeError(
+        diagnosticMessage(
+          `[ai-i18n] 配置项 locales[${index}] 必须是包含 value 与 label 字符串的对象。`,
+          `[ai-i18n] Config option "locales[${index}]" must be an object with string "value" and "label".`,
+        ),
+      );
+    }
+    if (typeof locale.value !== 'string') {
+      throw new TypeError(
+        diagnosticMessage(
+          `[ai-i18n] 配置项 locales[${index}].value 必须是字符串。`,
+          `[ai-i18n] Config option "locales[${index}].value" must be a string.`,
+        ),
+      );
+    }
+    if (typeof locale.label !== 'string') {
+      throw new TypeError(
+        diagnosticMessage(
+          `[ai-i18n] 配置项 locales[${index}].label 必须是字符串。`,
+          `[ai-i18n] Config option "locales[${index}].label" must be a string.`,
+        ),
+      );
+    }
+    return { ...entry };
+  });
   const values = new Set(locales.map((locale) => locale.value));
   const defaultLang = options.defaultLang ?? sourceLang;
   if (!locales.length) {
@@ -123,8 +180,21 @@ export function normalizeOptions(options: {
 function normalizePersist(
   persist: boolean | { key: string } | undefined,
 ): { key: string } | undefined {
-  if (!persist) return undefined;
-  if (persist === true) return { key: 'ai-i18n:lang' };
+  if (persist === false) return undefined;
+  if (persist === undefined || persist === true) return { key: 'ai-i18n:lang' };
+  if (
+    !persist ||
+    typeof persist !== 'object' ||
+    Array.isArray(persist) ||
+    typeof persist.key !== 'string'
+  ) {
+    throw new TypeError(
+      diagnosticMessage(
+        '[ai-i18n] 配置项 persist 必须是布尔值或 { key: string } 对象。',
+        '[ai-i18n] Config option "persist" must be a boolean or an object like { key: string }.',
+      ),
+    );
+  }
   const key = persist.key.trim();
   if (!key) {
     throw new Error(
@@ -137,15 +207,51 @@ function normalizePersist(
   return { key };
 }
 
+function readLoadingList(
+  loading: Record<string, unknown>,
+  key: 'preload' | 'prefetch',
+): readonly string[] {
+  const list = loading[key];
+  if (list === undefined) return [];
+  if (!Array.isArray(list)) {
+    throw new TypeError(
+      diagnosticMessage(
+        `[ai-i18n] 配置项 loading.${key} 必须是字符串数组。`,
+        `[ai-i18n] Config option "loading.${key}" must be an array of strings.`,
+      ),
+    );
+  }
+  for (let index = 0; index < list.length; index++) {
+    if (typeof list[index] !== 'string') {
+      throw new TypeError(
+        diagnosticMessage(
+          `[ai-i18n] 配置项 loading.${key}[${index}] 必须是字符串。`,
+          `[ai-i18n] Config option "loading.${key}[${index}]" must be a string.`,
+        ),
+      );
+    }
+  }
+  return list as readonly string[];
+}
+
 function normalizeLoading(
   loading: AiI18nLocaleLoadingOptions,
   locales: ReadonlySet<string>,
   sourceLang: string,
   defaultLang: string,
 ) {
-  const explicitPreload = new Set(loading.preload ?? []);
+  if (!loading || typeof loading !== 'object' || Array.isArray(loading)) {
+    throw new TypeError(
+      diagnosticMessage(
+        '[ai-i18n] 配置项 loading 必须是对象。',
+        '[ai-i18n] Config option "loading" must be an object.',
+      ),
+    );
+  }
+  const record = loading as Record<string, unknown>;
+  const explicitPreload = new Set(readLoadingList(record, 'preload'));
   const preload = new Set(explicitPreload);
-  const prefetch = new Set(loading.prefetch ?? []);
+  const prefetch = new Set(readLoadingList(record, 'prefetch'));
   if (defaultLang !== sourceLang) preload.add(defaultLang);
   for (const [kind, values] of [
     ['preload', preload],
@@ -200,9 +306,5 @@ function normalizeLoading(
 }
 
 export function normalizeRoot(root: string): string {
-  try {
-    return normalizePath(fs.realpathSync.native(root));
-  } catch {
-    return normalizePath(root);
-  }
+  return normalizePath(canonicalPath(root));
 }

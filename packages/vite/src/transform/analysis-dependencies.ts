@@ -1,6 +1,6 @@
 import { normalizePath, type Environment } from 'vite';
 import { SOURCE_RE } from '../framework/framework.js';
-import { AI_I18N_VIRTUAL_MODULE_ID } from '../shared/yuku-analyzer.js';
+import { AI_I18N_VIRTUAL_MODULE_ID } from '@ai-i18n/analyzer';
 import type { DevStateTaskRunner } from '../state/dev-state-queue.js';
 import { hasValueExports, type ProjectState } from '../state/project-state.js';
 import { shouldIgnoreSource } from './source-utils.js';

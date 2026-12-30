@@ -10,8 +10,9 @@ import {
 } from '../locale/loading.js';
 import { loadLocaleModule } from '../locale/module-loader.js';
 import { ssrWarningMessage } from '../shared/ssr-warning.js';
-import { runtimeCode, runtimeStubCode } from '../transform/virtual-modules.js';
-import { AI_I18N_VIRTUAL_MODULE_ID } from '../shared/yuku-analyzer.js';
+import { AI_I18N_VIRTUAL_MODULE_ID } from '@ai-i18n/analyzer';
+import { repositoryRuntimeCode } from '../locale/runtime-code.js';
+import { runtimeStubCode } from '../transform/virtual-modules.js';
 
 const RESOLVED_RUNTIME_ID = `\0${AI_I18N_VIRTUAL_MODULE_ID}`;
 const INTERNAL_RUNTIME_ID = `${AI_I18N_VIRTUAL_MODULE_ID}/internal`;
@@ -69,19 +70,24 @@ export function createVirtualModuleHooks(
             : 'export {};';
         }
         if (id === RESOLVED_RUNTIME_ID) {
-          return runtimeCode(
+          return repositoryRuntimeCode(
             options.normalized,
             framework,
             config?.command === 'build',
-            config?.base,
+            config?.base ?? '/',
           );
         }
         await options.ready();
         const localeModule = loadLocaleModule(id, options.state());
         if (localeModule !== undefined) return localeModule;
-        const moduleId = decodeURIComponent(
-          id.slice(RESOLVED_REGISTER_PREFIX.length),
-        );
+        let moduleId: string;
+        try {
+          moduleId = decodeURIComponent(
+            id.slice(RESOLVED_REGISTER_PREFIX.length),
+          );
+        } catch {
+          return 'export {};';
+        }
         if (config?.command === 'build') {
           // splitChunk === false 时所有译文都在 common，无需为单模块注入顶层 await 激活调用。
           if (options.splitChunk === false) return 'export {};';

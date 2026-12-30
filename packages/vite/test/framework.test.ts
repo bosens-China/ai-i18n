@@ -8,6 +8,7 @@ import {
   SOURCE_RE,
   writeFrameworkTypes,
 } from '../src/framework/framework';
+import { runtimeStubCode } from '../src/transform/virtual-modules';
 
 const tempDirs: string[] = [];
 
@@ -132,6 +133,7 @@ describe('framework integration', () => {
     expect(source).toContain('可直接放入 computed 的响应式翻译 getter');
     expect(vueTemplateSource).toContain("import 'vue';");
     expect(vueTemplateSource).toContain("declare module 'vue'");
+    expect(vueTemplateSource).toContain('do NOT call `this.t()` in `<script>`');
     expect(vueTemplateSource).toContain(
       "readonly t: import('@ai-i18n/vite').I18nRuntime['t'];",
     );
@@ -270,5 +272,29 @@ describe('framework integration', () => {
       writeFrameworkTypes(root, 'vanilla', false, dts),
     ).rejects.toThrow('custom-i18n.d.ts');
     await expect(fs.readFile(target, 'utf8')).resolves.toBe(userContent);
+  });
+
+  it('SSR runtimeStubCode preserves strings, tagged templates, and message trees without crashing', () => {
+    const stub = runtimeStubCode('vanilla');
+    const body = stub
+      .replace(/^import .*$/gm, '')
+      .replace(/^export /gm, '')
+      .concat('\nreturn { t };');
+    const { t } = new Function('formatTemplateMessage', body)(
+      (source: string) => source,
+    ) as {
+      t: {
+        (source: string): string;
+        (strings: TemplateStringsArray, ...values: unknown[]): string;
+        <T>(tree: T): T;
+      };
+    };
+
+    expect(t('保存')).toBe('保存');
+    expect(t`共 ${3} 项`).toBe('共 3 项');
+    const tree = { pending: '待处理', done: '已完成' };
+    expect(t(tree)).toBe(tree);
+    const list = ['首页', '关于'];
+    expect(t(list)).toBe(list);
   });
 });

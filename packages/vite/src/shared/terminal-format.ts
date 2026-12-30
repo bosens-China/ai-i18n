@@ -1,4 +1,4 @@
-import colors from 'picocolors';
+import { styleText } from 'node:util';
 
 export type TerminalDiagnosticTone = 'info' | 'warning' | 'error' | 'timing';
 
@@ -11,28 +11,17 @@ export function formatTerminalDiagnostic(
   return message.replace(AI_I18N_PREFIX, (prefix) => stylePrefix(prefix, tone));
 }
 
-export function formatTimingStage(stage: string): string {
-  return colors.cyan(stage);
-}
-
-export function formatTimingDuration(duration: string): string {
-  return colors.yellow(duration);
-}
-
-export function formatTimingModule(moduleId: string): string {
-  return colors.dim(moduleId);
-}
-
 function stylePrefix(prefix: string, tone: TerminalDiagnosticTone): string {
-  const bold = colors.bold(prefix);
+  // 使用嵌套调用而非数组参数，以兼容 Node 20.19 的 styleText 签名。
+  const bold = styleText('bold', prefix);
   switch (tone) {
     case 'warning':
-      return colors.yellow(bold);
+      return styleText('yellow', bold);
     case 'error':
-      return colors.red(bold);
+      return styleText('red', bold);
     case 'timing':
-      return colors.dim(bold);
+      return styleText('dim', bold);
     default:
-      return colors.cyan(bold);
+      return styleText('cyan', bold);
   }
 }

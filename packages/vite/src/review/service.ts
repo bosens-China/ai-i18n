@@ -114,7 +114,9 @@ export function createRepositoryReviewService(
         if (messages[input.key] === value) return false;
         if (value === undefined) delete messages[input.key];
         else messages[input.key] = value;
-        await writeLocale(directory, input.locale, messages, manual);
+        await writeLocale(directory, input.locale, messages, manual, {
+          validated: true,
+        });
         return true;
       });
     });

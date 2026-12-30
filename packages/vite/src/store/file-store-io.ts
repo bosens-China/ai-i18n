@@ -2,19 +2,26 @@ import {
   parseProtocolJson,
   DuplicateJsonKeyError,
 } from '@ai-i18n/core/internal/files';
-import { diagnosticMessage } from '@ai-i18n/analyzer';
+import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import { writeFile } from 'atomically';
 import { readText, stableJson } from './json-files.js';
+
+export interface WriteProtocolJsonOptions {
+  /** 调用方已校验现有文件时跳过重复解析，仍保留同内容跳过写盘。 */
+  skipValidation?: boolean;
+}
 
 export async function writeProtocolJson(
   file: string,
   value: unknown,
+  options?: WriteProtocolJsonOptions,
 ): Promise<string | undefined> {
   const content = stableJson(value);
   try {
     const current = await readText(file);
     if (current === content) return undefined;
-    if (current !== undefined) parseProtocolJson(current, file);
+    if (current !== undefined && !options?.skipValidation)
+      parseProtocolJson(current, file);
     await writeFile(file, content, {
       encoding: 'utf8',
       chown: false,

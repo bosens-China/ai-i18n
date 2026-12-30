@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Connect } from 'vite';
 import type { ReviewService } from '@ai-i18n/core';
@@ -14,24 +15,114 @@ function sendJson(response: ServerResponse, status: number, value: unknown) {
   response.end(JSON.stringify(value));
 }
 
-async function readWriteRequest(
+function parseUrlOrigin(raw: string): string | undefined {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return;
+    return parsed.origin;
+  } catch {
+    return;
+  }
+}
+
+function isAllowedHost(
+  hostname: string,
+  allowedHosts: readonly string[] | undefined,
+): boolean {
+  const bare = hostname.toLowerCase().replace(/^\[|\]$|\.$/gu, '');
+  if (bare === 'localhost' || bare.endsWith('.localhost') || isIP(bare) !== 0) {
+    return true;
+  }
+  if (!allowedHosts?.length) return false;
+  return allowedHosts.some((entry) => {
+    const pattern = entry.toLowerCase().replace(/\.$/u, '');
+    return pattern.startsWith('.')
+      ? bare === pattern.slice(1) || bare.endsWith(pattern)
+      : bare === pattern;
+  });
+}
+
+function assertRequestHostAndOrigin(
   request: IncomingMessage,
-  allowEmpty: boolean,
-  origin?: string,
-): Promise<unknown> {
+  origin: string | undefined,
+  allowedHosts: readonly string[] | undefined,
+  requireOrigin: boolean,
+): void {
   const secure = 'encrypted' in request.socket && request.socket.encrypted;
-  if (
-    !request.headers.host ||
-    request.headers.origin !==
-      (origin ?? `${secure ? 'https' : 'http'}://${request.headers.host}`)
-  ) {
+  const scheme = secure ? 'https' : 'http';
+  let expectedOrigin = origin;
+  if (!expectedOrigin) {
+    const hostHeader = request.headers.host;
+    if (!hostHeader) {
+      throw new ReviewProblem(
+        'SAME_ORIGIN_REQUIRED',
+        403,
+        '审校接口需要有效的同源 Host。',
+        'Review requests require a valid same-origin Host.',
+      );
+    }
+    let hostUrl: URL;
+    try {
+      hostUrl = new URL(`${scheme}://${hostHeader}`);
+    } catch {
+      throw new ReviewProblem(
+        'SAME_ORIGIN_REQUIRED',
+        403,
+        '审校接口需要有效的同源 Host。',
+        'Review requests require a valid same-origin Host.',
+      );
+    }
+    if (!isAllowedHost(hostUrl.hostname, allowedHosts)) {
+      throw new ReviewProblem(
+        'SAME_ORIGIN_REQUIRED',
+        403,
+        '审校接口拒绝不受信任的 Host。',
+        'Review requests reject untrusted Host headers.',
+      );
+    }
+    expectedOrigin = hostUrl.origin;
+  }
+  const fetchSite = request.headers['sec-fetch-site'];
+  if (fetchSite === 'cross-site') {
     throw new ReviewProblem(
       'SAME_ORIGIN_REQUIRED',
       403,
-      '审校写入只接受同源请求。',
-      'Review writes require a same-origin request.',
+      '审校接口拒绝跨站请求。',
+      'Review requests reject cross-site access.',
     );
   }
+  const requestOrigin = request.headers.origin;
+  if (requestOrigin === undefined) {
+    if (requireOrigin) {
+      throw new ReviewProblem(
+        'SAME_ORIGIN_REQUIRED',
+        403,
+        '审校写入只接受同源请求。',
+        'Review writes require a same-origin request.',
+      );
+    }
+    return;
+  }
+  if (parseUrlOrigin(requestOrigin) !== expectedOrigin) {
+    throw new ReviewProblem(
+      'SAME_ORIGIN_REQUIRED',
+      403,
+      requireOrigin ? '审校写入只接受同源请求。' : '审校读取只接受同源请求。',
+      requireOrigin
+        ? 'Review writes require a same-origin request.'
+        : 'Review reads require a same-origin request.',
+    );
+  }
+}
+
+async function readWriteRequest(
+  request: IncomingMessage,
+  response: ServerResponse,
+  allowEmpty: boolean,
+  origin?: string,
+  allowedHosts?: readonly string[],
+): Promise<unknown> {
+  assertRequestHostAndOrigin(request, origin, allowedHosts, true);
   if (
     request.headers['content-type']?.split(';')[0]?.trim().toLowerCase() !==
     'application/json'
@@ -48,13 +139,17 @@ async function readWriteRequest(
   for await (const chunk of request) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     bytes += buffer.length;
-    if (bytes > 64 * 1024)
+    if (bytes > 64 * 1024) {
+      // 先完成 413 响应写出并标记关闭连接，再在 finish 后销毁底层流，避免客户端收到 socket reset。
+      response.setHeader('Connection', 'close');
+      response.once('finish', () => request.destroy());
       throw new ReviewProblem(
         'BODY_TOO_LARGE',
         413,
         '请求内容超过 64 KiB。',
         'The request body exceeds 64 KiB.',
       );
+    }
     chunks.push(buffer);
   }
   if (!bytes && allowEmpty) return;
@@ -75,6 +170,8 @@ export interface ReviewApiOptions {
   base?: string;
   /** 反向代理对外提供审校页面的 HTTP(S) Origin。 */
   origin?: string;
+  /** 未配置 origin 时额外允许的 Host 列表（支持 Vite 前导点后缀规则）。 */
+  allowedHosts?: readonly string[];
 }
 
 function reviewOrigin(origin: string | undefined) {
@@ -122,7 +219,17 @@ export function createReviewApiMiddleware(
           'Unsupported request method.',
         );
       }
+      // 移除 Vite 上游 CORS 中间件可能写入的跨源头，防止审校快照被第三方页面读取。
+      response.removeHeader('Access-Control-Allow-Origin');
+      response.removeHeader('Access-Control-Allow-Credentials');
+      response.setHeader('Vary', 'Origin');
       if (action === 'snapshot') {
+        assertRequestHostAndOrigin(
+          request,
+          origin,
+          options.allowedHosts,
+          false,
+        );
         sendJson(
           response,
           200,
@@ -133,7 +240,13 @@ export function createReviewApiMiddleware(
         );
         return;
       }
-      const input = await readWriteRequest(request, action === 'scan', origin);
+      const input = await readWriteRequest(
+        request,
+        response,
+        action === 'scan',
+        origin,
+        options.allowedHosts,
+      );
       if (action === 'scan') {
         // 扫描后同样按调用方语言返回，避免自定义界面多取一次快照。
         const locale = new URL(url, 'http://localhost').searchParams.get(
@@ -148,17 +261,39 @@ export function createReviewApiMiddleware(
         sendJson(response, 200, await service.remove(input));
       }
     } catch (cause) {
-      const error =
-        cause instanceof ReviewProblem
-          ? cause
-          : cause instanceof DuplicateJsonKeyError
-            ? new ReviewProblem('DUPLICATE_JSON_KEY', 409, cause.zh, cause.en)
-            : new ReviewProblem(
-                'INTERNAL_ERROR',
-                500,
-                '审校操作失败。',
-                'The review operation failed.',
-              );
+      let error: ReviewProblem;
+      if (cause instanceof ReviewProblem) {
+        error = cause;
+      } else if (cause instanceof DuplicateJsonKeyError) {
+        error = new ReviewProblem(
+          'DUPLICATE_JSON_KEY',
+          409,
+          cause.zh,
+          cause.en,
+        );
+      } else if (cause instanceof SyntaxError) {
+        error = new ReviewProblem(
+          'INVALID_JSON',
+          400,
+          'JSON 内容无效或超出嵌套深度限制。',
+          'JSON content is invalid or exceeds nesting depth limit.',
+        );
+      } else {
+        // 输出未知异常原始原因，避免开发服务器静默吞错。
+        console.error(
+          diagnosticMessage(
+            `[ai-i18n] 审校接口“${action}”处理失败：`,
+            `[ai-i18n] Review endpoint "${action}" failed:`,
+          ),
+          cause,
+        );
+        error = new ReviewProblem(
+          'INTERNAL_ERROR',
+          500,
+          '审校操作失败。',
+          'The review operation failed.',
+        );
+      }
       sendJson(response, error.status, {
         error: { code: error.code, zh: error.zh, en: error.en },
       });

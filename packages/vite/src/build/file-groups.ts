@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { normalizeProjectId } from '../state/project-paths.js';
-import { AI_I18N_VIRTUAL_MODULE_ID } from '../shared/yuku-analyzer.js';
+import { AI_I18N_VIRTUAL_MODULE_ID } from '@ai-i18n/analyzer';
 
 type Info = {
   isEntry: boolean;

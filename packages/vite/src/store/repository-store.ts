@@ -52,6 +52,17 @@ export class RepositoryStore {
             request,
             await adapter(request),
           );
+          const incoming = result[locale];
+          // 适配器没有返回新译文时，跳过写锁与重读两层 JSON。
+          if (
+            !incoming ||
+            !Object.entries(incoming).some(
+              ([key, value]) =>
+                value !== null && !Object.hasOwn(layers.merged, key),
+            )
+          ) {
+            return [locale, merged];
+          }
           // 外部请求不占用锁；提交时在锁内重读并保留已经存在的译文。
           merged = await withLocaleWriteLock(
             this.directory,
@@ -59,14 +70,16 @@ export class RepositoryStore {
             async () => {
               const current = await readLocaleLayers(this.directory, locale);
               let changed = false;
-              for (const [key, value] of Object.entries(result[locale] ?? {})) {
+              for (const [key, value] of Object.entries(incoming)) {
                 if (value !== null && !Object.hasOwn(current.merged, key)) {
                   current.base[key] = value;
                   changed = true;
                 }
               }
               if (changed)
-                await writeLocale(this.directory, locale, current.base);
+                await writeLocale(this.directory, locale, current.base, false, {
+                  validated: true,
+                });
               return { ...current.base, ...current.manual };
             },
           );

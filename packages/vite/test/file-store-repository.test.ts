@@ -23,7 +23,6 @@ test('repository mode does not write extraction or translation data during Dev s
     await expect(
       fs.access(store.repository.index.filename),
     ).rejects.toMatchObject({ code: 'ENOENT' });
-    await store.close();
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
@@ -48,7 +47,6 @@ test('devWatchTargets includes i18n directory when locales folder does not yet e
 
     await fs.mkdir(localesDir, { recursive: true });
     expect(store.devWatchTargets()).toEqual([localesDir]);
-    await store.close();
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }

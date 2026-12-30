@@ -48,7 +48,11 @@ function render() {
     </div>`;
   const language = app.querySelector<HTMLSelectElement>('#language')!;
   language.value = currentLang;
-  language.addEventListener('change', () => void setLang(language.value));
+  language.addEventListener('change', () => {
+    void setLang(language.value).catch(() => {
+      // 语言包加载失败时由 Runtime 维护错误状态并保留原语言，避免未捕获的 Promise Rejection。
+    });
+  });
 }
 render();
 subscribe(render);

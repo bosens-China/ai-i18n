@@ -66,6 +66,17 @@ export function aiI18n(input: AiI18nPluginOptions = {}): Plugin[] {
         '[ai-i18n] Move options to ai-i18n.config.ts; aiI18n() only accepts configFile.',
       ),
     );
+  if (
+    input.configFile !== undefined &&
+    (typeof input.configFile !== 'string' || !input.configFile.trim())
+  ) {
+    throw new Error(
+      diagnosticMessage(
+        '[ai-i18n] aiI18n({ configFile }) 中的 configFile 必须是非空文件路径字符串。',
+        '[ai-i18n] "configFile" in aiI18n({ configFile }) must be a non-empty file path string.',
+      ),
+    );
+  }
 
   // 保持静态 Plugin 对象数组，所有钩子与 filter 在创建时声明，仅在内部切换配置实例，避免破坏 Vite 8 filter 缓存语义。
   let current: [AiI18nPlugin, Plugin] | undefined;

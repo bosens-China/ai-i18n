@@ -1,11 +1,12 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parse, type DefaultTreeAdapterTypes } from 'parse5';
-import { analyzeModule, diagnosticMessage } from '@ai-i18n/analyzer';
 import {
+  analyzeModule,
+  diagnosticMessage,
   findRuntimeImportDeclarations,
   findUnboundReferences,
-} from '../shared/yuku-analyzer.js';
+} from '@ai-i18n/analyzer';
 import { normalizePath, type ResolvedConfig, type ViteDevServer } from 'vite';
 
 export function assertScanDiagnostics(
@@ -263,6 +264,33 @@ export async function walkScanGraph(
   return files;
 }
 
+const INLINE_SCRIPT_IDENTIFIERS = new Set([
+  't',
+  'tRef',
+  'tComputed',
+  'useI18n',
+  'defineI18nMessages',
+]);
+
+/** 校验内联 HTML 模块脚本不含 ai-i18n 翻译调用，避免静默漏提。 */
+export function assertNoInlineScriptTranslation(
+  code: string,
+  source: string,
+): void {
+  const module = analyzeModule(code, `${source}.js`);
+  if (
+    findRuntimeImportDeclarations(module).length ||
+    findUnboundReferences(module, INLINE_SCRIPT_IDENTIFIERS).length
+  ) {
+    throw new Error(
+      diagnosticMessage(
+        `[ai-i18n] 内联 HTML 脚本的翻译调用暂不参与源码提取，请将 ai-i18n 调用移到独立 JS/TS 模块：${source}。清单未提交。`,
+        `[ai-i18n] Inline HTML script translation calls are not extracted. Move ai-i18n calls to a separate JS/TS module: ${source}. Catalog was not committed.`,
+      ),
+    );
+  }
+}
+
 function validateInlineScripts(
   node: DefaultTreeAdapterTypes.Node,
   file: string,
@@ -277,21 +305,7 @@ function validateInlineScripts(
       .filter((child) => child.nodeName === '#text')
       .map((child) => (child as DefaultTreeAdapterTypes.TextNode).value)
       .join('');
-    const module = analyzeModule(code, `${file}.js`);
-    if (
-      findRuntimeImportDeclarations(module).length ||
-      findUnboundReferences(
-        module,
-        new Set(['t', 'tRef', 'tComputed', 'useI18n', 'defineI18nMessages']),
-      ).length
-    ) {
-      throw new Error(
-        diagnosticMessage(
-          `[ai-i18n] 内联 HTML 脚本的翻译调用暂不参与源码提取，请移到独立 JS/TS 模块：${file}。清单未提交。`,
-          `[ai-i18n] Inline HTML script translation calls are not extracted. Move ai-i18n calls to a separate JS/TS module: ${file}. Catalog was not committed.`,
-        ),
-      );
-    }
+    assertNoInlineScriptTranslation(code, file);
   }
   if ('childNodes' in node)
     node.childNodes.forEach((child) => validateInlineScripts(child, file));

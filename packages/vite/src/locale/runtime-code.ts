@@ -42,13 +42,12 @@ export function fillRuntimePlan(
   };
 }
 
-export function repositoryRuntimeCode(
-  options: NormalizedAiI18nOptions,
-  framework: AiI18nFramework,
-  build: boolean,
-  base: string,
-): string {
-  const adapter =
+/** 生成对应框架的适配层导入与公共导出片段，供主运行时与 Vitest 运行时复用。 */
+export function frameworkAdapterCode(framework: AiI18nFramework): {
+  adapterImport: string;
+  exports: string;
+} {
+  const adapterImport =
     framework === 'vue'
       ? `import { createVueI18nAdapter } from '@ai-i18n/vite/vue';`
       : framework === 'react'
@@ -56,15 +55,25 @@ export function repositoryRuntimeCode(
         : '';
   const exports =
     framework === 'vue'
-      ? 'export const {t, useI18n, tRef, i18nComputed, tComputed} = createVueI18nAdapter(runtime);'
+      ? 'export const { t, useI18n, tRef, i18nComputed, tComputed } = createVueI18nAdapter(runtime);'
       : framework === 'react'
-        ? 'export const t = runtime.t; export const useI18n = createReactI18n(runtime);'
+        ? 'export const t = runtime.t;\nexport const useI18n = createReactI18n(runtime);'
         : 'export const t = runtime.t;';
+  return { adapterImport, exports };
+}
+
+export function repositoryRuntimeCode(
+  options: NormalizedAiI18nOptions,
+  framework: AiI18nFramework,
+  build = false,
+  base = '/',
+): string {
+  const { adapterImport, exports } = frameworkAdapterCode(framework);
   const loader = build
     ? `const packets = createLocalePackets(JSON.parse(${JSON.stringify(PLAN)}), ${JSON.stringify(base === './' || !base ? BASE : `${base.replace(/\/?$/, '/')}locales/`)});\nconst runtime = createI18nRuntime({...options, loadActiveLocale: packets.load});\nexport function __activateModule(id) { if (packets.activate(id)) return runtime.refreshLang(); }`
-    : `const runtime = createI18nRuntime({...options, localeLoaders: ${localeLoadersCode(options, false, base)}});\nif (import.meta.hot) import.meta.hot.on('ai-i18n:locale-update', ({locale,messages}) => runtime.replaceLocale(locale,messages));`;
+    : `const runtime = createI18nRuntime({...options, localeLoaders: ${localeLoadersCode(options, base)}});\nif (import.meta.hot) import.meta.hot.on('ai-i18n:locale-update', ({locale,messages}) => runtime.replaceLocale(locale,messages));`;
   return `import { createI18nRuntime, formatTemplateMessage${build ? ', createLocalePackets' : ''} } from '@ai-i18n/vite/runtime';
-${adapter}
+${adapterImport}
 const options = ${JSON.stringify(options)};
 ${loader}
 await runtime.ready;

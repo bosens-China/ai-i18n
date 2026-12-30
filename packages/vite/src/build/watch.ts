@@ -10,7 +10,6 @@ interface BuildWatchDependencies {
 
 export function createBuildWatchState(dependencies: BuildWatchDependencies) {
   const deletedSources = new Set<string>();
-  let fullyReconciled = false;
 
   return {
     async watchChange(
@@ -26,7 +25,6 @@ export function createBuildWatchState(dependencies: BuildWatchDependencies) {
 
     async buildStart(watchMode: boolean): Promise<void> {
       await dependencies.ready();
-      fullyReconciled = false;
       const project = dependencies.state();
       if (!watchMode) {
         project.reset();
@@ -40,15 +38,9 @@ export function createBuildWatchState(dependencies: BuildWatchDependencies) {
       for (const file of deleted) project.remove(file);
     },
 
-    async reconcile(
-      moduleIds: Iterable<string>,
-      complete = false,
-    ): Promise<void> {
-      const project = dependencies.state();
-      const removed = project.retain(moduleIds);
-      if (!removed.length && (!complete || fullyReconciled)) return;
+    reconcile(moduleIds: Iterable<string>): void {
       // Watch 状态可以跨轮次复用，但活动模块必须以当前 Vite 图为准。
-      if (complete) fullyReconciled = true;
+      dependencies.state().retain(moduleIds);
     },
   };
 }
