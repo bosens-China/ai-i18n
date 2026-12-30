@@ -175,4 +175,25 @@ t(text.length)`,
       { code: 'invalid-macro' },
     ]);
   });
+
+  it('validates dynamic options, extra arguments, and provides a canonical macro template', () => {
+    const module = analyzeModule(
+      `import { t } from 'virtual:ai-i18n'
+export default defineI18nMessages({ save: '保存' })
+t('保存', { comment: getComment() })
+t({ save: '保存' }, { comment: '按钮' })
+t('保存', { comment: '按钮' }, 'extra')`,
+      'main.ts',
+    );
+    const warnings = validateRecommendedUsage(module);
+    expect(warnings).toMatchObject([
+      { code: 'invalid-macro' },
+      { code: 'non-recommended-argument' },
+      { code: 'non-recommended-argument' },
+      { code: 'non-recommended-argument' },
+    ]);
+    expect(warnings[0]?.message).toContain(
+      'const messages = defineI18nMessages(',
+    );
+  });
 });

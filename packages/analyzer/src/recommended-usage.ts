@@ -2,11 +2,14 @@ import type { NodeOfType, NodeType } from 'yuku';
 import type { Module } from './module.js';
 import {
   createStaticEvaluationCache,
+  evaluateTranslationInput,
+  evaluateTranslationOptions,
   findInvalidDefineI18nMessagesReferences,
   isDefineI18nMessagesCall,
+  isUnboundUndefined,
   sourceLocation,
 } from './static-values.js';
-import { diagnosticMessage } from './diagnostics.js';
+import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import {
   recommendedArgumentIssue,
   type RecommendedUsageCode,
@@ -64,8 +67,8 @@ export function validateRecommendedUsage(
             node,
             'invalid-macro',
             diagnosticMessage(
-              'defineI18nMessages() 必须直接赋值给 const 标识符，且只能接收一个参数。',
-              'Assign defineI18nMessages() directly to a const identifier and pass exactly one argument.',
+              'defineI18nMessages() 必须直接赋值给 const 标识符，且只能接收一个参数（不支持 as const、export default 或内联传入 t()）。推荐写法：const messages = defineI18nMessages({ key: "原文" })。',
+              'Assign defineI18nMessages() directly to a const identifier and pass exactly one argument (do not use as const, export default, or inline t(defineI18nMessages(...))). Canonical form: const messages = defineI18nMessages({ key: "Source text" }).',
             ),
           );
         }
@@ -106,6 +109,57 @@ export function validateRecommendedUsage(
         evaluationCache,
       );
       if (issue) warn(node.arguments[0] ?? node, issue.code, issue.message);
+      // 同步校验第 2 参数（comment）及多余参数，避免其他推荐用法警告遮挡 options 错误。
+      if (node.arguments.length > 2) {
+        warn(
+          node.arguments[2]!,
+          'non-recommended-argument',
+          diagnosticMessage(
+            '翻译调用最多接收两个参数：t("原文") 或 t("原文", { comment: "语境" })。',
+            'A translation call accepts at most two arguments: t("Source") or t("Source", { comment: "Context" }).',
+          ),
+        );
+      } else if (node.arguments.length === 2) {
+        const input = evaluateTranslationInput(
+          node.arguments[0],
+          module,
+          new Set(),
+          undefined,
+          undefined,
+          undefined,
+          evaluationCache,
+        );
+        if (input?.kind === 'tree') {
+          warn(
+            node.arguments[1]!,
+            'non-recommended-argument',
+            diagnosticMessage(
+              '传入文案树时不支持第二个 options 参数。请改为 t(messages)。',
+              'A second options argument is not supported when passing a message tree. Use t(messages).',
+            ),
+          );
+        } else if (!isUnboundUndefined(node.arguments[1], module)) {
+          const parsedOptions = evaluateTranslationOptions(
+            node.arguments[1],
+            module,
+            new Set(),
+            undefined,
+            undefined,
+            undefined,
+            evaluationCache,
+          );
+          if (!parsedOptions) {
+            warn(
+              node.arguments[1]!,
+              'non-recommended-argument',
+              diagnosticMessage(
+                '翻译选项只能包含静态 comment 字符串。推荐写法：t("原文", { comment: "语境" })。',
+                'Translation options may only contain a static comment string. Canonical form: t("Source", { comment: "Context" }).',
+              ),
+            );
+          }
+        }
+      }
     },
     VariableDeclarator(node) {
       if (

@@ -1,6 +1,6 @@
 import { BindingFlags, walk, type NodeOfType, type NodeType } from 'yuku';
 import { wrapSourceFile, type Module } from './module.js';
-import { diagnosticMessage } from './diagnostics.js';
+import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import {
   evaluateStrings,
   evaluateTranslationInput,

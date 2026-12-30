@@ -5,18 +5,18 @@ import {
   translationComment,
   type TranslationOptions,
 } from '@ai-i18n/core';
-import type { NodeOfType, NodeType } from 'yuku';
 import type { Module } from './module.js';
 import {
   argumentWarning,
   createStaticEvaluationCache,
   evaluateTranslationInput,
   evaluateTranslationOptions,
+  isUnboundUndefined,
   sourceLocation,
   type StaticWarningCode,
 } from './static-values.js';
 import { AI_I18N_VIRTUAL_MODULE_ID } from './analysis-queries.js';
-import { diagnosticMessage } from './diagnostics.js';
+import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import { findRuntimeTypedLocalTranslationCalls } from './runtime-type-diagnostics.js';
 import {
   createTranslationContext,
@@ -46,8 +46,11 @@ export type {
   DefineI18nMessagesCall,
   TranslationCall,
 } from './analysis-queries.js';
-export { diagnosticMessage, resolveDiagnosticLocale } from './diagnostics.js';
-export type { DiagnosticLocale } from './diagnostics.js';
+export {
+  diagnosticMessage,
+  resolveDiagnosticLocale,
+} from '@ai-i18n/core/diagnostics';
+export type { DiagnosticLocale } from '@ai-i18n/core/diagnostics';
 export type {
   RecommendedUsageCode,
   RecommendedUsageWarning,
@@ -94,8 +97,6 @@ export interface ExtractResult {
   dependencies: string[];
   pending: boolean;
 }
-
-type Node = NodeOfType<NodeType>;
 
 export function extractMessages(
   module: Module,
@@ -282,12 +283,4 @@ export function extractMessages(
     dependencies: [...dependencies].sort(),
     pending,
   };
-}
-
-function isUnboundUndefined(node: Node | undefined, module: Module): boolean {
-  return (
-    node?.type === 'Identifier' &&
-    node.name === 'undefined' &&
-    !module.bindingOf(node)
-  );
 }

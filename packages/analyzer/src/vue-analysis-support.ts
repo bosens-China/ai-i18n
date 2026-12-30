@@ -1,5 +1,5 @@
 import type { SFCBlock, SFCDescriptor } from '@vue/compiler-sfc';
-import { diagnosticMessage } from './diagnostics.js';
+import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import type { SourceLocation } from './index.js';
 import type { VueTemplateRuntimeBinding } from './vue-runtime-template-bindings.js';
 import type { VueAnalysisSource, VueRegistrationInsertion } from './vue.js';

@@ -14,7 +14,7 @@ import {
   type RuntimeImportDeclaration,
   type SourceLocation,
 } from './index.js';
-import { diagnosticMessage } from './diagnostics.js';
+import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import {
   analyzableTemplate,
   createRegistrationTarget,

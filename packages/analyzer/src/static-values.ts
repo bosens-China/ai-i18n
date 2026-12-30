@@ -1,7 +1,7 @@
 import type { TranslationOptions } from '@ai-i18n/core';
 import type { NodeOfType, NodeType } from 'yuku';
 import type { Module } from './module.js';
-import { diagnosticMessage } from './diagnostics.js';
+import { diagnosticMessage } from '@ai-i18n/core/diagnostics';
 import {
   createStaticEvaluationCache,
   evaluateStaticValues,
@@ -237,6 +237,17 @@ export function findInvalidDefineI18nMessagesReferences(module: Module) {
         ? []
         : [{ start: reference.node.start, end: reference.node.end }];
     });
+}
+
+export function isUnboundUndefined(
+  node: Node | undefined,
+  module: Module,
+): boolean {
+  return (
+    node?.type === 'Identifier' &&
+    node.name === 'undefined' &&
+    !module.bindingOf(node)
+  );
 }
 
 export function argumentWarning(
