@@ -15,7 +15,8 @@ export const staticCandidateLimit: Rule.RuleModule = {
   meta: {
     type: 'suggestion',
     docs: {
-      description: '警告单个翻译调用展开的静态候选数量过多',
+      description:
+        '警告单个翻译调用展开的静态候选数量过多 / Warn when a translation call expands into too many static candidates',
     },
     schema: [
       {

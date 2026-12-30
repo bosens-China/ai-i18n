@@ -1,4 +1,3 @@
-import { diagnosticMessage } from '@ai-i18n/analyzer';
 import type { Rule } from 'eslint';
 import { reportAnalysisFailureOnce } from '../../rule-analysis.js';
 import {
@@ -21,7 +20,8 @@ export const noUnsubscribedT: Rule.RuleModule = {
   meta: {
     type: 'problem',
     docs: {
-      description: '检查组件渲染路径中的翻译 API 生命周期',
+      description:
+        '检查组件渲染路径中的翻译 API 生命周期 / Validate translation API lifecycle inside component render paths',
     },
     schema: [
       {
@@ -44,26 +44,11 @@ export const noUnsubscribedT: Rule.RuleModule = {
       },
     ],
     messages: {
-      unsubscribedT: diagnosticMessage(
-        '组件渲染期间使用顶层 t 不会订阅语言状态，语言切换不会主动刷新，缓存的渲染结果也可能继续使用旧译文。请使用 useI18n() 返回的 t。',
-        'Top-level t does not subscribe the component to language updates, so language changes do not trigger a render and cached render results may remain stale. Use the t returned by useI18n().',
-      ),
-      renderTRef: diagnosticMessage(
-        '不要在组件渲染或 template 中调用 tRef()，否则每次渲染都会创建新的 computed。请在 setup 中创建一次并使用返回的 Ref；Vue 渲染函数中请直接调用 t。',
-        'Do not call tRef() during component rendering or in a template because each render creates a new computed. Create it once in setup and use the returned Ref; call t directly in Vue render functions.',
-      ),
-      misplacedTComputed: diagnosticMessage(
-        'tComputed() 只应直接作为纯 Options API 的 computed 属性值使用，例如 computed: { label: tComputed("保存") }。setup 中请使用 tRef()，template 或 render 中请直接使用 t()。',
-        'Use tComputed() only as the direct value of a pure Options API computed property, for example computed: { label: tComputed("Save") }. Use tRef() in setup, and call t() directly in templates or render functions.',
-      ),
-      optionsTRef: diagnosticMessage(
-        '不要在纯 Options API 的 computed、data 或 methods 中调用 tRef()。computed 请直接使用 tComputed()，methods 请在执行时调用 t()；tRef() 仅用于 setup 或 composable。',
-        'Do not call tRef() in pure Options API computed, data, or methods. Use tComputed() directly in computed properties, call t() when a method runs, and reserve tRef() for setup or composables.',
-      ),
-      unsupportedInstanceTranslation: diagnosticMessage(
-        'ai-i18n 不支持把 Vue 组件实例成员 this.t / this.$t 当作翻译 API。请直接调用词法作用域中的 t()；开启自动导入时无需 import，关闭时请从 virtual:ai-i18n 显式导入。',
-        'ai-i18n does not support Vue instance members this.t or this.$t as translation APIs. Call lexical t() directly; no import is needed with auto import enabled, otherwise import it from virtual:ai-i18n.',
-      ),
+      unsubscribedT: '{{message}}',
+      renderTRef: '{{message}}',
+      misplacedTComputed: '{{message}}',
+      optionsTRef: '{{message}}',
+      unsupportedInstanceTranslation: '{{message}}',
     },
   },
   create(context) {

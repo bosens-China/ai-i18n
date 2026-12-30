@@ -5,6 +5,7 @@ import {
   type AnalysisLanguage,
   type Module,
 } from '@ai-i18n/analyzer';
+import { readFileStamp } from './file-stamp.js';
 import { createImportResolver, type ImportAlias } from './resolve-import.js';
 
 export const VIRTUAL_RUNTIME_SOURCE =
@@ -121,8 +122,9 @@ function loadTransitiveDependencies(
   const queue: Array<{ module: Module; specifiers: readonly string[] }> = [
     { module: entry, specifiers: seedSpecifiers },
   ];
-  while (queue.length) {
-    const { module, specifiers } = queue.shift()!;
+  let cursor = 0;
+  while (cursor < queue.length) {
+    const { module, specifiers } = queue[cursor++]!;
     for (const specifier of specifiers) {
       const resolved = cache.resolve(specifier, module.path);
       if (
@@ -148,16 +150,22 @@ function loadCachedDependency(
   cache: DependencyAnalyzerCache,
   resolved: string,
 ): Module | null {
+  const now = Date.now();
+  const cached = cache.stamps.get(resolved);
+  const existing = cache.analyzer.module(resolved);
+  // 250ms TTL 内直接命中内存缓存，避免触发磁盘 statSync。
+  if (existing && cached && cached.expiresAt > now) {
+    return existing;
+  }
   const stamp = readFileStamp(resolved);
   if (stamp === null) {
     cache.analyzer.removeFile(resolved);
     cache.stamps.delete(resolved);
     return null;
   }
-  const now = Date.now();
-  const cached = cache.stamps.get(resolved);
-  const existing = cache.analyzer.module(resolved);
-  if (existing && cached && cached.expiresAt > now && cached.stamp === stamp) {
+  // TTL 过期后先比对文件时间戳，未变化则仅续期 TTL，跳过 readFileSync 与重新解析。
+  if (existing && cached && cached.stamp === stamp) {
+    cached.expiresAt = now + DEPENDENCY_CACHE_TTL_MS;
     return existing;
   }
   try {
@@ -197,15 +205,4 @@ function collectRuntimeDependencySpecifiers(module: Module): string[] {
     }
   }
   return [...specifiers];
-}
-
-function readFileStamp(filename: string): string | null {
-  try {
-    const stat = fs.statSync(filename);
-    return stat.isFile()
-      ? `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`
-      : null;
-  } catch {
-    return null;
-  }
 }

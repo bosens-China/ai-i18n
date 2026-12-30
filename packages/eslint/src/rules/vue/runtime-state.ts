@@ -1,3 +1,4 @@
+import { diagnosticMessage } from '@ai-i18n/analyzer';
 import type { Rule } from 'eslint';
 import { nearestFunction, type ParentNode } from '../common/ast-context.js';
 import {
@@ -43,12 +44,21 @@ export function reportVueInitializationSnapshot(
   api: RuntimeStateApi,
   kind: VueInitializationKind,
 ): void {
+  const replacement = api === 'getLang' ? 'currentLang' : 'langLoadState';
   context.report({
     node,
     messageId: kind === 'data' ? 'optionsDataSnapshot' : 'vueSetupSnapshot',
     data: {
-      api,
-      replacement: api === 'getLang' ? 'currentLang' : 'langLoadState',
+      message:
+        kind === 'data'
+          ? diagnosticMessage(
+              `纯 Options API 的 data 中保存 ${api}() 只会保留初始化快照。请在 computed 中展开 ...i18nComputed()，并使用响应式的 ${replacement}。`,
+              `Storing ${api}() in pure Options API data keeps only the initialization snapshot. Spread ...i18nComputed() into computed and use the reactive ${replacement}.`,
+            )
+          : diagnosticMessage(
+              `Vue setup 中保存 ${api}() 只会保留初始化快照。请使用 useI18n() 返回的响应式 ${replacement}。`,
+              `Storing ${api}() in Vue setup keeps only the initialization snapshot. Use the reactive ${replacement} returned by useI18n().`,
+            ),
     },
   });
 }

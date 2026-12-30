@@ -33,7 +33,8 @@ export const noUnsubscribedRuntimeState: Rule.RuleModule = {
   meta: {
     type: 'problem',
     docs: {
-      description: '检查初始化、模块和组件渲染路径中的 Runtime 状态快照',
+      description:
+        '检查初始化、模块和组件渲染路径中的 Runtime 状态快照 / Detect unsubscribed runtime state snapshots in initialization, module scope, and render paths',
     },
     schema: [
       {
@@ -55,34 +56,13 @@ export const noUnsubscribedRuntimeState: Rule.RuleModule = {
       },
     ],
     messages: {
-      moduleSnapshot: diagnosticMessage(
-        '模块顶层调用 {{api}}() 只会保存初始化时的状态快照，后续语言状态变化不会更新该值。请在需要时调用，或通过 subscribe() / useI18n() 建立订阅。',
-        'Calling {{api}}() at module scope stores only the initialization snapshot, which will not update after language state changes. Read it when needed, or subscribe through subscribe() / useI18n().',
-      ),
-      renderSnapshot: diagnosticMessage(
-        '组件渲染期间调用 {{api}}() 不会订阅语言状态。请使用 useI18n() 返回的 {{replacement}}。',
-        'Calling {{api}}() while rendering a component does not subscribe to language state. Use {{replacement}} from useI18n().',
-      ),
-      vueRenderSnapshot: diagnosticMessage(
-        'Vue 渲染期间调用 {{api}}() 不会订阅语言状态。Composition API 请使用 useI18n() 返回的 {{replacement}}；纯 Options API 请在 computed 中展开 ...i18nComputed() 后使用 {{replacement}}。',
-        'Calling {{api}}() while rendering Vue does not subscribe to language state. With the Composition API, use {{replacement}} from useI18n(); with the pure Options API, spread ...i18nComputed() into computed and use {{replacement}}.',
-      ),
-      optionsComputedSnapshot: diagnosticMessage(
-        '纯 Options API 的 computed 中调用 {{api}}() 仍然只会读取快照。请改为在 computed 中展开 ...i18nComputed()，并直接使用响应式的 {{replacement}}。',
-        'Calling {{api}}() inside a pure Options API computed getter still reads only a snapshot. Spread ...i18nComputed() into computed and use the reactive {{replacement}} instead.',
-      ),
-      vueSetupSnapshot: diagnosticMessage(
-        'Vue setup 中保存 {{api}}() 只会保留初始化快照。请使用 useI18n() 返回的响应式 {{replacement}}。',
-        'Storing {{api}}() in Vue setup keeps only the initialization snapshot. Use the reactive {{replacement}} returned by useI18n().',
-      ),
-      optionsDataSnapshot: diagnosticMessage(
-        '纯 Options API 的 data 中保存 {{api}}() 只会保留初始化快照。请在 computed 中展开 ...i18nComputed()，并使用响应式的 {{replacement}}。',
-        'Storing {{api}}() in pure Options API data keeps only the initialization snapshot. Spread ...i18nComputed() into computed and use the reactive {{replacement}}.',
-      ),
-      misplacedI18nComputed: diagnosticMessage(
-        'i18nComputed() 只应直接展开到纯 Options API 的 computed，例如 computed: { ...i18nComputed() }。',
-        'Spread i18nComputed() directly into pure Options API computed, for example computed: { ...i18nComputed() }.',
-      ),
+      moduleSnapshot: '{{message}}',
+      renderSnapshot: '{{message}}',
+      vueRenderSnapshot: '{{message}}',
+      optionsComputedSnapshot: '{{message}}',
+      vueSetupSnapshot: '{{message}}',
+      optionsDataSnapshot: '{{message}}',
+      misplacedI18nComputed: '{{message}}',
     },
   },
   create(context) {
@@ -140,7 +120,16 @@ export const noUnsubscribedRuntimeState: Rule.RuleModule = {
                 isVueSfc,
               )
             ) {
-              context.report({ node, messageId: 'misplacedI18nComputed' });
+              context.report({
+                node,
+                messageId: 'misplacedI18nComputed',
+                data: {
+                  message: diagnosticMessage(
+                    'i18nComputed() 只应直接展开到纯 Options API 的 computed，例如 computed: { ...i18nComputed() }。',
+                    'Spread i18nComputed() directly into pure Options API computed, for example computed: { ...i18nComputed() }.',
+                  ),
+                },
+              });
             }
             continue;
           }
@@ -155,7 +144,12 @@ export const noUnsubscribedRuntimeState: Rule.RuleModule = {
             context.report({
               node,
               messageId: 'moduleSnapshot',
-              data: { api },
+              data: {
+                message: diagnosticMessage(
+                  `模块顶层调用 ${api}() 只会保存初始化时的状态快照，后续语言状态变化不会更新该值。请在需要时调用，或通过 subscribe() / useI18n() 建立订阅。`,
+                  `Calling ${api}() at module scope stores only the initialization snapshot, which will not update after language state changes. Read it when needed, or subscribe through subscribe() / useI18n().`,
+                ),
+              },
             });
             continue;
           }
@@ -319,12 +313,20 @@ function reportRenderSnapshot(
   api: RuntimeStateApi,
   isVue: boolean,
 ) {
+  const replacement = api === 'getLang' ? 'currentLang' : 'langLoadState';
   context.report({
     node,
     messageId: isVue ? 'vueRenderSnapshot' : 'renderSnapshot',
     data: {
-      api,
-      replacement: api === 'getLang' ? 'currentLang' : 'langLoadState',
+      message: isVue
+        ? diagnosticMessage(
+            `Vue 渲染期间调用 ${api}() 不会订阅语言状态。Composition API 请使用 useI18n() 返回的 ${replacement}；纯 Options API 请在 computed 中展开 ...i18nComputed() 后使用 ${replacement}。`,
+            `Calling ${api}() while rendering Vue does not subscribe to language state. With the Composition API, use ${replacement} from useI18n(); with the pure Options API, spread ...i18nComputed() into computed and use ${replacement}.`,
+          )
+        : diagnosticMessage(
+            `组件渲染期间调用 ${api}() 不会订阅语言状态。请使用 useI18n() 返回的 ${replacement}（例如 const { ${replacement} } = useI18n()）。`,
+            `Calling ${api}() while rendering a component does not subscribe to language state. Use ${replacement} from useI18n() (e.g. const { ${replacement} } = useI18n()).`,
+          ),
     },
   });
 }
@@ -334,12 +336,15 @@ function reportOptionsComputedSnapshot(
   node: Rule.Node,
   api: RuntimeStateApi,
 ) {
+  const replacement = api === 'getLang' ? 'currentLang' : 'langLoadState';
   context.report({
     node,
     messageId: 'optionsComputedSnapshot',
     data: {
-      api,
-      replacement: api === 'getLang' ? 'currentLang' : 'langLoadState',
+      message: diagnosticMessage(
+        `纯 Options API 的 computed 中调用 ${api}() 仍然只会读取快照。请改为在 computed 中展开 ...i18nComputed()，并直接使用响应式的 ${replacement}。`,
+        `Calling ${api}() inside a pure Options API computed getter still reads only a snapshot. Spread ...i18nComputed() into computed and use the reactive ${replacement} instead.`,
+      ),
     },
   });
 }

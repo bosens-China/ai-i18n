@@ -9,6 +9,7 @@ import {
   type TsConfigResult,
 } from 'get-tsconfig';
 import picomatch from 'picomatch';
+import { readFileStamp } from './file-stamp.js';
 
 const PROJECT_CACHE_TTL_MS = 250;
 const MAX_PROJECT_CACHE_ENTRIES = 1_000;
@@ -290,22 +291,15 @@ function matchesExclude(relative: string, pattern: string): boolean {
 }
 
 function projectGraphIsFresh(cached: CachedProjectGraph): boolean {
-  if (cached.expiresAt <= Date.now()) return false;
+  const now = Date.now();
+  // 250ms TTL 内直接命中内存缓存，不逐个 statSync 引用配置。
+  if (cached.expiresAt > now) return true;
   for (const [filename, stamp] of cached.stamps) {
     if (readFileStamp(filename) !== stamp) return false;
   }
+  // 文件时间戳均未变化时仅续期 TTL，避免重复解析 tsconfig 图。
+  cached.expiresAt = now + PROJECT_CACHE_TTL_MS;
   return true;
-}
-
-function readFileStamp(filename: string): string | null {
-  try {
-    const stat = fs.statSync(filename);
-    return stat.isFile()
-      ? `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`
-      : null;
-  } catch {
-    return null;
-  }
 }
 
 function isFile(filename: string): boolean {

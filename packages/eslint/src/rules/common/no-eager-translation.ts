@@ -20,7 +20,8 @@ export const noEagerTranslation: Rule.RuleModule = {
   meta: {
     type: 'problem',
     docs: {
-      description: '警告不会随语言切换更新的提前求值翻译结果',
+      description:
+        '警告不会随语言切换更新的提前求值翻译结果 / Warn on eagerly evaluated translation calls that will not update on locale change',
     },
     schema: [
       {
@@ -43,10 +44,7 @@ export const noEagerTranslation: Rule.RuleModule = {
       },
     ],
     messages: {
-      eagerTranslation: diagnosticMessage(
-        '初始化期间保存的 t() 结果不会随语言切换更新。请改为函数或 Getter，在使用时调用 t()；Vue setup 中使用 tRef()，纯 Options API 的 computed 使用 tComputed()。',
-        'A t() result stored during initialization will not update when the language changes. Evaluate it lazily in a function or getter; use tRef() in Vue setup and tComputed() in pure Options API computed.',
-      ),
+      eagerTranslation: '{{message}}',
     },
   },
   create(context) {
@@ -82,7 +80,16 @@ export const noEagerTranslation: Rule.RuleModule = {
           ) {
             continue;
           }
-          context.report({ node, messageId: 'eagerTranslation' });
+          context.report({
+            node,
+            messageId: 'eagerTranslation',
+            data: {
+              message: diagnosticMessage(
+                '初始化期间保存的 t() 结果不会随语言切换更新。请改为 () => t("原文")；Vue setup 中改用 const label = tRef("原文")；纯 Options API computed 改用 label: tComputed("原文")。',
+                'A t() result stored during initialization will not update when the language changes. Use () => t("Source"); in Vue setup use const label = tRef("Source"); in pure Options API computed use label: tComputed("Source").',
+              ),
+            },
+          });
         }
       },
     };

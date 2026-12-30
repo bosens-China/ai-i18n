@@ -34,7 +34,8 @@ export const noRedundantAutoImport: Rule.RuleModule = {
   meta: {
     type: 'suggestion',
     docs: {
-      description: '禁止显式导入已由 ai-i18n autoImport 注入的 Runtime API',
+      description:
+        '禁止显式导入已由 ai-i18n autoImport 注入的 Runtime API / Disallow redundant imports of runtime APIs already injected by ai-i18n autoImport',
     },
     fixable: 'code',
     schema: [
@@ -53,10 +54,7 @@ export const noRedundantAutoImport: Rule.RuleModule = {
       },
     ],
     messages: {
-      redundantImport: diagnosticMessage(
-        'ai-i18n autoImport 已注入以下 API：{{names}}。请删除来自 virtual:ai-i18n 的冗余导入。',
-        'ai-i18n autoImport injects these APIs: {{names}}. Remove the redundant imports from virtual:ai-i18n.',
-      ),
+      redundantImport: '{{message}}',
     },
   },
   create(context) {
@@ -109,7 +107,12 @@ export const noRedundantAutoImport: Rule.RuleModule = {
         context.report({
           node,
           messageId: 'redundantImport',
-          data: { names: names.join(', ') },
+          data: {
+            message: diagnosticMessage(
+              `ai-i18n autoImport 已注入以下 API：${names.join(', ')}。请删除来自 virtual:ai-i18n 的冗余导入。`,
+              `ai-i18n autoImport injects these APIs: ${names.join(', ')}. Remove the redundant imports from virtual:ai-i18n.`,
+            ),
+          },
           fix,
         });
       },

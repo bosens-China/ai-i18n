@@ -25,6 +25,7 @@ import {
   withDependencyAnalyzer,
 } from './dependency-cache.js';
 import { createImportResolver, type ImportAlias } from './resolve-import.js';
+import { filterUncoveredDynamicWarnings } from './warning-dedupe.js';
 
 export interface StaticArgsWarning {
   code: ExtractWarningCode | RecommendedUsageCode;
@@ -245,18 +246,24 @@ function buildAnalysisResult(
     hooks,
     translationAutoImports,
   );
+  // 仅去重已被推荐用法诊断覆盖的调用，避免整批丢弃动态/未解析参数警告。
+  const dynamicWarnings = extraction.warnings.filter(
+    (w) => w.code === 'dynamic-argument' || w.code === 'unresolved-argument',
+  );
+  const uncovered = recommended.length
+    ? filterUncoveredDynamicWarnings(entry, dynamicWarnings, recommended)
+    : dynamicWarnings;
   const warnings = recommended.length
     ? [
         ...extraction.warnings.filter(
-          (warning) => warning.code === 'parse-error',
-        ),
-        ...extraction.warnings.filter(
-          (warning) =>
-            warning.code === 'empty-message' ||
-            warning.code === 'static-candidate-limit' ||
-            warning.code === 'unrecognized-runtime-t-binding',
+          (w) =>
+            w.code === 'parse-error' ||
+            w.code === 'empty-message' ||
+            w.code === 'static-candidate-limit' ||
+            w.code === 'unrecognized-runtime-t-binding',
         ),
         ...recommended,
+        ...uncovered,
       ]
     : extraction.warnings;
   return {

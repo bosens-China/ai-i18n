@@ -64,23 +64,32 @@ describe('Vue instance translation syntax', () => {
   });
 
   it('provides Chinese and English instance-member diagnostics', async () => {
+    const eslint = new ESLint({
+      overrideConfigFile: true,
+      overrideConfig: [
+        {
+          files: ['**/*.ts'],
+          languageOptions: { parser: tseslint.parser },
+        },
+        ...(plugin.configs!['vue-auto-import'] as Linter.Config[]),
+      ],
+    });
     try {
       vi.stubEnv('AI_I18N_DIAGNOSTIC_LOCALE', 'zh-CN');
-      vi.resetModules();
-      const chinese = await import('../../common/no-unsubscribed-t.js');
-      expect(
-        chinese.noUnsubscribedT.meta?.messages?.unsupportedInstanceTranslation,
-      ).toContain('不支持');
+      const [chinese] = await eslint.lintText(
+        "export default { methods: { save() { return this.t('保存') } } }",
+        { filePath: 'src/zh.ts' },
+      );
+      expect(chinese?.messages[0]?.message).toContain('不支持');
 
       vi.stubEnv('AI_I18N_DIAGNOSTIC_LOCALE', 'en-US');
-      vi.resetModules();
-      const english = await import('../../common/no-unsubscribed-t.js');
-      expect(
-        english.noUnsubscribedT.meta?.messages?.unsupportedInstanceTranslation,
-      ).toContain('does not support');
+      const [english] = await eslint.lintText(
+        "export default { methods: { save() { return this.t('保存') } } }",
+        { filePath: 'src/en.ts' },
+      );
+      expect(english?.messages[0]?.message).toContain('does not support');
     } finally {
       vi.unstubAllEnvs();
-      vi.resetModules();
     }
   });
 

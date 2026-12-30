@@ -92,6 +92,8 @@ describe('ESLint import resolver cache', () => {
         compilerOptions: { paths: { '@/*': ['src/*'] } },
       }),
     );
+    let fakeNow = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => fakeNow);
     const resolver = createImportResolver(tsconfigPath);
     expect(resolver('@/value', importer)).toBe(
       path.join(sourceRoot, 'value.ts'),
@@ -106,6 +108,8 @@ describe('ESLint import resolver cache', () => {
         compilerOptions: { paths: { '@/*': ['next-source/*'] } },
       }),
     );
+    // TTL 过期后再比对时间戳并刷新缓存。
+    fakeNow += 300;
     expect(resolver('@/value', importer)).toBe(
       path.join(nextSourceRoot, 'value.ts'),
     );
@@ -287,6 +291,8 @@ describe('ESLint import resolver cache', () => {
         include: ['entry.ts', 'src/**/*.ts', 'next-source/**/*.ts'],
       }),
     );
+    let fakeNow = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => fakeNow);
     const resolver = createImportResolver();
     expect(resolver('@/messages', importer)).toBe(firstTarget);
 
@@ -296,6 +302,8 @@ describe('ESLint import resolver cache', () => {
         compilerOptions: { paths: { '@/*': ['./next-source/*'] } },
       }),
     );
+    // TTL 过期后再比对 extends 配置时间戳并刷新缓存。
+    fakeNow += 300;
     expect(resolver('@/messages', importer)).toBe(nextTarget);
   });
 

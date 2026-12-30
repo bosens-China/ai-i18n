@@ -21,7 +21,8 @@ export const noEmbeddedMarkup: Rule.RuleModule = {
   meta: {
     type: 'suggestion',
     docs: {
-      description: '警告翻译源文中内嵌的静态 HTML 或 SVG 结构',
+      description:
+        '警告翻译源文中内嵌的静态 HTML 或 SVG 结构 / Warn on static HTML or SVG markup embedded in translation source strings',
     },
     schema: [
       {
@@ -43,10 +44,7 @@ export const noEmbeddedMarkup: Rule.RuleModule = {
       },
     ],
     messages: {
-      embeddedMarkup: diagnosticMessage(
-        '翻译源文包含静态 HTML 或 SVG 结构。请保留完整的自然语言，并将 markup 移出翻译调用或作为占位符传入。',
-        'The translation source contains static HTML or SVG structure. Keep the complete natural-language message, and move markup outside the translation call or pass it as a placeholder.',
-      ),
+      embeddedMarkup: '{{message}}',
     },
   },
   create(context) {
@@ -75,6 +73,12 @@ export const noEmbeddedMarkup: Rule.RuleModule = {
                 end: { line: location.line, column: location.column + 1 },
               },
               messageId: 'embeddedMarkup',
+              data: {
+                message: diagnosticMessage(
+                  '翻译源文包含静态 HTML 或 SVG 结构。请将 markup 移出翻译调用或改为占位符，例如：t`查看 ${link}`（将 <a> 留在模板中）。',
+                  'The translation source contains static HTML or SVG structure. Move markup outside the call or pass it as a placeholder, e.g. t`See ${link}` (keep <a> in the template).',
+                ),
+              },
             });
           }
         }

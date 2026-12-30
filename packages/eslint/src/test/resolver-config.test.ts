@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { RuleTester } from 'eslint';
-import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { tStaticArgs } from '../index';
 import { createImportResolver } from '../resolve-import';
 
@@ -22,6 +22,7 @@ afterAll(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const root of temporaryRoots.splice(0)) {
     fs.rmSync(root, { force: true, recursive: true });
   }
@@ -207,6 +208,53 @@ describe('ESLint resolver configuration', () => {
 
     expect(createImportResolver(jsconfigPath)('@/messages', importer)).toBe(
       target,
+    );
+  });
+
+  it('hits tsconfig graph cache inside TTL and renews TTL without re-reading unchanged files', () => {
+    const { importer, root } = createFixture();
+    const sourceRoot = path.join(root, 'src');
+    fs.mkdirSync(sourceRoot);
+    const target = path.join(sourceRoot, 'messages.ts');
+    fs.writeFileSync(target, "export const message = 'cached'");
+    const tsconfigPath = path.join(root, 'tsconfig.json');
+    fs.writeFileSync(
+      tsconfigPath,
+      JSON.stringify({
+        compilerOptions: { paths: { '@/*': ['./src/*'] } },
+        include: ['**/*.ts'],
+      }),
+    );
+
+    let fakeNow = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => fakeNow);
+    const statSpy = vi.spyOn(fs, 'statSync');
+    const resolve = createImportResolver(tsconfigPath);
+
+    expect(resolve('@/messages', importer)).toBe(target);
+
+    // TTL 内直接命中内存缓存，不再 statSync tsconfig。
+    statSpy.mockClear();
+    fakeNow += 100;
+    expect(resolve('@/messages', importer)).toBe(target);
+    expect(statSpy.mock.calls.map(([p]) => String(p))).not.toContain(
+      tsconfigPath,
+    );
+
+    // TTL 过期但文件未变化时仅比对一次时间戳并续期，不重新解析图（重建会多次 stat）。
+    fakeNow += 200;
+    expect(resolve('@/messages', importer)).toBe(target);
+    const tsconfigStats = statSpy.mock.calls
+      .map(([p]) => String(p))
+      .filter((p) => p === tsconfigPath);
+    expect(tsconfigStats).toHaveLength(1);
+
+    // 续期后的 TTL 内再次命中内存，不触发 statSync。
+    statSpy.mockClear();
+    fakeNow += 100;
+    expect(resolve('@/messages', importer)).toBe(target);
+    expect(statSpy.mock.calls.map(([p]) => String(p))).not.toContain(
+      tsconfigPath,
     );
   });
 });

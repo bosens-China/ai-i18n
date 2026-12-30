@@ -103,8 +103,14 @@ console.log(unused);`;
     expect(firstReads).toContain(innerFile);
     expect(firstReads).not.toContain(unrelatedFile);
 
-    // 第二个文件复用同一依赖缓存，不重复读盘。
+    // 第二个文件复用同一依赖缓存，TTL 内不触发读盘或 statSync。
+    let fakeNow = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => fakeNow);
+    const statSpy = vi.spyOn(fs, 'statSync');
+    // 重新预热一次以对齐 fakeNow 基线，避免受系统时钟跳变影响。
+    analyzeStaticSource(code, secondEntry);
     readSpy.mockClear();
+    statSpy.mockClear();
     const second = analyzeStaticSource(code, secondEntry);
     expect(second.warnings).toEqual([]);
     expect(second.messages.map((item) => item.source)).toEqual([
@@ -112,16 +118,43 @@ console.log(unused);`;
       '默认',
       '条件跨文件文案',
     ]);
-    const secondReads = readSpy.mock.calls.map(([target]) => String(target));
-    expect(secondReads).not.toContain(barrelFile);
-    expect(secondReads).not.toContain(innerFile);
+    expect(readSpy.mock.calls.map(([target]) => String(target))).not.toContain(
+      innerFile,
+    );
+    expect(statSpy.mock.calls.map(([target]) => String(target))).not.toContain(
+      innerFile,
+    );
 
-    // 修改依赖文件后，文件时间戳变化应立即触发失效并重新读取。
+    // TTL 过期但文件未变化时应比对时间戳并续期 TTL，不重新读盘。
+    fakeNow += 300;
+    const renewed = analyzeStaticSource(code, secondEntry);
+    expect(renewed.messages.map((item) => item.source)).toEqual([
+      '跨文件标题',
+      '默认',
+      '条件跨文件文案',
+    ]);
+    expect(statSpy.mock.calls.map(([target]) => String(target))).toContain(
+      innerFile,
+    );
+    expect(readSpy.mock.calls.map(([target]) => String(target))).not.toContain(
+      innerFile,
+    );
+
+    // 续期后的 TTL 内再次命中内存，不再触发 statSync。
+    statSpy.mockClear();
+    fakeNow += 100;
+    analyzeStaticSource(code, secondEntry);
+    expect(statSpy.mock.calls.map(([target]) => String(target))).not.toContain(
+      innerFile,
+    );
+
+    // 修改依赖文件且 TTL 过期后，时间戳变化应触发失效并重新读取。
     fs.writeFileSync(
       innerFile,
       `export const MSGS = defineI18nMessages({ title: '更新后的跨文件标题' });
 export const FALLBACK = '更新后的条件文案';\n`,
     );
+    fakeNow += 300;
     const updated = analyzeStaticSource(code, secondEntry);
     expect(updated.warnings).toEqual([]);
     expect(updated.messages.map((item) => item.source)).toEqual([

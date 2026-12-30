@@ -162,7 +162,7 @@ export default [
 
 上例匹配 Vue 模式；React 应移除 `tRef`、`i18nComputed` 与 `tComputed`，Vanilla 再移除
 `useI18n`。翻译静态分析规则的 `autoImport` 只列 `t`、`tRef`、`tComputed` 与
-`useI18n`，状态快照规则只列 `getLang` 与 `getLangLoadState`。日常接入优先使用预设，
+`useI18n`，状态快照规则只列 `getLang`、`getLangLoadState`（Vue 模式下另含 `i18nComputed`）。日常接入优先使用预设，
 避免 Vite 与 ESLint 的 API 集合不一致。
 
 `ai-i18n/static-candidate-limit` 默认在单个 `t()` 的 source 与 options 组合超过 1000 个

@@ -2,7 +2,6 @@ import path from 'node:path';
 import { describe } from 'vitest';
 import { tStaticArgs } from '../../../index';
 import {
-  dynamicArgumentMessage,
   sourceRoot,
   tester,
   tsconfigPath,
@@ -139,22 +138,22 @@ describe('ai-i18n/t-static-args', () => {
       {
         code: "import { t } from 'virtual:ai-i18n'; t({ save: '保存' }, { comment: '不支持' })",
         filename: path.join(sourceRoot, 'tree-options.ts'),
-        errors: [{ messageId: 'dynamicArg' }],
+        errors: [{ messageId: 'invalidUsage' }],
       },
       {
         code: "import { t } from 'virtual:ai-i18n'; t('保存', { comment: props.comment })",
         filename: path.join(sourceRoot, 'comment.ts'),
-        errors: [{ message: dynamicArgumentMessage }],
+        errors: [{ message: /static comment|静态 comment/ }],
       },
       {
         code: "import { t } from 'virtual:ai-i18n'; t('保存', '按钮')",
         filename: path.join(sourceRoot, 'legacy-string-comment.ts'),
-        errors: [{ messageId: 'dynamicArg' }],
+        errors: [{ messageId: 'invalidUsage' }],
       },
       {
         code: "import { t } from 'virtual:ai-i18n'; t('保存', { comment: '按钮' }, 'extra')",
         filename: path.join(sourceRoot, 'arity.ts'),
-        errors: [{ messageId: 'dynamicArg' }],
+        errors: [{ messageId: 'invalidUsage' }],
       },
       {
         code: "import { DYNAMIC } from '@/texts'; import { t } from 'virtual:ai-i18n'; t(DYNAMIC)",
@@ -251,6 +250,11 @@ describe('ai-i18n/t-static-args', () => {
         code: 'const macro = defineI18nMessages',
         filename: path.join(sourceRoot, 'macro-reference.ts'),
         errors: [{ messageId: 'invalidUsage' }],
+      },
+      {
+        code: "import { t } from 'virtual:ai-i18n'; let label = '保存'; t(label); t('提交', { comment: getComment() });",
+        filename: path.join(sourceRoot, 'options-not-masked.ts'),
+        errors: [{ messageId: 'invalidUsage' }, { messageId: 'invalidUsage' }],
       },
     ],
   });

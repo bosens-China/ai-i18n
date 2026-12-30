@@ -15,7 +15,8 @@ export const tStaticArgs: Rule.RuleModule = {
   meta: {
     type: 'problem',
     docs: {
-      description: '要求 virtual:ai-i18n 的翻译 API 参数可被静态提取',
+      description:
+        '要求 virtual:ai-i18n 的翻译 API 参数可被静态提取 / Require statically extractable arguments for virtual:ai-i18n translation APIs',
     },
     schema: [
       {
