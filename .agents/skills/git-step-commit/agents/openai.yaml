@@ -1,4 +1,0 @@
-interface:
-  display_name: "Git Step Commit"
-  short_description: "Configure preferences and create coherent commits"
-  default_prompt: "Use $git-step-commit to configure my commit preferences or organize my Git changes into sensible commits."
