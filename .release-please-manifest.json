@@ -1,7 +1,7 @@
 {
-  "packages/analyzer": "2.1.0",
-  "packages/core": "3.0.1",
-  "packages/eslint": "3.1.0",
-  "packages/vite": "4.1.0",
-  "packages/review": "1.1.0"
+  "packages/analyzer": "2.1.1",
+  "packages/core": "3.0.2",
+  "packages/eslint": "3.1.1",
+  "packages/vite": "4.2.0",
+  "packages/review": "1.1.1"
 }

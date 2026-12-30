@@ -1,5 +1,25 @@
 # @ai-i18n/vite
 
+## [4.2.0](https://github.com/bosens-China/ai-i18n/compare/vite-v4.1.0...vite-v4.2.0) (2026-12-30)
+
+
+### Features
+
+* **cli,skills:** 升级 Agent CLI 结构化错误与校验上下文并同步官方 Skill ([91c67ee](https://github.com/bosens-China/ai-i18n/commit/91c67eed51059548dee772acc71696ce30ea78c4))
+
+
+### Bug Fixes
+
+* **vite:** 修复缓存损坏死锁、配置校验、HTML 解析与审校跨源防护并移除 picocolors ([f0e6cab](https://github.com/bosens-China/ai-i18n/commit/f0e6cab6260ee7a7a590ee49f1907937d82c0021))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-i18n/analyzer bumped to 2.1.1
+    * @ai-i18n/core bumped to 3.0.2
+
 ## [4.1.0](https://github.com/bosens-China/ai-i18n/compare/vite-v4.0.0...vite-v4.1.0) (2026-12-14)
 
 
