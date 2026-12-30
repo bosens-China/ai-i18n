@@ -32,26 +32,45 @@ import type { ReviewLayer } from './lib/types.js';
 const LAYER_STORAGE_KEY = 'ai-i18n:review-layer';
 const SELECTION_STORAGE_KEY = 'ai-i18n:review-selection';
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    // 开发服务器数据变化频繁，不做长时间缓存，也不在切窗时静默刷新。
-    queries: { retry: false, refetchOnWindowFocus: false, staleTime: 0 },
-  },
-});
+function createQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      // 开发服务器数据变化频繁，不做长时间缓存，也不在切窗时静默刷新。
+      queries: { retry: false, refetchOnWindowFocus: false, staleTime: 0 },
+    },
+  });
+}
 
 type ViewMode = 'entry' | 'locale';
 
 function readStoredLayer(): ReviewLayer {
-  return localStorage.getItem(LAYER_STORAGE_KEY) === 'manual'
-    ? 'manual'
-    : 'base';
+  try {
+    return localStorage.getItem(LAYER_STORAGE_KEY) === 'manual'
+      ? 'manual'
+      : 'base';
+  } catch {
+    return 'base';
+  }
 }
 
 function readStoredSelection(): LocaleSelection {
-  return localStorage.getItem(SELECTION_STORAGE_KEY) ?? ALL_LOCALES;
+  try {
+    return localStorage.getItem(SELECTION_STORAGE_KEY) ?? ALL_LOCALES;
+  } catch {
+    return ALL_LOCALES;
+  }
+}
+
+function writeStorage(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // 隐私模式或禁用存储不应阻断审校操作。
+  }
 }
 
 export function App() {
+  const [queryClient] = useState(createQueryClient);
   return (
     <QueryClientProvider client={queryClient}>
       <Workspace />
@@ -60,7 +79,7 @@ export function App() {
 }
 
 function Workspace() {
-  const session = useReviewSession();
+  const session = useReviewSession(readStoredSelection);
   const { messages, primary, locales, selection } = session;
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
   const [status, setStatus] = useState<MultiStatusFilter>('all');
@@ -76,10 +95,7 @@ function Workspace() {
   useEffect(() => {
     document.documentElement.lang = isChineseLocale() ? 'zh-CN' : 'en';
     document.title = messages.title;
-    void session.load(readStoredSelection());
-    // 只在首次挂载时拉取快照；后续切换语言由工具栏触发。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [messages.title]);
 
   // 主题：auto 时跟随系统，切换系统设置立即生效。
   useEffect(() => {
@@ -90,11 +106,11 @@ function Workspace() {
 
   function changeLayer(next: ReviewLayer) {
     setLayer(next);
-    localStorage.setItem(LAYER_STORAGE_KEY, next);
+    writeStorage(LAYER_STORAGE_KEY, next);
   }
 
   function changeSelection(next: LocaleSelection) {
-    localStorage.setItem(SELECTION_STORAGE_KEY, next);
+    writeStorage(SELECTION_STORAGE_KEY, next);
     session.load(next);
   }
 
@@ -113,7 +129,7 @@ function Workspace() {
   const codes =
     selection === ALL_LOCALES
       ? locales.map((item) => item.value)
-      : [selection].filter((code) => code in session.snapshots);
+      : [selection].filter((code) => Object.hasOwn(session.snapshots, code));
   const allEntries = primary
     ? buildMultiEntries(primary, session.snapshots, codes)
     : [];

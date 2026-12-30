@@ -57,12 +57,27 @@ export function aiI18nReview(options: AiI18nReviewOptions = {}): Plugin {
         createReviewApiMiddleware(service, {
           base: `${base}api`,
           origin: options.origin,
+          allowedHosts:
+            server.config.server.allowedHosts === true
+              ? undefined
+              : server.config.server.allowedHosts,
         }),
       );
       const assets = sirv(
         fileURLToPath(new URL('../dist/ui/', import.meta.url)),
         // dev 模式逐次读取磁盘：重新构建审校页后无需重启开发服务器。
-        { dev: true, etag: true },
+        {
+          dev: true,
+          etag: true,
+          setHeaders(response) {
+            response.setHeader('X-Frame-Options', 'DENY');
+            response.setHeader(
+              'Content-Security-Policy',
+              "frame-ancestors 'none'",
+            );
+            response.setHeader('X-Content-Type-Options', 'nosniff');
+          },
+        },
       );
       server.middlewares.use((request, response, next) => {
         const url = request.url ?? '';

@@ -4,12 +4,20 @@ const STORAGE_KEY = 'ai-i18n:review-theme';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 export function readTheme(): ThemeMode {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  return stored === 'light' || stored === 'dark' ? stored : 'auto';
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return stored === 'light' || stored === 'dark' ? stored : 'auto';
+  } catch {
+    return 'auto';
+  }
 }
 
 export function storeTheme(mode: ThemeMode): void {
-  localStorage.setItem(STORAGE_KEY, mode);
+  try {
+    localStorage.setItem(STORAGE_KEY, mode);
+  } catch {
+    // 隐私模式或禁用存储不应阻断主题切换。
+  }
 }
 
 function prefersDark(): boolean {

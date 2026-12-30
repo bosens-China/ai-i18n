@@ -49,33 +49,48 @@ function formatError(cause: unknown, fallback: string): string {
  *
  * 每种语言一个 query key，写入成功后直接回填该语言的缓存；重新扫描时整体失效。
  */
-export function useReviewSession() {
+export function useReviewSession(
+  initialSelection: LocaleSelection | (() => LocaleSelection) = ALL_LOCALES,
+) {
   const messages = getMessages();
   const client = useQueryClient();
-  const [selection, setSelection] = useState<LocaleSelection>(ALL_LOCALES);
+  const [selection, setSelection] = useState<LocaleSelection>(initialSelection);
   const [drafts, setDrafts] = useState<Drafts>({});
   const [pending, setPending] = useState<Pending>({});
   const [scanning, setScanning] = useState(false);
 
-  // 先用默认语言的快照拿到语言列表。
+  // 先用默认语言的快照拿到语言列表，并直接回填首个目标语言缓存避免重复请求。
   const meta = useQuery({
     queryKey: META_KEY,
-    queryFn: () => fetchSnapshot(),
+    queryFn: async () => {
+      const data = await fetchSnapshot();
+      const firstLocale = targetLocales(data)[0]?.value;
+      if (firstLocale) client.setQueryData(snapshotKey(firstLocale), data);
+      return data;
+    },
     staleTime: 0,
   });
   const locales = targetLocales(meta.data ?? null);
-  const codes =
-    selection === ALL_LOCALES
-      ? locales.map((item) => item.value)
+  // 等 meta 返回后再校验持久化选择，避免冷启动时 locales 为空误重置为全部语言。
+  const effectiveSelection: LocaleSelection =
+    selection === ALL_LOCALES || !meta.data
+      ? selection
       : locales.some((item) => item.value === selection)
-        ? [selection]
-        : [];
+        ? selection
+        : ALL_LOCALES;
+  const codes = !meta.data
+    ? []
+    : effectiveSelection === ALL_LOCALES
+      ? locales.map((item) => item.value)
+      : [effectiveSelection];
 
   const snapshotQueries = useQueries({
     queries: codes.map((code) => ({
       queryKey: snapshotKey(code),
       queryFn: () => fetchSnapshot(code),
       staleTime: 0,
+      // 配合 meta 回填与写入直填，挂载时不立即重复拉取已缓存快照；失效仍会主动刷新。
+      refetchOnMount: false,
     })),
   });
 
@@ -115,10 +130,24 @@ export function useReviewSession() {
     if (busy) return;
     setScanning(true);
     try {
-      const code = selection === ALL_LOCALES ? locales[0]?.value : selection;
+      const code =
+        effectiveSelection === ALL_LOCALES
+          ? locales[0]?.value
+          : effectiveSelection;
       const scanned = await scanEntries(code);
-      // 扫描后整体失效，语言列表与各语言快照都会重新拉取。
-      await client.invalidateQueries({ queryKey: ['snapshot'] });
+      const isDefaultLocale = code !== undefined && code === locales[0]?.value;
+      // 扫描响应已包含当前语言快照，直接回填缓存并仅失效其余语言，避免重复请求。
+      if (code) client.setQueryData(snapshotKey(code), scanned);
+      if (isDefaultLocale) client.setQueryData(META_KEY, scanned);
+      await client.invalidateQueries({
+        queryKey: ['snapshot'],
+        predicate: (query) => {
+          const key = query.queryKey[1];
+          if (key === code) return false;
+          if (key === 'meta' && isDefaultLocale) return false;
+          return true;
+        },
+      });
       toast.success(messages.toastScanned(scanned.entries.length));
     } catch (cause) {
       toast.error(formatError(cause, messages.networkError));
@@ -207,7 +236,7 @@ export function useReviewSession() {
 
   return {
     messages,
-    selection,
+    selection: effectiveSelection,
     snapshots,
     primary,
     locales,

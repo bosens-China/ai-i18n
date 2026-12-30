@@ -3,7 +3,6 @@ import { expect, test } from 'vitest';
 import {
   fieldId,
   layerValue,
-  pruneSynced,
   removeDraft,
   writeDraft,
 } from '../ui/lib/drafts.js';
@@ -54,21 +53,4 @@ test('writeDraft never mutates the input drafts', () => {
   writeDraft(drafted, 'en-US', 'other', 'base', 'Other', null);
   expect(Object.keys(drafted)).toHaveLength(1);
   expect(removeDraft(drafted, 'en-US', 'save', 'base')).toEqual({});
-});
-
-test('prunes drafts the refreshed snapshot already contains', () => {
-  let drafts = writeDraft(empty, 'en-US', 'save', 'base', 'Save', null);
-  drafts = writeDraft(drafts, 'en-US', 'save', 'manual', 'Dismiss', null);
-  drafts = writeDraft(drafts, 'en-US', 'other', 'base', 'Other', null);
-  drafts = writeDraft(drafts, 'ja-JP', 'save', 'base', '保存', null);
-  const pruned = pruneSynced(
-    drafts,
-    [entry('save', 'Save', 'Dismiss'), entry('other', 'Other')],
-    'en-US',
-  );
-  expect(pruned[fieldId('en-US', 'save', 'base')]).toBeUndefined();
-  expect(pruned[fieldId('en-US', 'save', 'manual')]).toBeUndefined();
-  expect(pruned[fieldId('en-US', 'other', 'base')]).toBeUndefined();
-  // 其它语言（例如正在编辑的另一语言）不受影响。
-  expect(pruned[fieldId('ja-JP', 'save', 'base')]).toBe('保存');
 });

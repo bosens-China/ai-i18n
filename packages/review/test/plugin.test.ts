@@ -58,7 +58,12 @@ test.each([
         redirect: 'manual',
       });
       expect(redirect.headers.get('location')).toBe(base);
-      const html = await (await fetch(url)).text();
+      const htmlResponse = await fetch(url);
+      expect(htmlResponse.headers.get('x-frame-options')).toBe('DENY');
+      expect(htmlResponse.headers.get('content-security-policy')).toBe(
+        "frame-ancestors 'none'",
+      );
+      const html = await htmlResponse.text();
       const module = html.match(/<script\b[^>]* src="([^"]+)"/u)?.[1];
       expect(module).toBeTruthy();
       const asset = await fetch(new URL(module!, url));

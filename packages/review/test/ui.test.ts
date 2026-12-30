@@ -183,7 +183,7 @@ test('shows every target locale per card and writes to the row that was edited',
 
 test('can focus a single locale and switch the edited layer', async () => {
   localStorage.setItem('ai-i18n:review-selection', 'en-US');
-  mockApi();
+  const fetchMock = mockApi();
   const { container, root } = await mount();
 
   const card = container.querySelector<HTMLElement>(
@@ -191,6 +191,12 @@ test('can focus a single locale and switch the edited layer', async () => {
   )!;
   // 单语言视图不再逐行标注语言，改为文件名。
   expect(card.textContent).toContain('en-US.json');
+  // 默认目标语言由 meta 请求直接回填缓存，冷启动不得重复拉取。
+  expect(
+    fetchMock.mock.calls.filter(([url]) =>
+      String(url).startsWith('api/snapshot'),
+    ),
+  ).toHaveLength(1);
 
   // 切换到人工校准后，编辑的是 manual 层。
   const manualBtn = container.querySelectorAll<HTMLButtonElement>(
@@ -201,4 +207,17 @@ test('can focus a single locale and switch the edited layer', async () => {
   expect(row.dataset.layer).toBe('manual');
 
   await act(async () => root.unmount());
+});
+
+test('does not duplicate-fetch the default locale snapshot on initial load', async () => {
+  const fetchMock = mockApi();
+  const { root } = await mount();
+  try {
+    const urls = fetchMock.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.startsWith('api/snapshot'));
+    expect(urls).toEqual(['api/snapshot', 'api/snapshot?locale=ja-JP']);
+  } finally {
+    await act(async () => root.unmount());
+  }
 });

@@ -1,8 +1,6 @@
 import type { ReviewEntry } from '@ai-i18n/vite/review-protocol';
 import type { Drafts, ReviewLayer } from './types.js';
 
-const LAYERS: readonly ReviewLayer[] = ['base', 'manual'];
-
 export function fieldId(
   locale: string,
   key: string,
@@ -46,22 +44,5 @@ export function removeDraft(
 ): Drafts {
   const next = { ...drafts };
   delete next[fieldId(locale, key, layer)];
-  return next;
-}
-
-/** 丢弃已经与最新服务端值一致的残留草稿。 */
-export function pruneSynced(
-  drafts: Drafts,
-  entries: readonly ReviewEntry[],
-  locale: string,
-): Drafts {
-  const next = { ...drafts };
-  for (const entry of entries) {
-    for (const layer of LAYERS) {
-      const serverValue = layerValue(entry, layer);
-      const id = fieldId(locale, entry.key, layer);
-      if (serverValue !== null && next[id] === serverValue) delete next[id];
-    }
-  }
   return next;
 }
