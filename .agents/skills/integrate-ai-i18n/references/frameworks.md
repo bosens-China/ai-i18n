@@ -59,7 +59,7 @@ Across all frameworks, `setLang(locale)` returns `Promise<void>`: concurrent cal
 ## Authoring Patterns & Real-World Structures
 
 - **Tagged templates**: `` t`你好 ${name}` `` generates key `你好 {{0}}`. Tagged templates **cannot** take `{ comment }` (split or use `t('...', { comment })` if disambiguation is needed). Literal `{{0}}` escapes as `{{=0}}`. Never embed HTML/SVG tags inside translation strings (`ai-i18n/no-embedded-markup`).
-- **`defineI18nMessages(...)` macro**: Compile-time macro requiring **no import**. Must be called directly (never alias, wrap, or nest) with plain objects/arrays of string literals; works across imported modules:
+- **`defineI18nMessages(...)` macro**: Compile-time macro requiring **no import**. Canonical form: assign directly to a `const` identifier (`const NAME = defineI18nMessages({ ... })` or `export const NAME = defineI18nMessages({ ... })`) with plain objects/arrays of string literals. Do **not** alias, wrap, nest, use `let`, append `as const`, use `export default defineI18nMessages(...)`, or inline `t(defineI18nMessages(...))`:
   ```ts
   // messages.ts — no import required
   export const STATUS_LABELS = defineI18nMessages({
@@ -93,7 +93,7 @@ Across all frameworks, `setLang(locale)` returns `Promise<void>`: concurrent cal
   - `vue`: Vanilla APIs + `useI18n`, `tRef`, `i18nComputed`, `tComputed`
   - `react`: Vanilla APIs + `useI18n`
 - Local bindings and explicit imports always shadow auto-imports.
-- `dts` defaults to `'src/ai-i18n.d.ts'` (relative to config directory) and is generated automatically on **both `vite dev` and `vite build`** (skipped only in CLI `scan` mode).
+- `dts` defaults to `'src/ai-i18n.d.ts'` (relative to config directory) and is generated automatically on **both `vite dev` and `vite build`** (skipped only in CLI `scan` mode). On first-time integration, run `vite build` or `vite dev` **before** `tsc`/`vue-tsc` (otherwise `tsc -b && vite build` fails before `dts` exists). Only Vanilla projects that set `dts: false` should add `"@ai-i18n/vite/client"` to `tsconfig.json` `types` as a fallback.
 - An adjacent `.vue.d.ts` template type bridge for Volar/`vue-tsc` is emitted **only when `framework === 'vue' && autoImport === true`** (and actively removed when `autoImport: false`).
 - Commit generated `.d.ts` files or align `tsconfig.json` includes accordingly, and include `ai-i18n.config.ts` in `tsconfig.node.json` (or `tsconfig.json` for Vanilla).
 
@@ -126,7 +126,22 @@ export default defineConfig([
 - `static-candidate-limit` (`warn`): warns when dynamic branches expand into too many static candidates.
 - `no-redundant-auto-import` (`warn`, autofixable, `*-auto-import` presets): removes redundant imports of auto-imported APIs.
 
-For non-standard TypeScript project layouts where path aliases live outside `tsconfig.json`, pass `{ tsconfigPath: './tsconfig.app.json' }` in the rule options.
+For non-standard TypeScript project layouts where path aliases live outside `tsconfig.json`, pass `{ tsconfigPath: './tsconfig.app.json' }` **only** to the 5 static-analysis rules that accept it (`t-static-args`, `no-embedded-markup`, `no-eager-translation`, `no-unsubscribed-t`, `static-candidate-limit`). Do **not** pass `tsconfigPath` to `no-unsubscribed-runtime-state` or `no-redundant-auto-import` (`additionalProperties: false` will fail schema validation):
+
+```js
+export default defineConfig([
+  ...aiI18n.configs.recommended,
+  {
+    rules: {
+      'ai-i18n/t-static-args': ['error', { tsconfigPath: './tsconfig.app.json' }],
+      'ai-i18n/no-embedded-markup': ['warn', { tsconfigPath: './tsconfig.app.json' }],
+      'ai-i18n/no-eager-translation': ['warn', { tsconfigPath: './tsconfig.app.json' }],
+      'ai-i18n/no-unsubscribed-t': ['warn', { tsconfigPath: './tsconfig.app.json' }],
+      'ai-i18n/static-candidate-limit': ['warn', { tsconfigPath: './tsconfig.app.json' }],
+    },
+  },
+]);
+```
 
 ## Testing (`@ai-i18n/vite/vitest`)
 

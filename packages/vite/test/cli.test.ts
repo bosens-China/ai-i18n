@@ -231,9 +231,12 @@ test('prune refuses before loading project code and preserves production-only ke
         'Prune and its preview are disabled',
       ],
     ] as const) {
-      expect(await runCli(root, config, ['prune', ...args], language)).toEqual({
+      expect(
+        await runCli(root, config, ['prune', ...args], language),
+      ).toMatchObject({
         ok: false,
         command: 'prune',
+        code: 'PRUNE_UNSUPPORTED',
         error: expect.stringContaining(expected),
       });
       expect(await readFiles()).toEqual(before);
@@ -400,9 +403,10 @@ test('list --unused reports inactive base/manual keys, respects filters, and rej
 
     expect(
       await runCli(root, config, ['list', '--missing', '--unused']),
-    ).toEqual({
+    ).toMatchObject({
       ok: false,
       command: 'list',
+      code: 'INVALID_ARGS',
       error: expect.stringMatching(
         /--missing 与 --unused.*--missing and --unused/,
       ),
@@ -554,7 +558,10 @@ test('scan and check emit a bilingual .gitignore warning only when i18n/locales 
     expect(cleanCheck).toEqual({
       ok: true,
       command: 'check',
-      data: { issues: [] },
+      data: {
+        issues: [],
+        index: { scannedAt: expect.any(String), keyCount: 1 },
+      },
     });
 
     await fs.writeFile(
@@ -572,6 +579,7 @@ test('scan and check emit a bilingual .gitignore warning only when i18n/locales 
       command: 'check',
       data: {
         issues: [],
+        index: { scannedAt: expect.any(String), keyCount: 1 },
         warnings: [expect.stringMatching(/i18n\/locales.*source-of-truth/s)],
       },
     });

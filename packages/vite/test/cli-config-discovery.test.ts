@@ -77,6 +77,11 @@ test('selects a workspace app before loading its plugin, config and Vite environ
     const ambiguous = await list(root);
     expect(ambiguous).toMatchObject({
       ok: false,
+      code: 'MULTIPLE_CONFIGS',
+      candidates: [
+        path.relative(root, config),
+        path.relative(root, other),
+      ].sort(),
       error: expect.stringContaining('Multiple app configs found'),
     });
     expect(ambiguous.error).toContain(path.relative(root, config));

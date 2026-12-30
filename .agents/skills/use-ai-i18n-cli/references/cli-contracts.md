@@ -8,7 +8,8 @@ node "$SKILL_DIR/scripts/ai-i18n.mjs" <command> [flags...] --json
 
 `SKILL_DIR` is the absolute directory of this installed Skill. Run from the app root or a workspace directory containing the app.
 
-- **Strict flag ordering**: `<command>` (`scan`, `list`, `set`, `remove`, `check`, or `prune`) MUST come **first**, before `--config`, `--json`, or any other flag. Passing `--config` before `<command>` fails immediately.
+- **Strict flag ordering**: `<command>` (`scan`, `list`, `set`, `remove`, `check`, or `prune`) MUST come **first**, before `--config`, `--json`, or any other flag. Passing `--config` before `<command>` fails immediately. Pass `--help` or `-h` (optionally with `--json`) to inspect the command/flag schema without loading project code.
+- `--json` is parsed strictly as a flag (passing `--json` as the value of `--value` or `--search` does not enable JSON mode).
 
 ## Target Selection
 
@@ -21,8 +22,9 @@ The script loads the selected app's installed `@ai-i18n/vite/internal/agent` (co
 ## Response Envelope
 
 - Success: `{ "ok": true, "command": "<name>", "data": ... }` (exit code `0`).
-- Quality gate failure (`check`): `{ "ok": false, "command": "check", "data": { "issues": [...] } }` (exit code `1`).
-- Execution / argument / JSON error: `{ "ok": false, "command": "<name>", "error": "..." }` (exit code `1`).
+- Quality gate failure (`check`): `{ "ok": false, "command": "check", "data": { "issues": [...], "index": { "scannedAt": "...", "keyCount": N } } }` (exit code `1`).
+- Execution / argument / JSON error: `{ "ok": false, "command": "<name>", "code": "<CODE>", "error": "...", "hint"?: "...", "candidates"?: [...], "errors"?: [...] }` (exit code `1`). Switch on `code` rather than parsing localized text:
+  - Common codes: `INVALID_COMMAND`, `INVALID_ARGS`, `CONFIG_NOT_FOUND`, `NO_CONFIG_FOUND`, `MULTIPLE_CONFIGS` (includes `candidates: string[]`), `AGENT_API_UNAVAILABLE`, `INCOMPATIBLE_CONTRACT`, `PRUNE_UNSUPPORTED`, `INDEX_MISSING`, `INDEX_INVALID`, `UNKNOWN_LOCALE`, `MISSING_LOCALE`, `UNKNOWN_KEY`, `PLACEHOLDER_MISMATCH`, `OVERWRITE_REQUIRED`, `BATCH_VALIDATION_FAILED` (includes `errors[]`), `DUPLICATE_JSON_KEY`, `INVALID_JSON`, `WRITE_LOCK_FAILED`, `CLI_ERROR`.
 
 ## Commands
 
@@ -33,20 +35,21 @@ The script loads the selected app's installed `@ai-i18n/vite/internal/agent` (co
 - When inside a Git repo and `i18n/locales/` (or its locale `.json` files) matches `.gitignore`, `warnings` includes a bilingual warning alerting that `i18n/locales/` is source-of-truth and should not be gitignored (also printed to stderr when `--json` is omitted).
 - Never modifies `*.manual.json`.
 
-### `list [--locale L] [--missing | --unused] [--search text]`
-- Default / `--missing`: lists active keys with `file:line:column` locations, current effective value, and source layer (`data`: `{ entries: [{ locale, key, source, comment?, locations, layer, value }] }`, where `layer` is `'base' | 'manual' | 'missing'` and `value` is `string | null`).
-- `--unused` (mutually exclusive with `--missing`; passing both fails with a bilingual error): read-only audit listing keys present in `<locale>.json` and/or `<locale>.manual.json` that are absent from the current `ExtractionIndex` active set (excluding global keys currently serving as runtime fallback for untranslated active `#comment` keys). Returns `{ locale, key, source, comment?, locations: [], layer, layers, value }`, where `layers` is `('base' | 'manual')[]` (e.g. `['base']`, `['manual']`, or `['base', 'manual']`) and `layer` is `'manual'` if present in manual else `'base'`, so Agents know whether `--manual` confirmation is needed before `remove`.
+### `list [--locale L] [--missing | --unused] [--layer base|manual] [--search text]`
+- Default / `--missing`: lists active keys with `file:line:column` locations, effective value, source layer, and both raw layers (`data`: `{ entries: [{ locale, key, source, comment?, locations, layer, value, baseValue, manualValue }] }`, where `layer` is `'base' | 'manual' | 'missing'` and `value`/`baseValue`/`manualValue` are `string | null`).
+- `--layer base` or `--layer manual`: evaluates `layer`, `value`, and `--missing` directly against that single layer (useful for reading a broken `base` value overridden by `manual`).
+- `--unused` (mutually exclusive with `--missing`; passing both fails with `INVALID_ARGS`): read-only audit listing keys present in `<locale>.json` and/or `<locale>.manual.json` that are absent from the current `ExtractionIndex` active set (excluding global keys currently serving as runtime fallback for untranslated active `#comment` keys). Returns `{ locale, key, source, comment?, locations: [], layer, layers, value }`, where `layers` is `('base' | 'manual')[]` (e.g. `['base']`, `['manual']`, or `['base', 'manual']`) and `layer` is `'manual'` if present in manual else `'base'`, so Agents know whether `--manual` confirmation is needed before `remove`.
 - Copy `key` verbatim (including `#comment` suffixes).
 - Behavior notes:
   - `--search` performs a **case-sensitive substring match on `key` only** (not translated values or file locations) and applies to both normal `list` and `list --unused`.
-  - When `layer === 'manual'`, `value` shows the manual translation and hides the underlying `base` value.
+  - When `layer === 'manual'` without `--layer`, `value` shows the manual translation; inspect `baseValue` (or pass `--layer base`) to see the underlying `base` entry.
   - Unlike Review, `list` does not include runtime `fallback` values.
   - When an app has no target locales (e.g. custom `sourceLang` without `locales`), `list` and `check` return empty results without warning.
 
 ### `set --locale L (--key K --value V | --input file) [--manual] [--overwrite]`
 - Batch input (`--input file` or `--input -` from stdin) accepts `Record<string, string>`.
-- Validates the entire batch (active keys in cache index, placeholder consistency) before writing; modifying an existing different value in the target layer requires `--overwrite`.
-- `data`: `{ locale, layer, keys }` (`keys` lists only actually changed entries).
+- Validates the **entire batch** before writing and returns all failing entries in `errors[]` (`UNKNOWN_KEY`, `PLACEHOLDER_MISMATCH` with `source`/`expectedTokens`/`actualTokens`/`actualValue`, `OVERWRITE_REQUIRED` with `existingValue`/`layer`). When multiple distinct error codes occur, top-level `code` is `BATCH_VALIDATION_FAILED`. Modifying an existing different value in the target layer requires `--overwrite`.
+- `data`: `{ locale, layer, keys, unchanged }` (`keys` lists only actually changed entries; `unchanged` counts identical skipped values).
 - **Authorization rule**: Default target is base (`<locale>.json`). Never pass `--manual` unless the user explicitly asks to write or override manual calibration (`<locale>.manual.json`). Never pass `--overwrite` without explicit instruction.
 
 ### `remove --locale L (--key K ... | --input file) [--manual]`
@@ -62,9 +65,12 @@ When the user explicitly asks to audit or clean up obsolete/renamed keys:
 3. For each target locale, run `remove --locale <locale> --key ... --json` (or pipe a JSON `string[]` via `--input -`, copying exact escaped keys including `#comment`, `\#`/`\\`, `{{=0}}`) to delete from the base layer.
 4. For any confirmed key whose `layers` includes `'manual'`, obtain explicit authorization for manual calibration before running `remove ... --manual --json`.
 
-### `check [--locale L]`
-- Checks missing active translations and placeholder mismatches across target locales, plus whether `i18n/locales/` is ignored by `.gitignore`.
-- `data`: `{ issues: [{ locale, key, kind, layer? }], warnings? }`, where `kind` is `'missing' | 'placeholder'`. Non-empty `warnings` alerts that `i18n/locales/` is source-of-truth and should not be gitignored (also printed to stderr when `--json` is omitted).
+### `check [--locale L] [--scan]`
+- Checks missing active translations and placeholder mismatches across target locales, plus whether `i18n/locales/` is ignored by `.gitignore`. Pass `--scan` to run a read-only scan (`adapter` disabled) first so the check never passes on a stale index.
+- `data`: `{ issues, index: { scannedAt, keyCount }, warnings? }`.
+  - `missing` issue: `{ locale, key, kind: 'missing', source, comment?, locations }`.
+  - `placeholder` issue: `{ locale, key, layer, kind: 'placeholder', source, comment?, locations, currentValue, expectedTokens, actualTokens }`.
+  - Non-empty `warnings` alerts that `i18n/locales/` is source-of-truth and should not be gitignored (also printed to stderr when `--json` is omitted).
 
 #### CLI `check` vs Build `failOnMissingTranslations` & CI Quality Gates
 
