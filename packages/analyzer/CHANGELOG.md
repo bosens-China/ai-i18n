@@ -1,5 +1,19 @@
 # @ai-i18n/analyzer
 
+## [2.1.1](https://github.com/bosens-China/ai-i18n/compare/analyzer-v2.1.0...analyzer-v2.1.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **analyzer:** 补充动态 comment 参数校验并清理内部透传文件 ([da09432](https://github.com/bosens-China/ai-i18n/commit/da09432db3d2bc51e3d351899f544bb8ebdc7cb2))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-i18n/core bumped to 3.0.2
+
 ## [2.1.0](https://github.com/bosens-China/ai-i18n/compare/analyzer-v2.0.0...analyzer-v2.1.0) (2026-12-14)
 
 

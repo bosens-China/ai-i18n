@@ -1,5 +1,19 @@
 # @ai-i18n/eslint-plugin
 
+## [3.1.1](https://github.com/bosens-China/ai-i18n/compare/eslint-plugin-v3.1.0...eslint-plugin-v3.1.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **eslint:** 修复动态参数警告漏报、文件缓存策略并动态化双语诊断 ([101fb8e](https://github.com/bosens-China/ai-i18n/commit/101fb8e6f022e478e8cdc4162eee154546bf52c7))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-i18n/analyzer bumped to 2.1.1
+
 ## [3.1.0](https://github.com/bosens-China/ai-i18n/compare/eslint-plugin-v3.0.0...eslint-plugin-v3.1.0) (2026-12-14)
 
 

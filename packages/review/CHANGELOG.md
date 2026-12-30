@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.1.1](https://github.com/bosens-China/ai-i18n/compare/review-v1.1.0...review-v1.1.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **review:** 修复冷启动单语言状态恢复、重复快照请求并加固响应头 ([5fccef2](https://github.com/bosens-China/ai-i18n/commit/5fccef2d218cab60e6f6ca242fda5004f5e3f6e4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-i18n/vite bumped to 4.2.0
+
 ## [1.1.0](https://github.com/bosens-China/ai-i18n/compare/review-v1.0.1...review-v1.1.0) (2026-12-14)
 
 

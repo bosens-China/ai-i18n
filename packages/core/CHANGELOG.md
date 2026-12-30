@@ -1,5 +1,12 @@
 # @ai-i18n/core
 
+## [3.0.2](https://github.com/bosens-China/ai-i18n/compare/core-v3.0.1...core-v3.0.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **core:** 改为增量注册模块、补齐双语校验并限制 JSON 解析深度 ([f19f75b](https://github.com/bosens-China/ai-i18n/commit/f19f75bc1d9766f76d096c75d4a57921b5a27cf8))
+
 ## [3.0.1](https://github.com/bosens-China/ai-i18n/compare/core-v3.0.0...core-v3.0.1) (2026-12-14)
 
 
